@@ -20,6 +20,8 @@ case "$1" in
         exec /usr/bin/dji_camera3 -g -u -T
         ;;
     gui|subgui)
+        unset A5_DEVTOOLS_UI
+        if [ -f "$run/devtools-ui.enabled" ]; then export A5_DEVTOOLS_UI=1; fi
         LD_PRELOAD=libqcom_adapter.so
         if [ "$photo" = 1 ]; then
             LD_PRELOAD="$base/liba5_2x_gui.so:$LD_PRELOAD"

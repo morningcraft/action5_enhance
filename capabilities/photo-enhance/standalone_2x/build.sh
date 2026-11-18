@@ -4,6 +4,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 zig=${ZIG:-zig}
 out=${1:-"$here/build"}
 base="$here/../yuv_photo_runtime"
+common="$here/../../../foundation/runtime"
 a5_ab24_flags=()
 a5_preview_trial_flags=()
 if [[ ${A5_PREVIEW_CACHE_TRIAL:-0} == 1 ]]; then
@@ -32,4 +33,4 @@ mkdir -p "$out"
   "$here/../liveview_lut/front_mirror/front_mirror.c" "$here/../liveview_lut/front_mirror/front_signal_aarch64.S" \
   "$here/../lut3d_runtime/lut3d.c" -Wl,-Bsymbolic -ldl -pthread -lm -o "$out/liba5_2x_camera.so"
 "$zig" cc ${A5_STRIP_DEBUG:+-g0} ${A5_STRIP_DEBUG:+-Wl,--strip-debug} -target aarch64-linux-gnu -shared -fPIC -O2 -Wall -Wextra -mbranch-protection=standard \
-  "$here/gui_hook.c" "$here/font_resource_bridge_aarch64.S" "$here/photo_lut_menu.c" "$here/ui_probe.c" "$here/ew_ui_capture.c" "$here/lut_catalog.c" "$here/lut_menu_font.c" "$here/photo_features.c" -ldl -pthread -o "$out/liba5_2x_gui.so"
+  -I"$common" "$common/engineering_gate.c" "$here/gui_hook.c" "$here/font_resource_bridge_aarch64.S" "$here/photo_lut_menu.c" "$here/ui_probe.c" "$here/ew_ui_capture.c" "$here/lut_catalog.c" "$here/lut_menu_font.c" "$here/photo_features.c" -ldl -pthread -o "$out/liba5_2x_gui.so"

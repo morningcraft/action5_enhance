@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "runtime.h"
+#include "engineering_gate.h"
 #include "../video_lut/video_runtime.h"
 #include "photo_lut_menu.h"
 #include "ui_probe.h"
@@ -73,10 +74,6 @@ static NewStringFn new_string;
 static NewStringUtf8Fn new_string_utf8;
 static VisibleFn group_visible, frame_visible;
 static uint32_t (*group_get_visible)(void*);
-static VoidObjectFn stock_factory_text, stock_debug_page;
-static VisibleFn factory_text_set_visible;
-static int show_engineering_ui;
-static uint64_t engineering_ui_next_check;
 static int startup_layout_power_interrupted;
 static void *startup_layout_app, *native_front_app_class, *native_dialog_class, *native_usb_frame_class;
 static void *scene_pages, *scene_position, *scene_position_class;
@@ -181,11 +178,6 @@ static TextFn cam_mode_text_setters[3];
 static VoidObjectFn stock_photo_caption;
 static void *(*new_string_wide)(const uint16_t*);
 static void *last_cropped_caption;
-static void *debug_model_class, *debug_model, *advanced_descriptor, *advanced_class;
-static VoidObjectFn stock_debug_observer;
-static uint32_t (*debug_get_flag)(void*);
-static int debug_synced;
-static uint64_t debug_sync_due, debug_sync_end;
 static A5PhotoCrop last_aspect=A5_PHOTO_FULL;
 static char hud_last_name[96];
 static uint64_t hud_font_generation;
@@ -1029,62 +1021,6 @@ static void sync_aspect_mode_label(A5PhotoCrop aspect) {
         last_cropped_caption=view;
         gui_log("PHOTO_ASPECT_BOTTOM choice=%u text=%s levels=%u",(unsigned)aspect,label,changed);
     }
-}
-
-static int read_engineering_ui(void) {
-    int fd = open("/data/local/a5-2x/show-engineering-ui", O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) return 0;
-    char marker[3];
-    struct stat info;
-    int enabled = fstat(fd, &info) == 0 && S_ISREG(info.st_mode) &&
-        read(fd, marker, sizeof(marker)) == 2 && marker[0] == '1' && marker[1] == '\n';
-    close(fd);
-    return enabled;
-}
-
-static void engineering_factory_text(void *page) {
-    /* The exact disp0/disp1 stock callbacks both pass this embedded view to
-     * CoreGroup__OnSetVisible. The system FactoryMode observer stays intact. */
-    void *view = (char *)page + 0xee98;
-    if (show_engineering_ui) stock_factory_text(page);
-    else factory_text_set_visible(view, 0);
-    gui_log("ENGINEERING_UI factory_text enabled=%d visible=%d", show_engineering_ui,
-            group_get_visible ? (int)group_get_visible(view) : -1);
-}
-
-static void engineering_debug_page(void *page) {
-    int allowed = read_engineering_ui();
-    gui_log("ENGINEERING_UI debug_page allowed=%d", allowed);
-    if (allowed) stock_debug_page(page);
-}
-
-static void refresh_engineering_ui(uint64_t now) {
-    if (now < engineering_ui_next_check || !stock_factory_text ||
-        !factory_text_set_visible || !candidate_page || !get_root(candidate_page)) return;
-    engineering_ui_next_check = now + 500000000ULL;
-    int current = read_engineering_ui();
-    if (current == show_engineering_ui) return;
-    show_engineering_ui = current;
-    engineering_factory_text(candidate_page);
-    gui_log("%s enabled=%d", "A5_ENGINEERING_UI_LIVE", current);
-}
-
-static void sync_factory_debug(uint64_t now) {
-    if(debug_synced||!debug_model||!debug_get_flag||!stock_debug_observer||
-       !advanced_descriptor||!advanced_class)return;
-    if(!debug_sync_due){debug_sync_due=now+2500000000ULL;debug_sync_end=now+120000000000ULL;}
-    if(now<debug_sync_due)return;
-    if(now>debug_sync_end){debug_synced=1;return;}
-    debug_sync_due=now+1000000000ULL;
-    void *advanced=get_auto_object(advanced_descriptor,advanced_class);
-    if(!advanced||*(uint8_t*)((char*)advanced+0x20)!=1)return;
-    unsigned before=debug_get_flag(debug_model);
-    if(before==2){debug_synced=1;return;}
-    if(before!=1)return;
-    stock_debug_observer(debug_model);
-    unsigned after=debug_get_flag(debug_model);
-    debug_synced=after==2;
-    gui_log("UI_FACTORY_DEBUG_SYNC native_advanced=1 before=%u after=%u",before,after);
 }
 
 static int sync_touch_rect(void) {
@@ -2014,15 +1950,6 @@ static int init_gui(void) {
     grid_pages_descriptor=dlsym(RTLD_DEFAULT,"ArchwaygPages");
     grid_pages_class=dlsym(RTLD_DEFAULT,"__vmt_ArchwayPages");
     scene_position_class=dlsym(RTLD_DEFAULT,"__vmt_DeviceLiveviewPosition");
-    debug_model_class=dlsym(RTLD_DEFAULT,"__vmt_ArchwayDebugModel");
-    advanced_descriptor=dlsym(RTLD_DEFAULT,"DeviceTestgAdvanced");
-    advanced_class=dlsym(RTLD_DEFAULT,"__vmt_DeviceTestAdvanced");
-    stock_debug_observer=dlsym(RTLD_DEFAULT,"ArchwayDebugModel_onDebugMode");
-    debug_get_flag=dlsym(RTLD_DEFAULT,"ArchwayDebugModel_OnGetDebugFlag");
-    stock_factory_text=dlsym(RTLD_DEFAULT,"LiveviewLiveviewPage_onShowFactoryText");
-    stock_debug_page=dlsym(RTLD_DEFAULT,"CameraCtrlCameraCtrlPage_ShowDebugPage");
-    factory_text_set_visible=dlsym(RTLD_DEFAULT,"CoreGroup__OnSetVisible");
-    show_engineering_ui=read_engineering_ui();
     lut_auto_text_class=dlsym(RTLD_DEFAULT,"__vmt_MenuDjiAutoSizeText");
     lut_font_refresh_body=dlsym(RTLD_DEFAULT,"MenuDjiAutoSizeText_RefreshFont");
     core_group_class=dlsym(RTLD_DEFAULT,"__vmt_CoreGroup");
@@ -2091,6 +2018,7 @@ static int init_gui(void) {
         .font32_zh_descriptor=dlsym(RTLD_DEFAULT,"FontsSize32ZH")};
     (void)a5_lut_menu_font_init(&font_api);
     map_scene_notify();
+    a5_engineering_init();
     active_profile=profile;gui_ready=1; gui_log("GUI_READY base=%p show=%p update=%p lut_ui=%d",gui_base,(char *)gui_base+profile->show_rva,(char *)gui_base+profile->update_rva,lut_ui_available); return 1;
 }
 
@@ -2099,16 +2027,11 @@ Slot EwNewSlot(void *object, void (*callback)(void *)) {
     if (!real_new_slot) return (Slot){0,0};
     if(!gui_ready&&!init_attempted){init_attempted=1;init_gui();}
     if(!gui_ready)return real_new_slot(object,callback);
-    if(object&&factory_text_set_visible&&stock_factory_text&&callback==stock_factory_text)
-        return real_new_slot(object,engineering_factory_text);
-    if(object&&stock_debug_page&&callback==stock_debug_page)
-        return real_new_slot(object,engineering_debug_page);
+    callback=a5_engineering_slot(object,callback);
     if(object&&aspect_grid_class&&*(void**)((char*)object+0x18)==aspect_grid_class&&aspect_grid!=object) {
         memset(grid_images,0,sizeof(grid_images));
         aspect_grid=object;
     }
-    if(object&&debug_model_class&&*(void**)((char*)object+0x18)==debug_model_class)
-        debug_model=object;
     /* Capture only a pre-existing exact-class object that the OEM itself is
      * wiring.  No EwGetAutoObject or offset inference is used for power
      * diagnostics; the reference is locked like the existing camera object. */
@@ -2176,7 +2099,7 @@ void EwSignal(Slot slot, void *sender) {
             aspect_next_refresh=now+40000000ULL;
             process_ui_scene(now,1);
             in_hook=1;
-            refresh_engineering_ui(now);
+            a5_engineering_refresh(now,candidate_page);
             if(a5_photo_feature(A5_FEATURE_CROP)&&gui_photo_mode()){
                 aspect_ui_active=1;
                 refresh_aspect_choices();
@@ -2189,7 +2112,6 @@ void EwSignal(Slot slot, void *sender) {
                 sync_aspect_mode_label(A5_PHOTO_FULL);
                 aspect_ui_active=0;
             }
-            sync_factory_debug(now);
             in_hook=0;
         }
         if(!lut_page_is_current())install_lut_menu_entry();

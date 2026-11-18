@@ -11,6 +11,7 @@ RUN = Path('run/a5-2x')
 STATE = BASE / 'active-packages.json'
 LIB = BASE / 'foundation/liba5_gui_scene.so'
 ENV = RUN / 'foundation-scene.enabled'
+DEVTOOLS = RUN / 'devtools-ui.enabled'
 NOTIFY = RUN / 'ui-scene.notify'
 BOOT_STATUS = RUN / 'foundation-status.json'
 
@@ -89,8 +90,12 @@ def prepare(root, profile):
             run.stat().st_mode & 0o022):
         raise ValueError('unsafe runtime directory')
     (root / ENV).unlink(missing_ok=True)
+    (root / DEVTOOLS).unlink(missing_ok=True)
     (root / BOOT_STATUS).unlink(missing_ok=True)
-    for name in ('enabled', 'metadata-enabled', 'preview-enabled', 'boot-state.json'):
+    for name in ('enabled', 'metadata-enabled', 'preview-enabled', 'boot-state.json',
+                 'zoom','eligible','photo-aspect','photo-lut.active','photo-lut.supported',
+                 'photo-lut.format','photo-crop.supported','lut-resource-status.json',
+                 'camera-status.json','liveview-status.json'):
         (run / name).unlink(missing_ok=True)
     packages = verify(root, profile)
     if 'a5CLI' in packages or 'photo-enhance' in packages:
@@ -101,14 +106,15 @@ def prepare(root, profile):
         path, mode = regular(root, NOTIFY)
         if mode != 0o600 or path.stat().st_size != 16:
             raise ValueError('unsafe scene notification')
-        if 'a5CLI' in packages:
-            atomic(root / ENV, b'1\n')
     else:
         (root / NOTIFY).unlink(missing_ok=True)
     if 'photo-enhance' in packages:
         from runpy import run_path
         script = root / BASE / 'photo_boot.py'
         run_path(str(script))['prepare'](root / BASE, run, root)
+    atomic(root / ENV, b'1\n')
+    if 'devtools-ui' in packages:
+        atomic(root / DEVTOOLS, b'1\n')
     status = {'protocol': 2, 'ready': True, 'packages': {
         key: row['version'] for key, row in packages.items()}}
     atomic(root / BOOT_STATUS, json.dumps(status, sort_keys=True).encode())

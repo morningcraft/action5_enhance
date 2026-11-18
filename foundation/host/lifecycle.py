@@ -8,11 +8,15 @@ from pathlib import Path
 import uuid
 
 from file_transaction import File, Transaction, current, durable_write, pin, sync_dir
-from packages import BASE, LAYOUTS, PROFILE, STATE, VERSION, json_bytes, load_archive
+from packages import BASE, DEVTOOLS_SETTING, LAYOUTS, PROFILE, STATE, VERSION, json_bytes, load_archive
 
 ALLOWED = {STATE, *(name for paths in LAYOUTS.values() for name in paths)}
 FIXTURE_FILES = ('dji_camera3', 'qmmf-server', 'dji_gui_on_disp0', 'dji_gui_on_disp1')
 FIXTURE_RECORD = '.a5-fixture.json'
+RUNTIME_MARKERS = ('foundation-gui.env','foundation-scene.enabled','foundation-status.json',
+                   'ui-scene.notify','devtools-ui.enabled','enabled','metadata-enabled',
+                   'preview-enabled','zoom','eligible','photo-lut.active','photo-lut.supported',
+                   'photo-lut.format','photo-crop.supported','boot-state.json')
 
 
 def read_state(root):
@@ -48,9 +52,13 @@ def owners(packages):
 def check_dependencies(packages):
     foundation = packages.get('foundation')
     version = tuple(map(int, foundation['version'].split('.'))) if foundation else (0, 0, 0)
-    for capability, minimum in (('a5CLI', (0, 4, 0)), ('photo-enhance', (0, 4, 1))):
+    for capability, minimum in (('a5CLI', (0, 4, 0)), ('photo-enhance', (0, 4, 1)), ('devtools-ui', (0, 4, 2))):
         if capability in packages and not minimum <= version < (0, 5, 0):
             raise ValueError(f'{capability} requires Foundation >={".".join(map(str, minimum))},<0.5.0')
+
+    photo = packages.get('photo-enhance')
+    if 'devtools-ui' in packages and photo and tuple(map(int, photo['version'].split('.'))) < (0, 4, 1):
+        raise ValueError('photo-enhance requires 0.4.1 or newer alongside devtools-ui')
 
 
 
@@ -75,6 +83,22 @@ class PackageDevice:
         self.pending.rename(receipt)
         sync_dir(self.journals)
         return str(receipt.relative_to(self.root))
+
+    def engineering(self, enabled=None):
+        target = Transaction(self.root, self.pending, {DEVTOOLS_SETTING}).target(DEVTOOLS_SETTING)
+        if enabled is None:
+            file = current(target)
+            return file is not None and file.data == b'1\n'
+        if type(enabled) is not bool:
+            raise ValueError('invalid devtools-ui state')
+        with self.lock():
+            if self.pending.exists() or 'devtools-ui' not in read_state(self.root):
+                raise RuntimeError('devtools-ui is not ready for configuration')
+            file = current(target)
+            if file is not None and file.data not in (b'0\n', b'1\n'):
+                raise RuntimeError('unrecognized engineering preference')
+            durable_write(target, File(b'1\n' if enabled else b'0\n', 0o600))
+            return enabled
 
     def quiesce(self, *, check_idle=True):
         """The fixture has no services. Physical targets must stop consumers."""
@@ -101,7 +125,7 @@ class PackageDevice:
                 boot = self.boot(read_state(self.root))
             return {'phase': state['phase'], 'boot': boot, 'receipt': self.retain(state)}
 
-    def change(self, install=(), remove=(), *, after_write=None, check=None):
+    def change(self, install=(), remove=(), *, after_write=None, check=None, expected_versions=None):
         if bool(install) == bool(remove):
             raise ValueError('choose one of installation and removal')
         candidates = {}
@@ -116,6 +140,8 @@ class PackageDevice:
             if self.pending.exists() or self.pending.is_symlink():
                 raise RuntimeError('an interrupted transaction needs recovery')
             before = read_state(self.root)
+            if expected_versions is not None and {key: row['version'] for key, row in before.items()} != expected_versions:
+                raise RuntimeError('installed versions changed; refresh the package plan')
             previous_files = owners(before)
             after = dict(before)
             writes = {}
@@ -189,7 +215,7 @@ class FixtureDevice(PackageDevice):
             environment = self.root / 'run/a5-2x/foundation-gui.env'
             if environment.parent.resolve() != environment.parent:
                 raise ValueError('indirect fixture runtime directory')
-            for name in ('foundation-gui.env', 'foundation-status.json', 'ui-scene.notify'):
+            for name in RUNTIME_MARKERS:
                 environment.with_name(name).unlink(missing_ok=True)
             response = {'foundation': False, 'a5CLI': False, 'native_services': 'fixture-ready'}
         else:

@@ -1,6 +1,7 @@
 /* Passive, on-demand diagnostics on the existing stock GUI thread. */
 #define _GNU_SOURCE
 #include "scene.h"
+#include "engineering_gate.h"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -67,13 +68,15 @@ __attribute__((constructor)) static void initialize(void) {
     native_slot = dlsym(RTLD_NEXT, "EwNewSlot");
     native_signal = dlsym(RTLD_NEXT, "EwSignal");
     resolve_scene();
+    if (display >= 0) a5_engineering_init();
 }
 
 __attribute__((visibility("default"))) Slot EwNewSlot(void *object, Callback callback) {
     if (!native_slot) native_slot = dlsym(RTLD_NEXT, "EwNewSlot");
     if (!native_slot) return (Slot){0};
-    Slot slot = native_slot(object, callback);
-    if (!notify || !object) return slot;
+    if (display < 0 || !object) return native_slot(object, callback);
+    Slot slot = native_slot(object, a5_engineering_slot(object, callback));
+    if (!lock_object || !unlock_object) return slot;
 
     if (!system_object && a5_scene_pointer(object, 0x18) == system_class) {
         lock_object(object);
@@ -135,7 +138,9 @@ __attribute__((visibility("default"))) void EwSignal(Slot slot, void *sender) {
     ++signal_depth;
     native_signal(slot, sender);
     --signal_depth;
-    if (!notify || signal_depth || !liveview || !pthread_equal(pthread_self(), gui_thread)) return;
+    if (signal_depth || !liveview || !pthread_equal(pthread_self(), gui_thread)) return;
+    if (system_object && enabled && running && enabled(system_object) == 1 && running(system_object) == 1)
+        a5_engineering_refresh(a5_clock_ns(), liveview);
     A5UISceneRequest request;
     if (a5_scene_take(notify, (unsigned)display, &request)) {
         A5UIScene scene = collect_scene();

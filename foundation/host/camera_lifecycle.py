@@ -10,8 +10,8 @@ import sys
 import time
 
 from file_transaction import File, current, durable_write, sync_dir
-from lifecycle import ALLOWED, PackageDevice, read_state
-from packages import BASE, PROFILE, STATE, UNITS
+from lifecycle import ALLOWED, PackageDevice, RUNTIME_MARKERS, read_state
+from packages import BASE, DEVTOOLS_LIB, PROFILE, STATE, UNITS
 
 CAMERA_UNITS = ('qmmf-server', 'dji_camera3', 'gui', 'sub_gui')
 GUI_NAMES = ('dji_gui_on_disp0', 'dji_gui_on_disp1')
@@ -26,7 +26,6 @@ OLD_LINKS = {f'/{UNITS}/multi-user.target.wants/{name}': f'/{UNITS}/{name}'
              for name in ('a5-2x-watch.service', 'a5-power-trace.service')}
 LEGACY_LUT_PINS = {f'/{BASE}/builtin-labels.json', *(
     f'/{BASE}/photo-luts/{name}.a5lt' for name in ('lan', 'mei', 'ju', 'zhu'))}
-RUNTIME = ('foundation-gui.env', 'foundation-scene.enabled', 'foundation-status.json', 'ui-scene.notify')
 PHOTO_MAPS = {'qmmf-server': 'liba5_2x_native.so', 'dji_camera3': 'liba5_2x_camera.so',
               **dict.fromkeys(GUI_NAMES, 'liba5_2x_gui.so')}
 STAGE_RE = re.compile(r'/data/local/a5-foundation-test\.[a-f0-9]{16}\Z')
@@ -101,11 +100,11 @@ def rename_verified(source, destination, expected):
 
 
 class CameraDevice(PackageDevice):
-    def __init__(self, stage, services, *, root=Path('/')):
+    def __init__(self, stage, services, *, root=Path('/'), journals=None):
         self.root = root
         self.stage = stage
         self.service = services
-        self.journals = stage / 'journal'
+        self.journals = stage / 'journal' if journals is None else journals
         self.journals.mkdir(mode=0o700, exist_ok=True)
         self.pending = self.journals / 'pending'
         self.park_record = stage / 'legacy.json'
@@ -166,9 +165,13 @@ class CameraDevice(PackageDevice):
             library = None
             if 'photo-enhance' in packages:
                 library = f'/{BASE}/{PHOTO_MAPS[name]}'
-            elif 'a5CLI' in packages and name in GUI_NAMES:
+            elif name in GUI_NAMES and ('a5CLI' in packages or
+                    tuple(map(int, packages.get('foundation', {}).get('version', '0.0.0').split('.'))) >= (0, 4, 2)):
                 library = SHARED_GUI
             want = {library: str(self.at(library).stat().st_ino)} if library else {}
+            if name in GUI_NAMES and 'devtools-ui' in packages:
+                extension = '/' + DEVTOOLS_LIB
+                want[extension] = str(self.at(extension).stat().st_ino)
             if loaded != want:
                 raise RuntimeError(f'module mappings differ for {name}: {sorted(loaded)}')
         photo_active = 'photo-enhance' in packages
@@ -187,7 +190,7 @@ class CameraDevice(PackageDevice):
         if packages:
             self.service.command('systemctl', 'start', 'a5-foundation')
         else:
-            for name in RUNTIME:
+            for name in RUNTIME_MARKERS:
                 self.at('/run/a5-2x').joinpath(name).unlink(missing_ok=True)
         if 'photo-enhance' in packages:
             self.start_photo_services()

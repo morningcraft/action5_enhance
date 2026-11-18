@@ -2,6 +2,14 @@
 
 2026-11-18。工程从已具备 Root ADB 的兼容设备这一发布前置条件出发。M0–M1 已验独立本地源码、可重建候选包和离线生命周期。随后在 FF23 已 Root 实验机完成默认组合实机验收，rc.27 在试验后已恢复。
 
+## M3 本地流程通过
+
+2026-11-19。devtools-ui 0.4.0 已独立构建，Foundation 0.4.2 和 photo-enhance 0.4.1 提供共用工程 GUI 入口。八种离线组合、模拟 native GUI 事件、签名导入与安装前复验、依赖升级、单包卸载、操作中断恢复、390px 窗口均已通过。从解压后的 Workbench ZIP 再跑完整浏览器流程。
+
+FF23 本轮未发设备命令，仍使用下方 M2 日常版。下一次真机验收应覆盖工程包开启与关闭，以及与两屏和照片包共存时的应用和撤回。
+
+[本地验收](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-19_workbench_devtools_local/RESULT.md)
+
 ## M2 已实机通过并留机
 
 2026-11-18 晚，FF23 当前运行 Foundation 0.4.1、a5CLI 0.4.0、photo-enhance 0.4.0。空 LUT、整机重启、用户 CUBE、双屏约 30 fps、后屏快切、2x、1:1、2.39:1、JPEG+RAW 及照片包独立卸载已通过。同机重新安装后迁回原有 19 个 LUT 及大师-梅 60%，实拍核对通过。rc.27 完整隔离备份和可重用恢复记录保留。下一阶段为 devtools-ui 与 Workbench。

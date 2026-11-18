@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="a5-session" content="WORKBENCH_SESSION">
+  <title>Action 5 工作台 · 能力包</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台</strong><span id="connection" class="connection">正在读取设备</span></div></header>
+  <main class="wrap">
+    <div class="intro"><h1>能力包</h1><button id="refresh" type="button">刷新状态</button></div>
+    <p id="message" role="status" aria-live="polite" hidden></p>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="packages-title">
+        <header class="panel-head"><h2 id="packages-title">选择安装内容</h2></header>
+        <div id="packages"></div>
+        <footer class="panel-foot actions">
+          <button id="install" class="primary" type="button" disabled>检查安装方案</button>
+          <button id="uninstall" type="button" disabled>检查卸载方案</button>
+          <button id="recover" type="button" hidden>恢复中断操作</button>
+        </footer>
+      </section>
+      <aside class="sidebar">
+        <form id="import" class="panel separated" aria-labelledby="import-title">
+          <h2 id="import-title">导入能力包</h2>
+          <label for="archive">能力包（.tar.gz）</label>
+          <input id="archive" type="file" accept=".gz,.tar.gz" required>
+          <label for="signature">签名（.sig）</label>
+          <input id="signature" type="file" accept=".sig" required>
+          <button id="import-submit" type="submit">验证并导入</button>
+        </form>
+        <section id="engineering" class="panel separated" hidden>
+          <h2>机身工程界面</h2>
+          <label class="switch"><input id="engineering-toggle" type="checkbox"> 显示 FactoryMode 和工程调试页</label>
+        </section>
+      </aside>
+    </div>
+    <dialog id="review" aria-labelledby="review-title">
+      <h2 id="review-title">确认操作</h2>
+      <ul id="plan"></ul>
+      <div class="actions">
+        <button type="button" id="dismiss">取消</button>
+        <button type="button" class="primary" id="confirm">确认</button>
+      </div>
+    </dialog>
+  </main>
+</body>
+</html>

@@ -17,8 +17,8 @@ from lifecycle import ALLOWED, FIXTURE_FILES, FixtureDevice, create_fixture, rea
 from packages import BASE, CLI, FOUNDATION, PROFILE, STATE, build_archive, load_archive
 from file_transaction import File
 
-DIST = Path(os.environ.get('A5_ARTIFACTS', REPO / 'dist/photo-acceptance')).absolute()
-PACKAGES = [DIST / f'{name}-{version}-{PROFILE}.tar.gz' for name, version in (('a5-foundation', '0.4.1'), ('a5CLI', '0.4.0'))]
+DIST = Path(os.environ.get('A5_ARTIFACTS', REPO / 'dist/workbench-acceptance')).absolute()
+PACKAGES = [DIST / f'{name}-{version}-{PROFILE}.tar.gz' for name, version in (('a5-foundation', '0.4.2'), ('a5CLI', '0.4.0'))]
 
 
 def load_python(path):
@@ -52,7 +52,7 @@ class PackageLifecycle(unittest.TestCase):
     def test_install_cold_boot_and_ordered_uninstall(self):
         result = self.install()
         self.assertEqual(result['phase'], 'committed')
-        self.assertEqual(result['packages'], {'foundation': '0.4.1', 'a5CLI': '0.4.0'})
+        self.assertEqual(result['packages'], {'foundation': '0.4.2', 'a5CLI': '0.4.0'})
         env = self.root / 'run/a5-2x/foundation-scene.enabled'
         notify = env.with_name('ui-scene.notify')
         self.assertEqual(notify.read_bytes(), bytes(16))
@@ -70,8 +70,8 @@ class PackageLifecycle(unittest.TestCase):
             self.assertIn('a5CLI — Action 5 CLI', result)
         with self.assertRaisesRegex(ValueError, 'a5CLI requires Foundation'):
             self.device.change(remove=['foundation'])
-        self.assertEqual(self.device.change(remove=['a5CLI'])['packages'], {'foundation': '0.4.1'})
-        self.assertFalse(env.exists())
+        self.assertEqual(self.device.change(remove=['a5CLI'])['packages'], {'foundation': '0.4.2'})
+        self.assertTrue(env.exists())
         self.assertFalse(notify.exists())
         self.assertTrue(all((self.root / name).is_file() for name in FOUNDATION))
         self.assertEqual(self.device.change(remove=['foundation'])['packages'], {})
@@ -84,9 +84,9 @@ class PackageLifecycle(unittest.TestCase):
             self.device.change(install=PACKAGES[1:])
         self.assertFalse(any((self.root / name).exists() for name in ALLOWED))
         result = self.device.change(install=PACKAGES[:1])
-        self.assertEqual(result['packages'], {'foundation': '0.4.1'})
+        self.assertEqual(result['packages'], {'foundation': '0.4.2'})
         self.assertFalse(result['boot']['a5CLI'])
-        self.assertFalse((self.root / 'run/a5-2x/foundation-scene.enabled').exists())
+        self.assertTrue((self.root / 'run/a5-2x/foundation-scene.enabled').exists())
 
     def run_interrupted(self, operation):
         code = '''
@@ -195,7 +195,7 @@ device.change(after_write=interrupt, **change)
         with patch.object(diagnostic, 'RUN', run):
             self.assertEqual(diagnostic.foundation_status(),
                              {'ready': True, 'protocol': 2, 'packages': {
-                                 'foundation': '0.4.1', 'a5CLI': '0.4.0'}})
+                                 'foundation': '0.4.2', 'a5CLI': '0.4.0'}})
         responder = self.folder / 'scene-fixture'
         subprocess.run([os.environ.get('A5_ZIG', 'zig'), 'cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
                         '-I', str(REPO / 'foundation/runtime'), f'-DA5_RUN="{run}"',

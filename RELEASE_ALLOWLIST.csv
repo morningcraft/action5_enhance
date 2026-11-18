@@ -24,6 +24,7 @@ capabilities/a5CLI/test_c5_camera_control.py,action_reverse/action5/c5_deploy/te
 capabilities/a5CLI/test_c5_diagnostics.py,action_reverse/action5/c5_deploy/test_c5_diagnostics.py,GPL-3.0-or-later,local-review
 capabilities/a5CLI/test_c5_power.py,action_reverse/action5/c5_deploy/test_c5_power.py,GPL-3.0-or-later,local-review
 capabilities/a5CLI/test_c5_touch.py,action_reverse/action5/c5_deploy/test_c5_touch.py,GPL-3.0-or-later,local-review
+capabilities/devtools-ui/engineering_controls.c,action_reverse/action5/standalone_2x/gui_hook.c and local extraction,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/liveview_lut/ab24_buffer.h,action_reverse/action5/liveview_lut/ab24_buffer.h,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/liveview_lut/front_mirror/front_mirror.c,action_reverse/action5/liveview_lut/front_mirror/front_mirror.c,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/liveview_lut/front_mirror/front_mirror.h,action_reverse/action5/liveview_lut/front_mirror/front_mirror.h,GPL-3.0-or-later,local-review
@@ -92,12 +93,16 @@ capabilities/photo-enhance/yuv_photo_runtime/nv12_frame.c,action_reverse/action5
 capabilities/photo-enhance/yuv_photo_runtime/nv12_frame.h,action_reverse/action5/yuv_photo_runtime/nv12_frame.h,GPL-3.0-or-later,local-review
 foundation/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/host/device_services.py,"action_reverse/action5/{open_tool/lifecycle_device.py,video_lut/trial_service_cycle.py}",GPL-3.0-or-later,local-review
 foundation/host/file_transaction.py,action_reverse/action5/open_tool/file_transaction.py,GPL-3.0-or-later,local-review
 foundation/host/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/packages.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/host/workbench_device.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/runtime/a5-foundation.service,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/runtime/a5-photo-watch.service,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/boot.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/engineering_gate.c,action_reverse/action5/standalone_2x/gui_hook.c and local extraction,GPL-3.0-or-later,local-review
+foundation/runtime/engineering_gate.h,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/runtime/gui_scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
 foundation/runtime/launch.sh,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/profile.json,action_reverse/action5/open_tool/profile.json (selected fingerprints),GPL-3.0-or-later,local-review
@@ -108,11 +113,27 @@ foundation/runtime/service-gui.conf,local protocol 2 implementation,GPL-3.0-or-l
 foundation/runtime/service-qmmf.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/service-subgui.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
 tests/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/engineering_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/scene_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_devtools.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_photo_package.py,local protocol 2 implementation,GPL-3.0-or-later,local-review
+tests/test_workbench_bridge.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/workbench_browser.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/build-workbench-review.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/build.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/camera_acceptance.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/sign-capability.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/QUICKSTART.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+workbench/Start-Offline.command,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/Start.command,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/device_host.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/local-server.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/package_bridge.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/web/app.js,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/web/index.html,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/web/style.css,action_reverse/action5/open_tool/web/style.css and local implementation,GPL-3.0-or-later,local-review

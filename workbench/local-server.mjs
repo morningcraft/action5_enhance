@@ -1,0 +1,171 @@
+import { createServer } from "node:http";
+import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify } from "node:crypto";
+import { mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { parseArgs } from "node:util";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const { values } = parseArgs({ options: {
+  fixture: { type: "string" }, camera: { type: "string" }, imports: { type: "string" },
+  bundles: { type: "string", default: join(root, "dist/workbench-acceptance") },
+  "trust-key": { type: "string", multiple: true, default: [] },
+  port: { type: "string", default: "0" },
+}});
+const port = Number(values.port);
+if (Boolean(values.fixture) === Boolean(values.camera) || !/^\d+$/.test(values.port) ||
+    !Number.isInteger(port) || port > 65535 || (port > 0 && port < 1024)) {
+  throw new Error("Use one of --fixture or --camera, with an optional local port");
+}
+const target = values.fixture ? ["--fixture", resolve(values.fixture)] : ["--camera", values.camera];
+const imports = resolve(values.imports ?? join(homedir(), "Library/Application Support/Action5 Workbench/Packages"));
+const keys = await Promise.all(values["trust-key"].map(async file => {
+  const key = createPublicKey(await readFile(file));
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("Import trust requires an Ed25519 public key");
+  return key;
+}));
+const token = randomBytes(24).toString("hex");
+const scripts = join(root, "workbench");
+const assets = new Map(await Promise.all([
+  ["/", "index.html", "text/html"],
+  ["/app.js", "app.js", "text/javascript"],
+  ["/style.css", "style.css", "text/css"],
+].map(async ([route, file, type]) => {
+  let data = await readFile(join(scripts, "web", file), "utf8");
+  if (route === "/") data = data.replace("WORKBENCH_SESSION", token);
+  return [route, { data, type }];
+})));
+
+function bridge(action, request) {
+  return new Promise((resolveResult, reject) => {
+    const processHandle = spawn(process.env.A5_PYTHON ?? "python3",
+      ["-B", join(scripts, "package_bridge.py"), ...target,
+       "--imports", imports, "--bundles", resolve(values.bundles), action],
+      { stdio: ["pipe", "pipe", "pipe"], timeout: 220_000 });
+    let output = "", stderr = "";
+    processHandle.stdout.on("data", data => {
+      output += data.toString();
+      if (output.length > 128_000) processHandle.kill();
+    });
+    processHandle.stderr.on("data", data => { stderr = (stderr + data.toString()).slice(-400); });
+    processHandle.stdin.on("error", () => {});
+    processHandle.stdin.end(request === undefined ? "" : JSON.stringify(request));
+    processHandle.on("error", reject);
+    processHandle.on("close", () => {
+      let result;
+      try { result = JSON.parse(output); }
+      catch { return reject(new Error(stderr || "Package bridge returned no receipt")); }
+      if (!result.ok) return reject(new Error(result.error));
+      return resolveResult(result.result);
+    });
+  });
+}
+
+async function body(request, max) {
+  if (Number(request.headers["content-length"] ?? 0) > max) throw new Error("Request is too large");
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of request) {
+    total += chunk.length;
+    if (total > max) throw new Error("Request is too large");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function readJson(request) {
+  if (request.headers["content-type"]?.split(";", 1)[0] !== "application/json")
+    throw new Error("Expected JSON request");
+  return JSON.parse((await body(request, 16 * 1024)).toString("utf8"));
+}
+
+async function importPackage(request) {
+  if (!keys.length) throw new Error("启动工作台时需要指定用于导入的开发者公钥。");
+  if (request.headers["content-type"] !== "application/octet-stream")
+    throw new Error("Choose a local capability archive");
+  const field = request.headers["x-a5-signature"] ?? "";
+  if (typeof field !== "string" || !/^[A-Za-z0-9+/]{86}==$/.test(field))
+    throw new Error("需要选择与能力包配套的 Ed25519 签名文件。");
+  const contents = await body(request, 16 * 1024 * 1024);
+  const signature = Buffer.from(field, "base64");
+  if (!keys.some(key => verify(null, contents, key, signature)))
+    throw new Error("验签失败。请核对能力包、签名和受信公钥。");
+  const digest = createHash("sha256").update(contents).digest("hex");
+  const directory = await mkdtemp(join(tmpdir(), "a5-import-"));
+  const file = join(directory, "capability.tar.gz");
+  try {
+    await writeFile(file, contents, { mode: 0o600, flag: "wx" });
+    return await bridge("import", { file, sha256: digest, signature: field });
+  } finally {
+    await unlink(file).catch(() => {});
+    await rmdir(directory);
+  }
+}
+
+async function applyPlan(values) {
+  if (values.action === "install") {
+    const plan = await bridge("plan", values);
+    if (plan.token !== values.token) throw new Error("安装方案已变化，请重新确认。");
+    for (const id of ["photo-enhance", "devtools-ui"]) {
+      const sha = plan.fingerprints[id];
+      if (!sha) continue;
+      if (!/^[a-f0-9]{64}$/.test(sha)) throw new Error("导入包记录无效。");
+      const file = join(imports, sha + ".tar.gz");
+      const [contents, signature] = await Promise.all([readFile(file), readFile(file + ".sig")]);
+      if (createHash("sha256").update(contents).digest("hex") !== sha ||
+          !keys.some(key => verify(null, contents, key, signature))) {
+        throw new Error("安装前验签失败。请重新导入能力包。");
+      }
+    }
+  }
+  return bridge("apply", values);
+}
+
+let authority, writing = false;
+const server = createServer(async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  function respond(code, result) {
+    res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(result));
+  }
+  if (req.headers.host !== authority || (req.headers.origin && req.headers.origin !== `http://${authority}`))
+    return respond(403, { error: "Invalid loopback request" });
+  if (!req.url?.startsWith("/") || req.url.startsWith("//")) return respond(400, { error: "Invalid path" });
+  const route = new URL(req.url, `http://${authority}`).pathname;
+  const asset = assets.get(route);
+  if (req.method === "GET" && asset) {
+    res.writeHead(200, { "content-type": asset.type + "; charset=utf-8" });
+    return res.end(asset.data);
+  }
+  const provided = Buffer.from(typeof req.headers["x-a5-session"] === "string" ? req.headers["x-a5-session"] : "");
+  if (provided.length !== token.length || !timingSafeEqual(provided, Buffer.from(token))) {
+    return respond(403, { error: "Invalid Workbench session" });
+  }
+  const action = route.slice("/api/".length);
+  const allowed = route.startsWith("/api/") && (req.method === "GET" && action === "state" ||
+    req.method === "POST" && ["plan", "apply", "import", "engineering", "recover"].includes(action));
+  if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
+  const mutating = ["apply", "import", "engineering", "recover"].includes(action);
+  if (writing && mutating) return respond(409, { error: "另一个操作尚未完成。" });
+  if (mutating) writing = true;
+  try {
+    const result = action === "import" ? await importPackage(req) :
+      action === "apply" ? await applyPlan(await readJson(req)) :
+      await bridge(action, ["plan", "apply", "engineering"].includes(action) ? await readJson(req) : undefined);
+    return respond(200, result);
+  } catch (error) {
+    return respond(400, { error: error.message });
+  } finally {
+    if (mutating) writing = false;
+  }
+});
+server.requestTimeout = 225_000;
+server.listen(port, "127.0.0.1", () => {
+  authority = `127.0.0.1:${server.address().port}`;
+  process.stdout.write(`http://${authority}/\n`);
+});

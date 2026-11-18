@@ -48,9 +48,14 @@ PHOTO_BINARIES = ('liba5_2x_native.so', 'liba5_2x_camera.so', 'liba5_2x_gui.so',
 PHOTO = {f'{BASE}/{name}': 0o644 for name in (*PHOTO_FILES, *PHOTO_BINARIES)}
 PHOTO[f'{BASE}/qmmf_recorder_ready'] = 0o755
 PHOTO[f'{BASE}/preview-detail.enabled'] = 0o644
-LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI, 'photo-enhance': PHOTO}
+DEVTOOLS_LIB = f'{BASE}/devtools-ui/liba5_devtools_gui.so'
+DEVTOOLS_SETTING = f'{BASE}/devtools-ui/show-engineering-ui'
+DEVTOOLS = {DEVTOOLS_LIB: 0o644}
+LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI, 'photo-enhance': PHOTO,
+           'devtools-ui': DEVTOOLS}
 REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.4.0,<0.5.0'},
-            'photo-enhance': {'foundation': '>=0.4.1,<0.5.0'}}
+            'photo-enhance': {'foundation': '>=0.4.1,<0.5.0'},
+            'devtools-ui': {'foundation': '>=0.4.2,<0.5.0'}}
 
 
 
@@ -87,7 +92,7 @@ def load_archive(filename):
         raise ValueError('missing or oversized archive')
     entries = {}
     with tarfile.open(filename, mode='r|gz') as archive:
-        allowed = {'manifest.json', *FOUNDATION, *CLI, *PHOTO}
+        allowed = {'manifest.json', *(name for layout in LAYOUTS.values() for name in layout)}
         for row in archive:
             if (not row.isfile() or row.name not in allowed or row.name in entries
                     or not 0 <= row.size <= MAX_MEMBER):

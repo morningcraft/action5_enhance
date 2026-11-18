@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the three local-review packages from their own source tree."""
+"""Build the four local-review packages from their own source tree."""
 import argparse
 import hashlib
 import os
@@ -10,13 +10,13 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'foundation/host'))
-from packages import BASE, CLI, FOUNDATION, PHOTO, PHOTO_FILES, PHOTO_BINARIES, PROFILE, build_archive, json_bytes
+from packages import BASE, CLI, DEVTOOLS, DEVTOOLS_LIB, FOUNDATION, PHOTO, PHOTO_FILES, PHOTO_BINARIES, PROFILE, build_archive, json_bytes
 from file_transaction import File
 
 RUNTIME = ROOT / 'foundation/runtime'
 CLI_SOURCE = ROOT / 'capabilities/a5CLI'
 PHOTO_SOURCE = ROOT / 'capabilities/photo-enhance'
-VERSIONS = {'foundation': '0.4.1', 'a5CLI': '0.4.0', 'photo-enhance': '0.4.0'}
+VERSIONS = {'foundation': '0.4.2', 'a5CLI': '0.4.0', 'photo-enhance': '0.4.1', 'devtools-ui': '0.4.0'}
 FOUNDATION_DROPINS = {'qmmf-server': 'qmmf', 'dji_camera3': 'camera', 'gui': 'gui', 'sub_gui': 'subgui'}
 
 
@@ -40,7 +40,7 @@ def main():
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',
                         '-O2', '-g0', '-Wl,--strip-debug', '-mbranch-protection=standard',
                         '-Wall', '-Wextra', '-Werror', '-fvisibility=hidden',
-                        str(RUNTIME / 'gui_scene.c'), str(RUNTIME / 'scene.c'),
+                        str(RUNTIME / 'gui_scene.c'), str(RUNTIME / 'scene.c'), str(RUNTIME / 'engineering_gate.c'),
                         '-ldl', '-pthread', '-o', str(gui)], check=True)
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-musl', '-O2', '-static', '-s',
                         '-Wall', '-Wextra', '-Werror', str(CLI_SOURCE / 'c5_screen_capture.c'),
@@ -74,8 +74,15 @@ def main():
         photo_inputs.update({f'{BASE}/{key}': (output / key).read_bytes() for key in PHOTO_BINARIES})
         photo_inputs[f'{BASE}/preview-detail.enabled'] = b'a5-preview-detail-v1\n'
         photo = payload(PHOTO, photo_inputs)
+        developer_library = output / 'liba5_devtools_gui.so'
+        subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',
+                        '-O2', '-g0', '-Wl,--strip-debug', '-mbranch-protection=standard',
+                        '-Wall', '-Wextra', '-Werror', '-fvisibility=hidden', '-I', str(RUNTIME),
+                        str(ROOT / 'capabilities/devtools-ui/engineering_controls.c'),
+                        '-ldl', '-o', str(developer_library)], check=True)
+        devtools = payload(DEVTOOLS, {DEVTOOLS_LIB: developer_library.read_bytes()})
         artifacts = {}
-        for package, entries in (('foundation', foundation), ('a5CLI', cli), ('photo-enhance', photo)):
+        for package, entries in (('foundation', foundation), ('a5CLI', cli), ('photo-enhance', photo), ('devtools-ui', devtools)):
             label = package if package == 'a5CLI' else 'a5-' + package
             name = f'{label}-{VERSIONS[package]}-{PROFILE}.tar.gz'
             archive = args.output / name

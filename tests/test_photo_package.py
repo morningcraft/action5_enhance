@@ -15,7 +15,7 @@ class PhotoPackageTests(unittest.TestCase):
     def setUp(self):
         common.PackageLifecycle.setUp(self)
         self.base = self.root / BASE
-        self.archive = common.DIST / f'a5-photo-enhance-0.4.0-{PROFILE}.tar.gz'
+        self.archive = common.DIST / f'a5-photo-enhance-0.4.1-{PROFILE}.tar.gz'
 
     def test_empty_catalog_import_and_photo_only_uninstall(self):
         self.device.change(install=common.PACKAGES)
