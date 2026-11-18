@@ -46,10 +46,12 @@ def owners(packages):
 
 
 def check_dependencies(packages):
-    if 'a5CLI' in packages:
-        foundation = packages.get('foundation')
-        if foundation is None or tuple(map(int, foundation['version'].split('.')[:2])) != (0, 4):
-            raise ValueError('a5CLI requires Foundation >=0.4.0,<0.5.0')
+    foundation = packages.get('foundation')
+    version = tuple(map(int, foundation['version'].split('.'))) if foundation else (0, 0, 0)
+    for capability, minimum in (('a5CLI', (0, 4, 0)), ('photo-enhance', (0, 4, 1))):
+        if capability in packages and not minimum <= version < (0, 5, 0):
+            raise ValueError(f'{capability} requires Foundation >={".".join(map(str, minimum))},<0.5.0')
+
 
 
 class PackageDevice:

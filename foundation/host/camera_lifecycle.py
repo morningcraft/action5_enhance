@@ -26,7 +26,9 @@ OLD_LINKS = {f'/{UNITS}/multi-user.target.wants/{name}': f'/{UNITS}/{name}'
              for name in ('a5-2x-watch.service', 'a5-power-trace.service')}
 LEGACY_LUT_PINS = {f'/{BASE}/builtin-labels.json', *(
     f'/{BASE}/photo-luts/{name}.a5lt' for name in ('lan', 'mei', 'ju', 'zhu'))}
-RUNTIME = ('foundation-gui.env', 'foundation-status.json', 'ui-scene.notify')
+RUNTIME = ('foundation-gui.env', 'foundation-scene.enabled', 'foundation-status.json', 'ui-scene.notify')
+PHOTO_MAPS = {'qmmf-server': 'liba5_2x_native.so', 'dji_camera3': 'liba5_2x_camera.so',
+              **dict.fromkeys(GUI_NAMES, 'liba5_2x_gui.so')}
 STAGE_RE = re.compile(r'/data/local/a5-foundation-test\.[a-f0-9]{16}\Z')
 
 
@@ -132,8 +134,9 @@ class CameraDevice(PackageDevice):
             prior = self.service.native.preflight_idle()
             self.service.prepare_idle_aod_exit(prior['generation'])
         try:
-            if self.service.active('a5-foundation'):
-                self.service.command('systemctl', 'stop', 'a5-foundation')
+            for unit in ('a5-photo-watch', 'a5-foundation'):
+                if self.service.active(unit):
+                    self.service.command('systemctl', 'stop', unit)
             self.service.stop_services()
         except Exception:
             try:
@@ -160,12 +163,24 @@ class CameraDevice(PackageDevice):
         for name in generation:
             entries = mapped(self.at, generation, name)
             loaded = {path: inode for path, inode in entries.items() if path.startswith(f'/{BASE}/')}
-            want = ({SHARED_GUI: str(self.at(SHARED_GUI).stat().st_ino)}
-                    if 'a5CLI' in packages and name in GUI_NAMES else {})
+            library = None
+            if 'photo-enhance' in packages:
+                library = f'/{BASE}/{PHOTO_MAPS[name]}'
+            elif 'a5CLI' in packages and name in GUI_NAMES:
+                library = SHARED_GUI
+            want = {library: str(self.at(library).stat().st_ino)} if library else {}
             if loaded != want:
                 raise RuntimeError(f'module mappings differ for {name}: {sorted(loaded)}')
+        photo_active = 'photo-enhance' in packages
+        if photo_active:
+            marker = self.at('/run/a5-2x/enabled')
+            state = self.at('/run/a5-2x/camera-status.json')
+            if not (self.service.active('a5-photo-watch') and marker.is_file()
+                    and state.is_file() and json.loads(state.read_bytes()).get('mode') == status['mode']):
+                raise RuntimeError('photo guard has not published fresh camera state')
         return {'boot_id': self.service.native.current_boot_id(), 'generation': generation,
-                'sdk': status, 'foundation': bool(packages), 'a5CLI': 'a5CLI' in packages}
+                'sdk': status, 'foundation': bool(packages), 'a5CLI': 'a5CLI' in packages,
+                'photo_enhance': photo_active}
 
     def boot(self, packages):
         self.service.command('systemctl', 'daemon-reload')
@@ -174,8 +189,26 @@ class CameraDevice(PackageDevice):
         else:
             for name in RUNTIME:
                 self.at('/run/a5-2x').joinpath(name).unlink(missing_ok=True)
-        self.service.start_services(False, '1')
+        if 'photo-enhance' in packages:
+            self.start_photo_services()
+        else:
+            self.service.start_services(False, '1')
         return self.wait_health(packages)
+
+    def start_photo_services(self):
+        for name in ('qmmf-server', 'dji_camera3', 'gui', 'sub_gui', 'a5-photo-watch'):
+            if self.service.active(name):
+                raise RuntimeError(f'{name} was already active before the photo restart')
+        self.service.command('systemctl', 'start', 'qmmf-server')
+        self.service.command('systemctl', 'start', 'dji_camera3')
+        deadline = time.monotonic() + 20
+        while not self.service.native.sdk_ready():
+            if time.monotonic() > deadline:
+                raise RuntimeError('photo SDK readiness timeout')
+            time.sleep(.25)
+        self.service.command('systemctl', 'start', 'gui', 'sub_gui')
+        self.at('/run/a5-2x/maintenance').unlink(missing_ok=True)
+        self.service.command('systemctl', 'start', 'a5-photo-watch')
 
     def wait_health(self, packages):
         deadline = time.monotonic() + 15
@@ -320,8 +353,13 @@ class CameraDevice(PackageDevice):
         for row, original, alias in reversed(aliases):
             if present(original):
                 saved = original.with_name(original.name + '.a5-test-' + self.stage.name.rsplit('.', 1)[1])
-                if any(p.is_file() or p.is_symlink() for p in original.rglob('*')):
-                    raise RuntimeError('candidate left unowned files in the legacy destination')
+                if not original.is_dir() or original.is_symlink():
+                    raise RuntimeError('candidate data destination is not a directory')
+                # The inactive candidate may retain settings and a catalog.
+                # Keep that entire directory intact away from the active path.
+                for managed in ALLOWED:
+                    if present(self.at(managed)):
+                        raise RuntimeError(f'candidate package file remains: {managed}')
                 rename_verified(original, saved, identify_file(original))
             rename_verified(alias, original, row['before'])
         repaired_sha = self.restore_legacy_manifest(info)
@@ -362,8 +400,13 @@ def main():
             result = device.wait_health(read_state(device.root))
         else:
             with device.writable():
-                if operation == 'install':
-                    result = device.change(install=sorted(stage.glob('*.tar.gz')))
+                if operation in ('install', 'install-photo'):
+                    photo = operation == 'install-photo'
+                    archives = [p for p in sorted(stage.glob('*.tar.gz'))
+                                if p.name.startswith('a5-photo-enhance-') == photo]
+                    result = device.change(install=archives)
+                elif operation == 'uninstall-photo':
+                    result = device.change(remove=['photo-enhance'])
                 elif operation == 'uninstall':
                     result = device.change(remove=['a5CLI', 'foundation'])
                 elif operation == 'recover':

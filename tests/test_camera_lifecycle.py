@@ -50,7 +50,7 @@ class ServiceFixture:
         self.events.append('idle')
 
     def active(self, unit):
-        return self.foundation
+        return self.foundation and unit == 'a5-foundation'
 
     def command(self, *args):
         if args == ('systemctl', 'stop', 'a5-foundation'):

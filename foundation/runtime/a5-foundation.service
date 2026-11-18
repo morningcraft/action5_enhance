@@ -1,7 +1,7 @@
 [Unit]
 Description=Validate the Action 5 Foundation packages
 RequiresMountsFor=/data/local/a5-2x
-Before=gui.service sub_gui.service
+Before=qmmf-server.service dji_camera3.service gui.service sub_gui.service
 
 [Service]
 Type=oneshot

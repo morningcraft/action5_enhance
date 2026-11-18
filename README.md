@@ -1,29 +1,29 @@
 # Action 5 Enhance
 
-本地评审版本包含 Foundation 和 a5CLI 两个独立包。固件 profile 为 Action 5 Pro `ac204-b4deabe-5.15.123-ab602`。包为 Linux ARM64，开发与离线验收可在 macOS 运行。
+本地评审版本包含 Foundation、a5CLI 与可选的 photo-enhance。固件 profile 为 Action 5 Pro `ac204-b4deabe-5.15.123-ab602`。包为 Linux ARM64，开发与离线验收可在 macOS 运行。
 
 ## 构建与离线验收
 
 需要 Python 3.10+ 和 Zig 0.16.0。命令中的 `zig` 可换成该版本编译器的绝对路径。构建仅使用此目录的源码、Python 标准库和 Zig 工具链。
 
 ```sh
-python3 tools/build.py --zig zig
+python3 tools/build.py --zig zig --output dist/photo-acceptance
 A5_ZIG=zig python3 -B -m unittest discover -s tests -v
 python3 -B -m unittest discover -s capabilities/a5CLI -v
 ```
 
-`dist/build.json` 记录 profile、协议、编译器版本及两个归档的 SHA-256。出厂文件在 fixture 中用合成内容和指纹代替。
+`dist/photo-acceptance/build.json` 记录 profile、协议、编译器版本及三个归档的 SHA-256。出厂文件在 fixture 中用合成内容和指纹代替。
 
 ```sh
 test_area=$(mktemp -d)
 python3 tools/lifecycle.py --fixture "$test_area/device" init
-python3 tools/lifecycle.py --fixture "$test_area/device" install dist/a5-foundation-*.tar.gz dist/a5CLI-*.tar.gz
+python3 tools/lifecycle.py --fixture "$test_area/device" install dist/photo-acceptance/a5-foundation-*.tar.gz dist/photo-acceptance/a5CLI-*.tar.gz
 python3 tools/lifecycle.py --fixture "$test_area/device" boot
 python3 tools/lifecycle.py --fixture "$test_area/device" status
 python3 tools/lifecycle.py --fixture "$test_area/device" uninstall a5CLI foundation
 ```
 
-遇到中断可用同一入口的 `recover`。已完成和已恢复的文件事务会留下独立回执。二阶段照片资产、照片守护和其他机内能力在其消费链移入时接入。
+遇到中断可用同一入口的 `recover`。已完成和已恢复的文件事务会留下独立回执。照片包首装目录为空。已装照片能力后，用户可在内置存储的 A5Enhance/LUT 放入自备 CUBE，使用机身 LUT 菜单重扫。
 
 ## 运行边界
 
@@ -31,7 +31,7 @@ python3 tools/lifecycle.py --fixture "$test_area/device" uninstall a5CLI foundat
 
 a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` 及旧位置 `c5` 为命令别名。主机脚本、屏幕转码和回归测试随源码提供。
 
-设备端 systemd 激活、原厂 GUI 回调挂接、真机 ScreenView 和实拍待目标环境确认。正式签名、显式开发者公钥、设备安装入口、Workbench 集成和发布审计属于后续里程碑。当前归档标记 `local-review`，安装工具要求隔离 fixture 根目录。
+设备端 systemd、原厂 GUI、双屏 ScreenView 和实拍已在 FF23 验证。正式签名、显式开发者公钥、设备安装入口、Workbench 集成和发布审计属于后续里程碑。当前归档标记 `local-review`，安装工具要求隔离 fixture 根目录。
 
 [源文件清单](RELEASE_ALLOWLIST.csv) · [许可说明](NOTICE.md)
 

@@ -17,8 +17,8 @@ from lifecycle import ALLOWED, FIXTURE_FILES, FixtureDevice, create_fixture, rea
 from packages import BASE, CLI, FOUNDATION, PROFILE, STATE, build_archive, load_archive
 from file_transaction import File
 
-DIST = Path(os.environ.get('A5_ARTIFACTS', REPO / 'dist')).absolute()
-PACKAGES = [DIST / f'{name}-0.4.0-{PROFILE}.tar.gz' for name in ('a5-foundation', 'a5CLI')]
+DIST = Path(os.environ.get('A5_ARTIFACTS', REPO / 'dist/photo-acceptance')).absolute()
+PACKAGES = [DIST / f'{name}-{version}-{PROFILE}.tar.gz' for name, version in (('a5-foundation', '0.4.1'), ('a5CLI', '0.4.0'))]
 
 
 def load_python(path):
@@ -52,8 +52,8 @@ class PackageLifecycle(unittest.TestCase):
     def test_install_cold_boot_and_ordered_uninstall(self):
         result = self.install()
         self.assertEqual(result['phase'], 'committed')
-        self.assertEqual(result['packages'], {'foundation': '0.4.0', 'a5CLI': '0.4.0'})
-        env = self.root / 'run/a5-2x/foundation-gui.env'
+        self.assertEqual(result['packages'], {'foundation': '0.4.1', 'a5CLI': '0.4.0'})
+        env = self.root / 'run/a5-2x/foundation-scene.enabled'
         notify = env.with_name('ui-scene.notify')
         self.assertEqual(notify.read_bytes(), bytes(16))
         inode = notify.stat().st_ino
@@ -63,14 +63,14 @@ class PackageLifecycle(unittest.TestCase):
         boot = self.device.boot(read_state(self.root))
         self.assertTrue(boot['a5CLI'])
         self.assertTrue(notify.is_file())
-        self.assertIn(b'liba5_gui_scene.so', env.read_bytes())
+        self.assertEqual(env.read_bytes(), b'1\n')
         self.assertFalse(any(self.root.glob(f'{BASE}/**/*.a5lt')))
         for name in ('a5CLI/a5CLI', 'bin/a5cli', 'bin/c5', 'c5'):
             result = subprocess.check_output([str(self.root / BASE / name), 'help'], text=True)
             self.assertIn('a5CLI — Action 5 CLI', result)
         with self.assertRaisesRegex(ValueError, 'a5CLI requires Foundation'):
             self.device.change(remove=['foundation'])
-        self.assertEqual(self.device.change(remove=['a5CLI'])['packages'], {'foundation': '0.4.0'})
+        self.assertEqual(self.device.change(remove=['a5CLI'])['packages'], {'foundation': '0.4.1'})
         self.assertFalse(env.exists())
         self.assertFalse(notify.exists())
         self.assertTrue(all((self.root / name).is_file() for name in FOUNDATION))
@@ -84,9 +84,9 @@ class PackageLifecycle(unittest.TestCase):
             self.device.change(install=PACKAGES[1:])
         self.assertFalse(any((self.root / name).exists() for name in ALLOWED))
         result = self.device.change(install=PACKAGES[:1])
-        self.assertEqual(result['packages'], {'foundation': '0.4.0'})
+        self.assertEqual(result['packages'], {'foundation': '0.4.1'})
         self.assertFalse(result['boot']['a5CLI'])
-        self.assertFalse((self.root / 'run/a5-2x/foundation-gui.env').exists())
+        self.assertFalse((self.root / 'run/a5-2x/foundation-scene.enabled').exists())
 
     def run_interrupted(self, operation):
         code = '''
@@ -117,9 +117,11 @@ device.change(after_write=interrupt, **change)
 
     def test_process_interruption_uninstall(self):
         self.install()
-        before = {name: (self.root / name).read_bytes() for name in ALLOWED}
+        before = {name: (self.root / name).read_bytes() for name in ALLOWED
+                  if (self.root / name).is_file()}
         self.run_interrupted('uninstall')
-        self.assertEqual({name: (self.root / name).read_bytes() for name in ALLOWED}, before)
+        self.assertEqual({name: (self.root / name).read_bytes() for name in ALLOWED
+                  if (self.root / name).is_file()}, before)
         self.assert_protected()
 
     def test_health_failure_rolls_back_update(self):
@@ -129,7 +131,8 @@ device.change(after_write=interrupt, **change)
         payload[entry] = File(payload[entry].data + b'\n# update fixture\n', payload[entry].mode)
         newer = self.folder / 'update.tar.gz'
         build_archive(newer, 'a5CLI', '0.4.1', payload)
-        previous = {name: (self.root / name).read_bytes() for name in ALLOWED}
+        previous = {name: (self.root / name).read_bytes() for name in ALLOWED
+                  if (self.root / name).is_file()}
 
         def fail_after_boot(boot):
             self.assertTrue(boot['a5CLI'])
@@ -138,7 +141,8 @@ device.change(after_write=interrupt, **change)
 
         with self.assertRaisesRegex(RuntimeError, 'injected health rejection'):
             self.device.change(install=[newer], check=fail_after_boot)
-        self.assertEqual({name: (self.root / name).read_bytes() for name in ALLOWED}, previous)
+        self.assertEqual({name: (self.root / name).read_bytes() for name in ALLOWED
+                  if (self.root / name).is_file()}, previous)
         self.assertEqual(self.device.change(install=[newer])['packages']['a5CLI'], '0.4.1')
         self.assert_protected()
 
@@ -148,7 +152,7 @@ device.change(after_write=interrupt, **change)
         firmware.write_bytes(b'fixture different firmware')
         with self.assertRaisesRegex(ValueError, 'unsupported firmware component'):
             self.device.boot(read_state(self.root))
-        self.assertFalse((self.root / 'run/a5-2x/foundation-gui.env').exists())
+        self.assertFalse((self.root / 'run/a5-2x/foundation-scene.enabled').exists())
 
     def test_refuses_non_owned_bytes_and_indirect_paths(self):
         clash = self.root / next(iter(CLI))
@@ -191,7 +195,7 @@ device.change(after_write=interrupt, **change)
         with patch.object(diagnostic, 'RUN', run):
             self.assertEqual(diagnostic.foundation_status(),
                              {'ready': True, 'protocol': 2, 'packages': {
-                                 'foundation': '0.4.0', 'a5CLI': '0.4.0'}})
+                                 'foundation': '0.4.1', 'a5CLI': '0.4.0'}})
         responder = self.folder / 'scene-fixture'
         subprocess.run([os.environ.get('A5_ZIG', 'zig'), 'cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
                         '-I', str(REPO / 'foundation/runtime'), f'-DA5_RUN="{run}"',

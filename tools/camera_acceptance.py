@@ -80,8 +80,8 @@ def setup(legacy, artifacts):
                    'target-profile.json': REPO / 'foundation/runtime/profile.json'})
     for package in artifacts.glob('*.tar.gz'):
         inputs[package.name] = package
-    if sum(name.endswith('.tar.gz') for name in inputs) != 2:
-        raise RuntimeError('expected exactly two package archives')
+    if sum(name.endswith('.tar.gz') for name in inputs) not in (2, 3):
+        raise RuntimeError('expected two default archives and an optional photo archive')
     for name, path in inputs.items():
         destination = f'{stage}/{name}'
         adb(transport, 'push', str(path), destination)
@@ -118,7 +118,7 @@ def operation(stage, action):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('stage', 'park', 'install', 'status', 'uninstall', 'recover', 'restore'))
+    parser.add_argument('action', choices=('stage', 'park', 'install', 'install-photo', 'status', 'uninstall-photo', 'uninstall', 'recover', 'restore'))
     parser.add_argument('--stage')
     parser.add_argument('--legacy', type=Path)
     parser.add_argument('--artifacts', type=Path, default=REPO / 'dist')

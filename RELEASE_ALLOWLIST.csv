@@ -24,22 +24,94 @@ capabilities/a5CLI/test_c5_camera_control.py,action_reverse/action5/c5_deploy/te
 capabilities/a5CLI/test_c5_diagnostics.py,action_reverse/action5/c5_deploy/test_c5_diagnostics.py,GPL-3.0-or-later,local-review
 capabilities/a5CLI/test_c5_power.py,action_reverse/action5/c5_deploy/test_c5_power.py,GPL-3.0-or-later,local-review
 capabilities/a5CLI/test_c5_touch.py,action_reverse/action5/c5_deploy/test_c5_touch.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/ab24_buffer.h,action_reverse/action5/liveview_lut/ab24_buffer.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/front_mirror/front_mirror.c,action_reverse/action5/liveview_lut/front_mirror/front_mirror.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/front_mirror/front_mirror.h,action_reverse/action5/liveview_lut/front_mirror/front_mirror.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/front_mirror/front_signal_aarch64.S,action_reverse/action5/liveview_lut/front_mirror/front_signal_aarch64.S,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/lv_hook.c,action_reverse/action5/liveview_lut/lv_hook.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/preview_processor.c,action_reverse/action5/liveview_lut/preview_processor.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/liveview_lut/preview_processor.h,action_reverse/action5/liveview_lut/preview_processor.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/lut3d_runtime/lut3d.c,action_reverse/action5/lut3d_runtime/lut3d.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/lut3d_runtime/lut3d.h,action_reverse/action5/lut3d_runtime/lut3d.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/lut_catalog/catalog.py,action_reverse/action5/lut_catalog/catalog.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/lut_catalog/input_profiles.py,action_reverse/action5/lut_catalog/input_profiles.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/photo_boot.py,local protocol 2 implementation,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/photo_lut/compile_cube.py,action_reverse/action5/photo_lut/compile_cube.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/photo_lut/photo_lut.c,action_reverse/action5/photo_lut/photo_lut.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/photo_lut/photo_lut.h,action_reverse/action5/photo_lut/photo_lut.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/build.sh,action_reverse/action5/standalone_2x/build.sh,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/camera_hook.c,action_reverse/action5/standalone_2x/camera_hook.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/catalog_scan_service.py,action_reverse/action5/standalone_2x/catalog_scan_service.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/dng_preview_metadata.c,action_reverse/action5/standalone_2x/dng_preview_metadata.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/dng_preview_metadata.h,action_reverse/action5/standalone_2x/dng_preview_metadata.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/encode_frame.py,action_reverse/action5/standalone_2x/encode_frame.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/encoder.c,action_reverse/action5/standalone_2x/encoder.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/ew_ui_capture.c,action_reverse/action5/standalone_2x/ew_ui_capture.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/ew_ui_capture.h,action_reverse/action5/standalone_2x/ew_ui_capture.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/font_resource_bridge_aarch64.S,action_reverse/action5/standalone_2x/font_resource_bridge_aarch64.S,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/guard.py,action_reverse/action5/standalone_2x/guard.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/guard_recovery.py,action_reverse/action5/standalone_2x/guard_recovery.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/guard_status.py,action_reverse/action5/standalone_2x/guard_status.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/gui_hook.c,action_reverse/action5/standalone_2x/gui_hook.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/gui_power_policy.h,action_reverse/action5/standalone_2x/gui_power_policy.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/gui_startup_layout.h,action_reverse/action5/standalone_2x/gui_startup_layout.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/index_snapshot.py,action_reverse/action5/standalone_2x/index_snapshot.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/jpeg_return.c,action_reverse/action5/standalone_2x/jpeg_return.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/lut_catalog.c,action_reverse/action5/standalone_2x/lut_catalog.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/lut_catalog.h,action_reverse/action5/standalone_2x/lut_catalog.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/lut_font_request_scope.h,action_reverse/action5/standalone_2x/lut_font_request_scope.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/lut_menu_font.c,action_reverse/action5/standalone_2x/lut_menu_font.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/lut_menu_font.h,action_reverse/action5/standalone_2x/lut_menu_font.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/metadata_hook.c,action_reverse/action5/standalone_2x/metadata_hook.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/native_jpeg_probe.c,action_reverse/action5/standalone_2x/native_jpeg_probe.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_features.c,action_reverse/action5/standalone_2x/photo_features.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_features.h,action_reverse/action5/standalone_2x/photo_features.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_geometry.h,action_reverse/action5/standalone_2x/photo_geometry.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_lut_menu.c,action_reverse/action5/standalone_2x/photo_lut_menu.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_lut_menu.h,action_reverse/action5/standalone_2x/photo_lut_menu.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_lut_metadata.c,action_reverse/action5/standalone_2x/photo_lut_metadata.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/photo_lut_metadata.h,action_reverse/action5/standalone_2x/photo_lut_metadata.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/power_trace.h,action_reverse/action5/standalone_2x/power_trace.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/preview_hook.c,action_reverse/action5/standalone_2x/preview_hook.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/roi_copy.c,action_reverse/action5/standalone_2x/roi_copy.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/roi_copy.h,action_reverse/action5/standalone_2x/roi_copy.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/runtime.h,action_reverse/action5/standalone_2x/runtime.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/startup_gate.py,action_reverse/action5/standalone_2x/startup_gate.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/startup_power_state.py,action_reverse/action5/standalone_2x/startup_power_state.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/startup_ready/build.sh,action_reverse/action5/standalone_2x/startup_ready/build.sh,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/startup_ready/qmmf_recorder_ready.c,action_reverse/action5/standalone_2x/startup_ready/qmmf_recorder_ready.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/startup_ready/qmmf_recorder_ready_aarch64.S,action_reverse/action5/standalone_2x/startup_ready/qmmf_recorder_ready_aarch64.S,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/startup_recovery.py,action_reverse/action5/standalone_2x/startup_recovery.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/ui_probe.c,action_reverse/action5/standalone_2x/ui_probe.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/ui_probe.h,action_reverse/action5/standalone_2x/ui_probe.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/video_lut/video_guard.py,action_reverse/action5/video_lut/video_guard.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/video_lut/video_runtime.h,action_reverse/action5/video_lut/video_runtime.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/yuv_photo_runtime/jpeg_packet.c,action_reverse/action5/yuv_photo_runtime/jpeg_packet.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/yuv_photo_runtime/jpeg_packet.h,action_reverse/action5/yuv_photo_runtime/jpeg_packet.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/yuv_photo_runtime/nv12_frame.c,action_reverse/action5/yuv_photo_runtime/nv12_frame.c,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/yuv_photo_runtime/nv12_frame.h,action_reverse/action5/yuv_photo_runtime/nv12_frame.h,GPL-3.0-or-later,local-review
 foundation/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/file_transaction.py,action_reverse/action5/open_tool/file_transaction.py,GPL-3.0-or-later,local-review
 foundation/host/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/packages.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
-foundation/runtime/91-a5-foundation.conf,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/runtime/a5-foundation.service,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/a5-photo-watch.service,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/boot.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/runtime/gui_scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
+foundation/runtime/launch.sh,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/profile.json,action_reverse/action5/open_tool/profile.json (selected fingerprints),GPL-3.0-or-later,local-review
 foundation/runtime/scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
 foundation/runtime/scene.h,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
+foundation/runtime/service-camera.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
+foundation/runtime/service-gui.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
+foundation/runtime/service-qmmf.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
+foundation/runtime/service-subgui.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
 tests/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/scene_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_photo_package.py,local protocol 2 implementation,GPL-3.0-or-later,local-review
 tools/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/build.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/camera_acceptance.py,action5_enhance local implementation,GPL-3.0-or-later,local-review

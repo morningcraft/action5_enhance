@@ -18,12 +18,12 @@ MAX_ARCHIVE = 16 * 1024 * 1024
 
 FOUNDATION = {
     f'{BASE}/foundation/{name}': mode for name, mode in {
-        'boot.py': 0o644, 'profile.json': 0o644, 'liba5_gui_scene.so': 0o644,
+        'boot.py': 0o644, 'profile.json': 0o644, 'liba5_gui_scene.so': 0o644, 'launch.sh': 0o644,
     }.items()
 }
 FOUNDATION.update({
-    f'{UNITS}/{name}': 0o644 for name in ('a5-foundation.service',
-        'gui.service.d/91-a5-foundation.conf', 'sub_gui.service.d/91-a5-foundation.conf')
+    f'{UNITS}/{name}': 0o644 for name in ('a5-foundation.service', 'a5-photo-watch.service',
+        *(f'{role}.service.d/91-a5-foundation.conf' for role in ('qmmf-server', 'dji_camera3', 'gui', 'sub_gui')))
 })
 CLI = {
     f'{BASE}/a5CLI/{name}': mode for name, mode in {
@@ -33,8 +33,25 @@ CLI = {
     }.items()
 }
 CLI.update({f'{BASE}/{name}': 0o755 for name in ('c5', 'bin/a5cli', 'bin/c5')})
-LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI}
-REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.4.0,<0.5.0'}}
+PHOTO_FILES = {
+    'photo_boot.py': 'photo_boot.py',
+    'lut_catalog.py': 'lut_catalog/catalog.py',
+    'compile_cube.py': 'photo_lut/compile_cube.py',
+    'input_profiles.py': 'lut_catalog/input_profiles.py',
+    'video_guard.py': 'video_lut/video_guard.py',
+    **{name: f'standalone_2x/{name}' for name in (
+        'encode_frame.py', 'index_snapshot.py', 'guard.py', 'guard_status.py', 'guard_recovery.py',
+        'startup_gate.py', 'startup_recovery.py', 'startup_power_state.py', 'catalog_scan_service.py')},
+}
+PHOTO_BINARIES = ('liba5_2x_native.so', 'liba5_2x_camera.so', 'liba5_2x_gui.so',
+                  'libphoto_lut.so', 'qmmf_recorder_ready')
+PHOTO = {f'{BASE}/{name}': 0o644 for name in (*PHOTO_FILES, *PHOTO_BINARIES)}
+PHOTO[f'{BASE}/qmmf_recorder_ready'] = 0o755
+PHOTO[f'{BASE}/preview-detail.enabled'] = 0o644
+LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI, 'photo-enhance': PHOTO}
+REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.4.0,<0.5.0'},
+            'photo-enhance': {'foundation': '>=0.4.1,<0.5.0'}}
+
 
 
 def json_bytes(value):
@@ -70,7 +87,7 @@ def load_archive(filename):
         raise ValueError('missing or oversized archive')
     entries = {}
     with tarfile.open(filename, mode='r|gz') as archive:
-        allowed = {'manifest.json', *FOUNDATION, *CLI}
+        allowed = {'manifest.json', *FOUNDATION, *CLI, *PHOTO}
         for row in archive:
             if (not row.isfile() or row.name not in allowed or row.name in entries
                     or not 0 <= row.size <= MAX_MEMBER):

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build the two local-review packages from their own source tree."""
+"""Build the three local-review packages from their own source tree."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,12 +10,14 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'foundation/host'))
-from packages import BASE, CLI, FOUNDATION, PROFILE, build_archive, json_bytes
+from packages import BASE, CLI, FOUNDATION, PHOTO, PHOTO_FILES, PHOTO_BINARIES, PROFILE, build_archive, json_bytes
 from file_transaction import File
 
 RUNTIME = ROOT / 'foundation/runtime'
 CLI_SOURCE = ROOT / 'capabilities/a5CLI'
-VERSION = '0.4.0'
+PHOTO_SOURCE = ROOT / 'capabilities/photo-enhance'
+VERSIONS = {'foundation': '0.4.1', 'a5CLI': '0.4.0', 'photo-enhance': '0.4.0'}
+FOUNDATION_DROPINS = {'qmmf-server': 'qmmf', 'dji_camera3': 'camera', 'gui': 'gui', 'sub_gui': 'subgui'}
 
 
 def payload(layout, sources):
@@ -45,6 +48,9 @@ def main():
         files = {}
         for name in FOUNDATION:
             source = Path(name).name
+            if source == '91-a5-foundation.conf':
+                role = Path(name).parent.name.removesuffix('.service.d')
+                source = f'service-{FOUNDATION_DROPINS[role]}.conf'
             files[name] = (gui if source == gui.name else RUNTIME / source).read_bytes()
         foundation = payload(FOUNDATION, files)
         files = {}
@@ -57,12 +63,23 @@ def main():
             else:
                 files[name] = (screen if source == screen.name else CLI_SOURCE / source).read_bytes()
         cli = payload(CLI, files)
+        image = PHOTO_SOURCE / 'standalone_2x'
+        zig = subprocess.check_output(['which', args.zig], text=True).strip()
+        env = {**os.environ, 'ZIG': zig, 'A5_STRIP_DEBUG': '1'}
+        subprocess.run(['bash', str(image / 'build.sh'), str(output)], check=True, env=env)
+        subprocess.run(['bash', str(image / 'startup_ready/build.sh'),
+                        str(output / 'qmmf_recorder_ready')], check=True, env=env)
+        photo_inputs = {f'{BASE}/{key}': (PHOTO_SOURCE / value).read_bytes()
+                        for key, value in PHOTO_FILES.items()}
+        photo_inputs.update({f'{BASE}/{key}': (output / key).read_bytes() for key in PHOTO_BINARIES})
+        photo_inputs[f'{BASE}/preview-detail.enabled'] = b'a5-preview-detail-v1\n'
+        photo = payload(PHOTO, photo_inputs)
         artifacts = {}
-        for package, entries in (('foundation', foundation), ('a5CLI', cli)):
-            label = 'a5-foundation' if package == 'foundation' else 'a5CLI'
-            name = f'{label}-{VERSION}-{PROFILE}.tar.gz'
+        for package, entries in (('foundation', foundation), ('a5CLI', cli), ('photo-enhance', photo)):
+            label = package if package == 'a5CLI' else 'a5-' + package
+            name = f'{label}-{VERSIONS[package]}-{PROFILE}.tar.gz'
             archive = args.output / name
-            build_archive(archive, package, VERSION, entries)
+            build_archive(archive, package, VERSIONS[package], entries)
             artifacts[name] = hashlib.sha256(archive.read_bytes()).hexdigest()
         (args.output / 'build.json').write_bytes(json_bytes({
             'channel': 'local-review', 'protocol': 2, 'profile': PROFILE,

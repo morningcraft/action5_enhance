@@ -1,8 +1,14 @@
-# 第一阶段交接
+# Action 5 Enhance 当前状态
 
 2026-11-18。工程从已具备 Root ADB 的兼容设备这一发布前置条件出发。M0–M1 已验独立本地源码、可重建候选包和离线生命周期。随后在 FF23 已 Root 实验机完成默认组合实机验收，rc.27 在试验后已恢复。
 
-## 边界与后续
+## M2 已实机通过并留机
+
+2026-11-18 晚，FF23 当前运行 Foundation 0.4.1、a5CLI 0.4.0、photo-enhance 0.4.0。空 LUT、整机重启、用户 CUBE、双屏约 30 fps、后屏快切、2x、1:1、2.39:1、JPEG+RAW 及照片包独立卸载已通过。同机重新安装后迁回原有 19 个 LUT 及大师-梅 60%，实拍核对通过。rc.27 完整隔离备份和可重用恢复记录保留。下一阶段为 devtools-ui 与 Workbench。
+
+[实机验收](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-18_photo_enhance_acceptance/RESULT.md)
+
+## 第一阶段参考
 
 - Foundation 安装了事务验证所需的启动逻辑和共用的按需 GUI 诊断。启用清单、a5CLI 文件和服务定义参与同一文件事务。缺依赖和中断可离线重现。
 - 包内 a5CLI 保留已有命令。双屏响应不依赖照片包，照片专属状态字段允许为空。

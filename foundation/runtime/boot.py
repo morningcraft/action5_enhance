@@ -10,7 +10,7 @@ BASE = Path('data/local/a5-2x')
 RUN = Path('run/a5-2x')
 STATE = BASE / 'active-packages.json'
 LIB = BASE / 'foundation/liba5_gui_scene.so'
-ENV = RUN / 'foundation-gui.env'
+ENV = RUN / 'foundation-scene.enabled'
 NOTIFY = RUN / 'ui-scene.notify'
 BOOT_STATUS = RUN / 'foundation-status.json'
 
@@ -72,6 +72,10 @@ def verify(root, profile):
         path, _ = regular(root, name.lstrip('/'))
         if digest(path) != sha:
             raise ValueError(f'unsupported firmware component: {name}')
+    for name, leaf in profile.get('aliases', {}).items():
+        link = root / name.lstrip('/')
+        if not link.is_symlink() or link.resolve(strict=True) != link.parent / leaf:
+            raise ValueError(f'unsupported vendor alias: {name}')
     paths = verify_files(root, packages)
     if LIB not in paths:
         raise ValueError('Foundation GUI library is not registered')
@@ -86,8 +90,10 @@ def prepare(root, profile):
         raise ValueError('unsafe runtime directory')
     (root / ENV).unlink(missing_ok=True)
     (root / BOOT_STATUS).unlink(missing_ok=True)
+    for name in ('enabled', 'metadata-enabled', 'preview-enabled', 'boot-state.json'):
+        (run / name).unlink(missing_ok=True)
     packages = verify(root, profile)
-    if 'a5CLI' in packages:
+    if 'a5CLI' in packages or 'photo-enhance' in packages:
         # Preserve the mapped inode on repeated starts in the same boot.
         note = root / NOTIFY
         if not note.exists() and not note.is_symlink():
@@ -95,9 +101,14 @@ def prepare(root, profile):
         path, mode = regular(root, NOTIFY)
         if mode != 0o600 or path.stat().st_size != 16:
             raise ValueError('unsafe scene notification')
-        atomic(root / ENV, f'LD_PRELOAD=/{LIB} libqcom_adapter.so\n'.encode())
+        if 'a5CLI' in packages:
+            atomic(root / ENV, b'1\n')
     else:
         (root / NOTIFY).unlink(missing_ok=True)
+    if 'photo-enhance' in packages:
+        from runpy import run_path
+        script = root / BASE / 'photo_boot.py'
+        run_path(str(script))['prepare'](root / BASE, run, root)
     status = {'protocol': 2, 'ready': True, 'packages': {
         key: row['version'] for key, row in packages.items()}}
     atomic(root / BOOT_STATUS, json.dumps(status, sort_keys=True).encode())

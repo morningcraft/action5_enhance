@@ -1,0 +1,9 @@
+[Unit]
+Description=Action 5 photo capability health and LUT catalog
+After=a5-foundation.service qmmf-server.service dji_camera3.service gui.service sub_gui.service
+ConditionPathExists=/run/a5-2x/enabled
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B /data/local/a5-2x/guard.py --boot
+Restart=no
