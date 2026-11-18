@@ -31,10 +31,8 @@ def adb_run(adb, *args):
 
 
 def target_profile():
-    here = Path(__file__).resolve().parent
-    profile = here / "open_tool" / "profile.json"
-    if not profile.is_file():
-        profile = here.parent / "open_tool" / "profile.json"
+    root = Path(__file__).resolve().parents[2]
+    profile = root / "foundation/runtime/profile.json"
     return json.loads(profile.read_text(encoding="utf-8"))
 
 

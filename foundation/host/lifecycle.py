@@ -1,6 +1,6 @@
 """Package lifecycle driven against isolated device roots."""
 from contextlib import contextmanager
-import fcntl
+import ctypes
 import importlib.util
 import json
 import os
@@ -52,30 +52,15 @@ def check_dependencies(packages):
             raise ValueError('a5CLI requires Foundation >=0.4.0,<0.5.0')
 
 
-class FixtureDevice:
-    """Adapter for the isolated device schema. It executes no host services."""
-
-    def __init__(self, root):
-        self.root = Path(root).resolve(strict=True)
-        if self.root == Path('/') or self.root == Path.home():
-            raise ValueError('use an isolated fixture root')
-        info = current(self.root / FIXTURE_RECORD)
-        if info is None:
-            raise ValueError('fixture marker missing')
-        self.profile = json.loads(info.data)
-        if self.profile['id'] != PROFILE or self.profile['fixture'] != 1:
-            raise ValueError('fixture profile mismatch')
-        self.journals = self.root / '.transactions'
-        if self.journals.resolve() != self.journals:
-            raise ValueError('indirect journal path')
-        self.journals.mkdir(mode=0o700, exist_ok=True)
-        self.pending = self.journals / 'pending'
+class PackageDevice:
+    """Filesystem lifecycle. A target adapter supplies the boot and service boundaries."""
 
     @contextmanager
     def lock(self):
         fd = os.open(self.journals / '.lifecycle.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if ctypes.CDLL(None, use_errno=True).flock(fd, 2 | 4):
+                raise RuntimeError('another package lifecycle operation is active')
             yield
         finally:
             os.close(fd)
@@ -89,44 +74,29 @@ class FixtureDevice:
         sync_dir(self.journals)
         return str(receipt.relative_to(self.root))
 
-    def boot(self, packages):
-        boot_path = self.root / BASE / 'foundation/boot.py'
-        if not packages:
-            environment = self.root / 'run/a5-2x/foundation-gui.env'
-            if environment.parent.resolve() != environment.parent:
-                raise ValueError('indirect fixture runtime directory')
-            for name in ('foundation-gui.env', 'foundation-status.json', 'ui-scene.notify'):
-                environment.with_name(name).unlink(missing_ok=True)
-            response = {'foundation': False, 'a5CLI': False, 'native_services': 'fixture-ready'}
-        else:
-            script = current(self.transaction().target(f'{BASE}/foundation/boot.py'))
-            if pin(script) != owners(packages).get(f'{BASE}/foundation/boot.py') or script is None:
-                raise ValueError('installed Foundation boot script differs')
-            spec = importlib.util.spec_from_file_location('installed_boot', boot_path)
-            module = importlib.util.module_from_spec(spec)
-            # Compile installed source without creating unowned caches in the payload.
-            exec(compile(script.data, str(boot_path), 'exec'), module.__dict__)
-            active = module.prepare(self.root, self.profile)
-            if active != packages:
-                raise RuntimeError('active package state changed during boot')
-            response = {'foundation': True, 'a5CLI': 'a5CLI' in active,
-                        'native_services': 'fixture-ready'}
-        return response
+    def quiesce(self, *, check_idle=True):
+        """The fixture has no services. Physical targets must stop consumers."""
+
+    def observe(self, packages):
+        return self.boot(packages)
 
     def recover(self):
         with self.lock():
             tx = self.transaction()
             if not self.pending.exists():
-                return {'phase': 'no-pending', 'boot': self.boot(read_state(self.root))}
+                return {'phase': 'no-pending', 'boot': self.observe(read_state(self.root))}
             if not tx.state_file.exists():
                 # Prepare writes the complete state ahead of touching installed files.
                 receipt = self.retain({'phase': 'discarded-preparation'})
                 return {'phase': 'discarded-preparation', 'receipt': receipt,
-                        'boot': self.boot(read_state(self.root))}
+                        'boot': self.observe(read_state(self.root))}
             state = tx.load()
-            if state['phase'] != 'committed':
+            if state['phase'] == 'committed':
+                boot = self.observe(read_state(self.root))
+            else:
+                self.quiesce(check_idle=False)
                 state = tx.rollback()
-            boot = self.boot(read_state(self.root))
+                boot = self.boot(read_state(self.root))
             return {'phase': state['phase'], 'boot': boot, 'receipt': self.retain(state)}
 
     def change(self, install=(), remove=(), *, after_write=None, check=None):
@@ -170,19 +140,70 @@ class FixtureDevice:
             expected = {name: previous_files.get(name) for name in writes}
             expected[STATE] = pin(expected_state)
             tx.prepare(writes, expected)
+            stopped = False
             try:
+                self.quiesce()
+                stopped = True
                 tx.apply(after_write)
                 boot = self.boot(after)
                 if check is not None:
                     check(boot)
                 state = tx.commit(True)
             except Exception:
+                phase = tx.load()['phase']
+                if phase != 'prepared':
+                    self.quiesce(check_idle=False)
                 state = tx.rollback()
-                self.boot(before)
+                if stopped or phase != 'prepared':
+                    self.boot(before)
                 self.retain(state)
                 raise
             return {'phase': state['phase'], 'packages': {key: row['version'] for key, row in after.items()},
                     'boot': boot, 'receipt': self.retain(state)}
+
+
+class FixtureDevice(PackageDevice):
+    """Adapter for the isolated device schema. It executes no host services."""
+
+    def __init__(self, root):
+        self.root = Path(root).resolve(strict=True)
+        if self.root == Path('/') or self.root == Path.home():
+            raise ValueError('use an isolated fixture root')
+        info = current(self.root / FIXTURE_RECORD)
+        if info is None:
+            raise ValueError('fixture marker missing')
+        self.profile = json.loads(info.data)
+        if self.profile['id'] != PROFILE or self.profile['fixture'] != 1:
+            raise ValueError('fixture profile mismatch')
+        self.journals = self.root / '.transactions'
+        if self.journals.resolve() != self.journals:
+            raise ValueError('indirect journal path')
+        self.journals.mkdir(mode=0o700, exist_ok=True)
+        self.pending = self.journals / 'pending'
+
+    def boot(self, packages):
+        boot_path = self.root / BASE / 'foundation/boot.py'
+        if not packages:
+            environment = self.root / 'run/a5-2x/foundation-gui.env'
+            if environment.parent.resolve() != environment.parent:
+                raise ValueError('indirect fixture runtime directory')
+            for name in ('foundation-gui.env', 'foundation-status.json', 'ui-scene.notify'):
+                environment.with_name(name).unlink(missing_ok=True)
+            response = {'foundation': False, 'a5CLI': False, 'native_services': 'fixture-ready'}
+        else:
+            script = current(self.transaction().target(f'{BASE}/foundation/boot.py'))
+            if pin(script) != owners(packages).get(f'{BASE}/foundation/boot.py') or script is None:
+                raise ValueError('installed Foundation boot script differs')
+            spec = importlib.util.spec_from_file_location('installed_boot', boot_path)
+            module = importlib.util.module_from_spec(spec)
+            # Compile installed source without creating unowned caches in the payload.
+            exec(compile(script.data, str(boot_path), 'exec'), module.__dict__)
+            active = module.prepare(self.root, self.profile)
+            if active != packages:
+                raise RuntimeError('active package state changed during boot')
+            response = {'foundation': True, 'a5CLI': 'a5CLI' in active,
+                        'native_services': 'fixture-ready'}
+        return response
 
 
 def create_fixture(root):

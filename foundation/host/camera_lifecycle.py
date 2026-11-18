@@ -1,0 +1,391 @@
+"""Local acceptance adapter for an already-rooted, explicitly selected Action 5 Pro."""
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import time
+
+from file_transaction import File, current, durable_write, sync_dir
+from lifecycle import ALLOWED, PackageDevice, read_state
+from packages import BASE, PROFILE, STATE, UNITS
+
+CAMERA_UNITS = ('qmmf-server', 'dji_camera3', 'gui', 'sub_gui')
+GUI_NAMES = ('dji_gui_on_disp0', 'dji_gui_on_disp1')
+SHARED_GUI = f'/{BASE}/foundation/liba5_gui_scene.so'
+OLD_ROOTS = (f'/{BASE}', '/data/local/a5-open-lifecycle')
+OLD_UNITS = {
+    f'/{UNITS}/a5-2x-prepare.service', f'/{UNITS}/a5-2x-watch.service',
+    f'/{UNITS}/a5-power-trace.service',
+    *(f'/{UNITS}/{name}.service.d/91-a5-2x.conf' for name in CAMERA_UNITS),
+}
+OLD_LINKS = {f'/{UNITS}/multi-user.target.wants/{name}': f'/{UNITS}/{name}'
+             for name in ('a5-2x-watch.service', 'a5-power-trace.service')}
+LEGACY_LUT_PINS = {f'/{BASE}/builtin-labels.json', *(
+    f'/{BASE}/photo-luts/{name}.a5lt' for name in ('lan', 'mei', 'ju', 'zhu'))}
+RUNTIME = ('foundation-gui.env', 'foundation-status.json', 'ui-scene.notify')
+STAGE_RE = re.compile(r'/data/local/a5-foundation-test\.[a-f0-9]{16}\Z')
+
+
+def digest(file, algorithm='sha256'):
+    checksum = hashlib.new(algorithm)
+    with file.open('rb') as source:
+        for block in iter(lambda: source.read(128 * 1024), b''):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def present(path):
+    return os.path.lexists(path)
+
+
+def identify_file(path):
+    info = path.lstat()
+    if info.st_uid != os.geteuid():
+        raise ValueError(f'file owner differs: {path.name}')
+    if stat.S_ISLNK(info.st_mode):
+        return {'link': os.readlink(path)}
+    if stat.S_ISDIR(info.st_mode):
+        return {'directory_inode': info.st_ino, 'device': info.st_dev}
+    if stat.S_ISREG(info.st_mode):
+        return {'sha256': digest(path), 'mode': stat.S_IMODE(info.st_mode)}
+    raise ValueError(f'unexpected file type: {path.name}')
+
+
+def tree_identity(path):
+    info = identify_file(path)
+    if 'directory_inode' not in info:
+        raise RuntimeError(f'expected a parked directory: {path.name}')
+    entries = {}
+    for item in sorted(path.rglob('*')):
+        entry = identify_file(item)
+        if 'directory_inode' in entry:
+            entry = {'directory_mode': stat.S_IMODE(item.lstat().st_mode)}
+        entries[item.relative_to(path).as_posix()] = entry
+    serialized = json.dumps(entries, sort_keys=True, separators=(',', ':')).encode()
+    return {'tree_sha256': hashlib.sha256(serialized).hexdigest(),
+            'mode': stat.S_IMODE(path.lstat().st_mode)}
+
+
+def matches_identity(path, expected):
+    identity = tree_identity(path) if 'tree_sha256' in expected else identify_file(path)
+    return identity == expected
+
+
+def mapped(paths, generation, process):
+    pid, _ = generation[process][0]
+    entries = {}
+    for line in paths(f'/proc/{pid}/maps').read_text().splitlines():
+        fields = line.split(maxsplit=5)
+        if len(fields) == 6:
+            entries[fields[-1]] = fields[-2]
+    return entries
+
+
+def rename_verified(source, destination, expected):
+    if present(destination):
+        raise RuntimeError(f'occupied destination: {destination.name}')
+    if not matches_identity(source, expected):
+        raise RuntimeError(f'source changed: {source.name}')
+    source.rename(destination)
+    sync_dir(source.parent)
+    if destination.parent != source.parent:
+        sync_dir(destination.parent)
+    if not matches_identity(destination, expected):
+        raise RuntimeError(f'rename verification failed: {destination.name}')
+
+
+class CameraDevice(PackageDevice):
+    def __init__(self, stage, services, *, root=Path('/')):
+        self.root = root
+        self.stage = stage
+        self.service = services
+        self.journals = stage / 'journal'
+        self.journals.mkdir(mode=0o700, exist_ok=True)
+        self.pending = self.journals / 'pending'
+        self.park_record = stage / 'legacy.json'
+
+    def at(self, name):
+        return self.root / str(name).lstrip('/')
+
+    def profile(self):
+        return json.loads((self.stage / 'target-profile.json').read_bytes())
+
+    def verify_profile(self):
+        profile = self.profile()
+        if profile['id'] != PROFILE:
+            raise RuntimeError('unexpected profile')
+        if self.root == Path('/'):
+            host = os.uname()
+            if host.release != profile['kernel'] or host.machine != profile['architecture']:
+                raise RuntimeError('unsupported kernel or architecture')
+        for name, sha in profile['abi'].items():
+            path = self.at(name)
+            if path.resolve(strict=True) != path or digest(path) != sha:
+                raise RuntimeError(f'unsupported firmware component: {name}')
+
+    def quiesce(self, *, check_idle=True):
+        if check_idle:
+            prior = self.service.native.preflight_idle()
+            self.service.prepare_idle_aod_exit(prior['generation'])
+        try:
+            if self.service.active('a5-foundation'):
+                self.service.command('systemctl', 'stop', 'a5-foundation')
+            self.service.stop_services()
+        except Exception:
+            try:
+                if check_idle:
+                    self.boot(read_state(self.root))
+            except Exception:
+                pass
+            raise
+
+    def observe(self, packages):
+        if packages:
+            value = json.loads(self.at('/run/a5-2x/foundation-status.json').read_bytes())
+            versions = {key: row['version'] for key, row in packages.items()}
+            if value != {'protocol': 2, 'ready': True, 'packages': versions}:
+                raise RuntimeError('Foundation boot status differs')
+            if not self.service.active('a5-foundation'):
+                raise RuntimeError('Foundation boot unit is inactive')
+        generation = self.service.native.service_generation()
+        status = self.service.native.sdk_idle_status()
+        if not status['ok'] or not all(len(rows) == 1 and rows[0][1] for rows in generation.values()):
+            raise RuntimeError('original services are not healthy')
+        if self.service.native.service_generation() != generation:
+            raise RuntimeError('camera process generation changed during check')
+        for name in generation:
+            entries = mapped(self.at, generation, name)
+            loaded = {path: inode for path, inode in entries.items() if path.startswith(f'/{BASE}/')}
+            want = ({SHARED_GUI: str(self.at(SHARED_GUI).stat().st_ino)}
+                    if 'a5CLI' in packages and name in GUI_NAMES else {})
+            if loaded != want:
+                raise RuntimeError(f'module mappings differ for {name}: {sorted(loaded)}')
+        return {'boot_id': self.service.native.current_boot_id(), 'generation': generation,
+                'sdk': status, 'foundation': bool(packages), 'a5CLI': 'a5CLI' in packages}
+
+    def boot(self, packages):
+        self.service.command('systemctl', 'daemon-reload')
+        if packages:
+            self.service.command('systemctl', 'start', 'a5-foundation')
+        else:
+            for name in RUNTIME:
+                self.at('/run/a5-2x').joinpath(name).unlink(missing_ok=True)
+        self.service.start_services(False, '1')
+        return self.wait_health(packages)
+
+    def wait_health(self, packages):
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                return self.observe(packages)
+            except (OSError, RuntimeError) as error:
+                if time.monotonic() > deadline:
+                    raise RuntimeError('health timeout: ' + str(error)) from error
+                time.sleep(.25)
+
+    @contextmanager
+    def writable(self):
+        readonly = self.service.readonly_system()
+        with self.service.writable_system({'system_changes': True, 'system_readonly': readonly}):
+            yield
+
+    def parking(self):
+        return json.loads(self.park_record.read_bytes())
+
+    def write_parking(self, data):
+        durable_write(self.park_record, File((json.dumps(data, sort_keys=True) + '\n').encode(), 0o600))
+
+    def legacy_manifest(self):
+        path = self.at(f'/{BASE}/manifest.json')
+        manifest = json.loads(path.read_bytes())
+        if manifest.get('schema') != 'a5-standalone-2x-v1':
+            raise RuntimeError('unexpected legacy manifest schema')
+        repairs = {}
+        for group in ('verified_files', 'persistent_units'):
+            for name, expected in manifest[group].items():
+                entry = self.at(name)
+                if entry.resolve(strict=True) != entry or not identify_file(entry).get('sha256'):
+                    raise RuntimeError(f'invalid original manifest entry: {name}')
+                observed = digest(entry, 'md5')
+                if observed != expected:
+                    if group != 'verified_files' or name not in LEGACY_LUT_PINS:
+                        raise RuntimeError(f'legacy pin mismatch outside user LUT assets: {name}')
+                    repairs[name] = {'old': expected, 'actual': observed, 'sha256': digest(entry)}
+        return manifest, repairs
+
+    def restore_legacy_manifest(self, info):
+        manifest_file = self.at(f'/{BASE}/manifest.json')
+        original = current(self.stage / 'legacy-manifest.original.json')
+        if original is None or hashlib.sha256(original.data).hexdigest() != info['manifest_sha256']:
+            raise RuntimeError('original rc.27 manifest backup differs')
+        native = json.loads(original.data)
+        for name, row in info.get('lut_pin_repairs', {}).items():
+            if (name not in LEGACY_LUT_PINS or native['verified_files'].get(name) != row['old']
+                    or digest(self.at(name)) != row['sha256'] or digest(self.at(name), 'md5') != row['actual']):
+                raise RuntimeError(f'rc.27 LUT assets differ from the parked bytes: {name}')
+            native['verified_files'][name] = row['actual']
+        repaired = (File((json.dumps(native, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode(),
+                         original.mode) if info.get('lut_pin_repairs') else original)
+        live = current(manifest_file)
+        if live != original and live != repaired:
+            raise RuntimeError('rc.27 manifest changed outside acceptance')
+        if live != repaired:
+            durable_write(manifest_file, repaired)
+        return hashlib.sha256(repaired.data).hexdigest()
+
+    def park(self):
+        with self.lock():
+            self.verify_profile()
+            if present(self.park_record) or self.pending.exists() or present(self.at(STATE)):
+                raise RuntimeError('existing acceptance state; use explicit recovery')
+            before = self.service.native.preflight_idle()
+            if not self.service.maps_ok(before['generation'], True):
+                raise RuntimeError('rc.27 runtime maps do not match manifest')
+            if self.service.native.owned_stock_inventory():
+                raise RuntimeError('unexpected legacy stock runtime overrides')
+            manifest, repairs = self.legacy_manifest()
+            if (set(manifest['persistent_units']) != OLD_UNITS or manifest.get('enable_links') != OLD_LINKS):
+                raise RuntimeError('unexpected rc.27 service layout')
+            release = json.loads(self.at(f'/{BASE}/open-release.json').read_bytes())
+            if not release.get('version', '').endswith('-rc.27'):
+                raise RuntimeError(f'unexpected legacy version: {release.get("version")}')
+            for name, target in OLD_LINKS.items():
+                link = self.at(name)
+                if not link.is_symlink() or link.resolve(strict=True) != self.at(target):
+                    raise RuntimeError(f'legacy enable link differs: {link.name}')
+            token = self.stage.name.rsplit('.', 1)[1]
+            rows = []
+            for name in (*sorted(OLD_LINKS), *sorted(OLD_UNITS), *OLD_ROOTS):
+                path = self.at(name)
+                if not present(path) and name == OLD_ROOTS[1]:
+                    continue
+                alias = path.with_name(path.name + '.a5-park-' + token)
+                if present(alias):
+                    raise RuntimeError(f'previous parking alias: {alias.name}')
+                rows.append({'path': name, 'alias': str(alias.relative_to(self.root)),
+                             'before': identify_file(path)})
+            zoom_path = self.at('/run/a5-2x/zoom')
+            zoom = '2' if zoom_path.is_file() and zoom_path.read_bytes().strip() == b'2' else '1'
+            original = current(self.at(f'/{BASE}/manifest.json'))
+            info = {'phase': 'prepared', 'rows': rows, 'zoom': zoom, 'lut_pin_repairs': repairs,
+                    'manifest_sha256': hashlib.sha256(original.data).hexdigest()}
+            self.service.prepare_idle_aod_exit(before['generation'])
+            durable_write(self.stage / 'legacy-manifest.original.json', original)
+            self.write_parking(info)
+            with self.writable():
+                try:
+                    self.service.stop_services()
+                    for row in rows:
+                        if row['path'] in OLD_ROOTS:
+                            row['before'] = tree_identity(self.at(row['path']))
+                    self.write_parking(info)
+                    for row in rows:
+                        rename_verified(self.at(row['path']), self.at(row['alias']), row['before'])
+                    run = self.at('/run/a5-2x')
+                    runtime_archive = run.with_name('a5-2x.legacy-' + token)
+                    if present(runtime_archive):
+                        raise RuntimeError('occupied old runtime staging path')
+                    if present(run):
+                        run.rename(runtime_archive)
+                    self.service.private_directory(run, create=True)
+                    result = self.boot({})
+                except Exception:
+                    self.restore_locked(info)
+                    raise
+                self.write_parking({**info, 'phase': 'parked'})
+                return {'phase': 'parked', 'before': before, 'health': result}
+
+    def restore_locked(self, info):
+        if present(self.at(STATE)) or self.pending.exists() or any(
+                present(self.at(name)) for name in ALLOWED if name.startswith(UNITS)):
+            raise RuntimeError('remove candidate completely before restoring rc.27')
+        # Validate all destinations before changing any. The same routine can
+        # finish a partial park or a restore interrupted after a rename.
+        aliases = []
+        for row in info['rows']:
+            original, alias = self.at(row['path']), self.at(row['alias'])
+            if present(alias):
+                if not matches_identity(alias, row['before']):
+                    raise RuntimeError(f'parked file changed: {alias.name}')
+                if present(original) and row['path'] not in OLD_ROOTS:
+                    raise RuntimeError(f'legacy destination occupied: {original.name}')
+                aliases.append((row, original, alias))
+            elif not present(original) or not matches_identity(original, row['before']):
+                raise RuntimeError(f'legacy file missing: {original.name}')
+        self.quiesce(check_idle=False)
+        for row, original, alias in reversed(aliases):
+            if present(original):
+                saved = original.with_name(original.name + '.a5-test-' + self.stage.name.rsplit('.', 1)[1])
+                if any(p.is_file() or p.is_symlink() for p in original.rglob('*')):
+                    raise RuntimeError('candidate left unowned files in the legacy destination')
+                rename_verified(original, saved, identify_file(original))
+            rename_verified(alias, original, row['before'])
+        repaired_sha = self.restore_legacy_manifest(info)
+        self.service.native.validate()
+        self.service.start_services(True, info['zoom'])
+        observed = self.service.native.preflight_idle()
+        if not self.service.maps_ok(observed['generation'], True):
+            raise RuntimeError('restored rc.27 module mapping differs')
+        self.write_parking({**info, 'phase': 'restored', 'restored_manifest_sha256': repaired_sha})
+        return {'phase': 'restored', 'health': observed,
+                'restored_manifest_sha256': repaired_sha, 'lut_pins_repaired': sorted(info['lut_pin_repairs'])}
+
+    def restore(self):
+        with self.lock(), self.writable():
+            return self.restore_locked(self.parking())
+
+
+def main():
+    # These support modules are the previously verified camera maintenance
+    # implementation, staged explicitly by the local acceptance operator.
+    import lifecycle_device as services
+
+    stage = Path(__file__).resolve().parent
+    if os.geteuid() != 0 or not STAGE_RE.fullmatch(str(stage)):
+        raise SystemExit('use the private, already-rooted camera acceptance stage')
+    services.private_directory(stage)
+    device = CameraDevice(stage, services)
+    device.verify_profile()
+    operation = sys.argv[1]
+    if operation == 'park':
+        result = device.park()
+    elif operation == 'restore':
+        result = device.restore()
+    else:
+        if device.parking()['phase'] != 'parked':
+            raise RuntimeError('verified rc.27 parking is required')
+        if operation == 'status':
+            result = device.wait_health(read_state(device.root))
+        else:
+            with device.writable():
+                if operation == 'install':
+                    result = device.change(install=sorted(stage.glob('*.tar.gz')))
+                elif operation == 'uninstall':
+                    result = device.change(remove=['a5CLI', 'foundation'])
+                elif operation == 'recover':
+                    result = device.recover()
+                else:
+                    raise ValueError('unknown action')
+    return result
+
+
+if __name__ == '__main__':
+    stage = Path(__file__).resolve().parent
+    if os.geteuid() != 0 or not STAGE_RE.fullmatch(str(stage)):
+        raise SystemExit('invalid acceptance stage')
+    request = sys.argv[2]
+    if not re.fullmatch(r'[a-f0-9]{12}', request):
+        raise SystemExit('invalid receipt identifier')
+    receipt = stage / ('receipt-' + request + '.json')
+    try:
+        result = {'ok': True, 'action': sys.argv[1], 'result': main()}
+    except Exception as error:
+        result = {'ok': False, 'action': sys.argv[1], 'error': str(error)}
+    durable_write(receipt, File((json.dumps(result, sort_keys=True) + '\n').encode(), 0o600))
+    print(json.dumps(result, sort_keys=True), flush=True)
+    if not result['ok']:
+        sys.exit(1)

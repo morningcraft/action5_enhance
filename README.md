@@ -34,3 +34,9 @@ a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` �
 设备端 systemd 激活、原厂 GUI 回调挂接、真机 ScreenView 和实拍待目标环境确认。正式签名、显式开发者公钥、设备安装入口、Workbench 集成和发布审计属于后续里程碑。当前归档标记 `local-review`，安装工具要求隔离 fixture 根目录。
 
 [源文件清单](RELEASE_ALLOWLIST.csv) · [许可说明](NOTICE.md)
+
+## 实验机验收入口
+
+`tools/camera_acceptance.py` 是本地验收入口，使用已经具备 Root ADB 的 FF23 实验机，并按当前 Mac USB 拓扑与 ADB transport 双重匹配。物理适配层复用本地旧工作区的受控停启和 SDK 健康检查。每次写入由设备本地 systemd 任务执行，持久记录回执；重连后可按同一验收目录读取状态。恢复须先撤下新包，再还原同卷隔离的 rc.27 文件和服务项。
+
+本轮兼容了 rc.27 恢复大师 LUT 后留下的旧启动校验值。保留原清单和实际 LUT 字节，仅对照隔离前已记录的 SHA-256 更新五个资源的校验值。其他清单条目出现差异会拒绝继续。

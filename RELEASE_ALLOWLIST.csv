@@ -25,6 +25,7 @@ capabilities/a5CLI/test_c5_diagnostics.py,action_reverse/action5/c5_deploy/test_
 capabilities/a5CLI/test_c5_power.py,action_reverse/action5/c5_deploy/test_c5_power.py,GPL-3.0-or-later,local-review
 capabilities/a5CLI/test_c5_touch.py,action_reverse/action5/c5_deploy/test_c5_touch.py,GPL-3.0-or-later,local-review
 foundation/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/host/camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/file_transaction.py,action_reverse/action5/open_tool/file_transaction.py,GPL-3.0-or-later,local-review
 foundation/host/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/packages.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
@@ -37,7 +38,9 @@ foundation/runtime/scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_h
 foundation/runtime/scene.h,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
 tests/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/scene_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/build.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/camera_acceptance.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
