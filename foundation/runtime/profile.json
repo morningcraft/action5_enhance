@@ -1,0 +1,13 @@
+{
+  "id": "ac204-b4deabe-5.15.123-ab602",
+  "model": "qcs8550_ac204",
+  "architecture": "aarch64",
+  "kernel": "5.15.123-ab602",
+  "os": "b4deabe",
+  "abi": {
+    "/usr/bin/dji_camera3": "9b281c06779c347d223f393e5b932c0f7da5f193c656a3a792ac3aa05df7d167",
+    "/usr/bin/qmmf-server": "a7013aa084e8228eb4b8d0e61dbbdedb5c28034daba6303f779f5a93f8a5dbd4",
+    "/usr/bin/dji_gui_on_disp0": "30eb933b1c2315984e150885124d277c13c1cef3194ba6c08cb3d4d1f6656db1",
+    "/usr/bin/dji_gui_on_disp1": "e965fbc8588445f5fa922fd1df38ed7051198fe28a50c33e51c94246c00fdb27"
+  }
+}

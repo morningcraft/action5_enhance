@@ -1,0 +1,200 @@
+"""Package lifecycle driven against isolated device roots."""
+from contextlib import contextmanager
+import fcntl
+import importlib.util
+import json
+import os
+from pathlib import Path
+import uuid
+
+from file_transaction import File, Transaction, current, durable_write, pin, sync_dir
+from packages import BASE, LAYOUTS, PROFILE, STATE, VERSION, json_bytes, load_archive
+
+ALLOWED = {STATE, *(name for paths in LAYOUTS.values() for name in paths)}
+FIXTURE_FILES = ('dji_camera3', 'qmmf-server', 'dji_gui_on_disp0', 'dji_gui_on_disp1')
+FIXTURE_RECORD = '.a5-fixture.json'
+
+
+def read_state(root):
+    state = current(root / STATE)
+    if state is None:
+        return {}
+    data = json.loads(state.data)
+    if state.mode != 0o600 or data['protocol'] != 2 or data['profile'] != PROFILE:
+        raise ValueError('invalid installed package state')
+    packages = data['packages']
+    owners(packages)
+    check_dependencies(packages)
+    return packages
+
+
+def owners(packages):
+    result = {}
+    for package, manifest in packages.items():
+        if package not in LAYOUTS or manifest['id'] != package or not VERSION.fullmatch(manifest['version']):
+            raise ValueError('invalid installed package')
+        records = manifest['files']
+        if (len(records) != len(LAYOUTS[package]) or
+                {row['path']: row['mode'] for row in records} != LAYOUTS[package]):
+            raise ValueError(f'invalid {package} file ownership')
+        for row in records:
+            name = row['path']
+            if name in result:
+                raise ValueError(f'overlapping package file: {name}')
+            result[name] = {'sha256': row['sha256'], 'mode': row['mode']}
+    return result
+
+
+def check_dependencies(packages):
+    if 'a5CLI' in packages:
+        foundation = packages.get('foundation')
+        if foundation is None or tuple(map(int, foundation['version'].split('.')[:2])) != (0, 4):
+            raise ValueError('a5CLI requires Foundation >=0.4.0,<0.5.0')
+
+
+class FixtureDevice:
+    """Adapter for the isolated device schema. It executes no host services."""
+
+    def __init__(self, root):
+        self.root = Path(root).resolve(strict=True)
+        if self.root == Path('/') or self.root == Path.home():
+            raise ValueError('use an isolated fixture root')
+        info = current(self.root / FIXTURE_RECORD)
+        if info is None:
+            raise ValueError('fixture marker missing')
+        self.profile = json.loads(info.data)
+        if self.profile['id'] != PROFILE or self.profile['fixture'] != 1:
+            raise ValueError('fixture profile mismatch')
+        self.journals = self.root / '.transactions'
+        if self.journals.resolve() != self.journals:
+            raise ValueError('indirect journal path')
+        self.journals.mkdir(mode=0o700, exist_ok=True)
+        self.pending = self.journals / 'pending'
+
+    @contextmanager
+    def lock(self):
+        fd = os.open(self.journals / '.lifecycle.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
+        finally:
+            os.close(fd)
+
+    def transaction(self):
+        return Transaction(self.root, self.pending, ALLOWED)
+
+    def retain(self, state):
+        receipt = self.journals / f'{state["phase"]}-{uuid.uuid4().hex}'
+        self.pending.rename(receipt)
+        sync_dir(self.journals)
+        return str(receipt.relative_to(self.root))
+
+    def boot(self, packages):
+        boot_path = self.root / BASE / 'foundation/boot.py'
+        if not packages:
+            environment = self.root / 'run/a5-2x/foundation-gui.env'
+            if environment.parent.resolve() != environment.parent:
+                raise ValueError('indirect fixture runtime directory')
+            for name in ('foundation-gui.env', 'foundation-status.json', 'ui-scene.notify'):
+                environment.with_name(name).unlink(missing_ok=True)
+            response = {'foundation': False, 'a5CLI': False, 'native_services': 'fixture-ready'}
+        else:
+            script = current(self.transaction().target(f'{BASE}/foundation/boot.py'))
+            if pin(script) != owners(packages).get(f'{BASE}/foundation/boot.py') or script is None:
+                raise ValueError('installed Foundation boot script differs')
+            spec = importlib.util.spec_from_file_location('installed_boot', boot_path)
+            module = importlib.util.module_from_spec(spec)
+            # Compile installed source without creating unowned caches in the payload.
+            exec(compile(script.data, str(boot_path), 'exec'), module.__dict__)
+            active = module.prepare(self.root, self.profile)
+            if active != packages:
+                raise RuntimeError('active package state changed during boot')
+            response = {'foundation': True, 'a5CLI': 'a5CLI' in active,
+                        'native_services': 'fixture-ready'}
+        return response
+
+    def recover(self):
+        with self.lock():
+            tx = self.transaction()
+            if not self.pending.exists():
+                return {'phase': 'no-pending', 'boot': self.boot(read_state(self.root))}
+            if not tx.state_file.exists():
+                # Prepare writes the complete state ahead of touching installed files.
+                receipt = self.retain({'phase': 'discarded-preparation'})
+                return {'phase': 'discarded-preparation', 'receipt': receipt,
+                        'boot': self.boot(read_state(self.root))}
+            state = tx.load()
+            if state['phase'] != 'committed':
+                state = tx.rollback()
+            boot = self.boot(read_state(self.root))
+            return {'phase': state['phase'], 'boot': boot, 'receipt': self.retain(state)}
+
+    def change(self, install=(), remove=(), *, after_write=None, check=None):
+        if bool(install) == bool(remove):
+            raise ValueError('choose one of installation and removal')
+        candidates = {}
+        for archive in install:
+            manifest, files = load_archive(archive)
+            package = manifest['id']
+            if package in candidates:
+                raise ValueError(f'duplicate package: {package}')
+            candidates[package] = (manifest, files)
+        with self.lock():
+            tx = self.transaction()
+            if self.pending.exists() or self.pending.is_symlink():
+                raise RuntimeError('an interrupted transaction needs recovery')
+            before = read_state(self.root)
+            previous_files = owners(before)
+            after = dict(before)
+            writes = {}
+            for package in remove:
+                if package not in after:
+                    raise ValueError(f'package not installed: {package}')
+                manifest = after.pop(package)
+                writes.update({row['path']: None for row in manifest['files']})
+            for package, (manifest, files) in candidates.items():
+                if package in before and before[package]['version'] == manifest['version']:
+                    if before[package] != manifest:
+                        raise ValueError('version already installed with different content')
+                after[package] = manifest
+                writes.update(files)
+            check_dependencies(after)
+            owners(after)
+            for name, expected in previous_files.items():
+                if pin(current(tx.target(name))) != expected:
+                    raise RuntimeError(f'installed file differs: {name}')
+            writes[STATE] = (File(json_bytes({'protocol': 2, 'profile': PROFILE, 'packages': after}), 0o600)
+                             if after else None)
+            expected_state = (File(json_bytes({'protocol': 2, 'profile': PROFILE, 'packages': before}), 0o600)
+                              if before else None)
+            expected = {name: previous_files.get(name) for name in writes}
+            expected[STATE] = pin(expected_state)
+            tx.prepare(writes, expected)
+            try:
+                tx.apply(after_write)
+                boot = self.boot(after)
+                if check is not None:
+                    check(boot)
+                state = tx.commit(True)
+            except Exception:
+                state = tx.rollback()
+                self.boot(before)
+                self.retain(state)
+                raise
+            return {'phase': state['phase'], 'packages': {key: row['version'] for key, row in after.items()},
+                    'boot': boot, 'receipt': self.retain(state)}
+
+
+def create_fixture(root):
+    import hashlib
+    root = Path(root).absolute()
+    root.mkdir(mode=0o700)
+    profile = {'fixture': 1, 'id': PROFILE, 'abi': {}}
+    folder = root / 'usr/bin'
+    folder.mkdir(parents=True)
+    for name in FIXTURE_FILES:
+        marker = f'fixture stock binary marker for {name}\n'.encode()
+        (folder / name).write_bytes(marker)
+        profile['abi'][f'/usr/bin/{name}'] = hashlib.sha256(marker).hexdigest()
+    durable_write(root / FIXTURE_RECORD, File(json_bytes(profile), 0o600))
+    return FixtureDevice(root)

@@ -1,0 +1,144 @@
+#!/bin/sh
+# c5 — A5 (qcs8550_ac204) Agent CLI：看状态 + 下发命令 + 看日志
+#
+# 用法:
+#   c5 get_status                     # 聚合 JSON（同 c5_status.sh）
+#   c5 info                           # 简要可读状态（人读）
+#   c5 set_charge 0|1                 # 充电控制(0=允许充,1=停充)  [B类]
+#   c5 log <module> [n]               # 最近 n 个日志文件列表（module=camera/system/gui/hms...）
+#   c5 cam_status                     # 相机服务/systemd 状态摘要
+#   c5 help
+#
+# 设计: 轻量 CLI,无后台。root + adb 调用: adb shell <部署目录>/c5 <cmd>
+# 路径从本脚本解析；因此旧 /usr/local/bin/c5 软链与 workbench 的直接载荷
+# 都会使用同目录的 c5_status.sh / c5_diagnostics.py。
+SCRIPT=$(command -v "$0" 2>/dev/null || printf '%s' "$0")
+while [ -L "$SCRIPT" ]; do
+  SCRIPT_DIR=$(CDPATH= cd "$(dirname "$SCRIPT")" && pwd)
+  SCRIPT_LINK=$(readlink "$SCRIPT") || exit 1
+  case "$SCRIPT_LINK" in
+    /*) SCRIPT="$SCRIPT_LINK" ;;
+    *) SCRIPT="$SCRIPT_DIR/$SCRIPT_LINK" ;;
+  esac
+done
+C5_DIR=$(CDPATH= cd "$(dirname "$SCRIPT")" && pwd) || exit 1
+
+# --- get_status: 委托 c5_status.sh ---
+cmd_status() { exec "$C5_DIR/c5_status.sh"; }
+
+# --- info: 人读摘要 ---
+cmd_info() {
+  local j
+  j=$( "$C5_DIR/c5_status.sh" 2>/dev/null )
+  # 尽力抽取关键字段（awk），失败则整段输出
+  echo "== A5 Status =="
+  echo "$j" | grep -o '"kernel":"[^"]*"' | head -1
+  echo "$j" | grep -o '"fw":"[^"]*"' | head -1
+  echo "$j" | grep -o '"capacity":[0-9]*' | head -1
+  echo "$j" | grep -o '"status":"[^"]*"' | head -1
+  echo "$j" | grep -o '"soc_c":"[^"]*"' | head -1
+  echo "$j" | grep -o '"battery_c":"[^"]*"' | head -1
+  echo "$j" | grep -o '"wlan0_state":"[^"]*"' | head -1
+  echo "$j" | grep -o '"wlan0_ip":"[^"]*"' | head -1
+  echo "$j" | grep -o '"camera3":"[^"]*"' | head -1
+  echo "$j" | grep -o '"boot_count":[0-9]*' | head -1
+}
+
+# --- set_charge: 充电控制 [B类] ---
+cmd_set_charge() {
+  case "$1" in
+    0|1) ;;
+    *) echo "用法: c5 set_charge 0|1 (0=允许充,1=停充)"; return 1;;
+  esac
+  echo "$1" > /sys/class/qcom-battery/charge_disable 2>&1
+  echo "charge_disable=$(cat /sys/class/qcom-battery/charge_disable 2>&1)"
+}
+
+# --- log: 列出某个模块的最近 n 个日志文件 ---
+cmd_log() {
+  local module="$1" n lines
+  n="${2:-5}"
+  case "$module" in
+    camera|system|gui|hms|info|audio|tags|upgrade) ;;
+    *) echo "用法: c5 log <camera|system|gui|hms|info|audio|tags|upgrade> [n]"; return 1;;
+  esac
+  echo "== /blackbox/$module/ (最近 $n) =="
+  ls -t "/blackbox/$module/" 2>/dev/null | head -n "$n"
+}
+
+# --- cam_status: 相机服务摘要 ---
+cmd_cam_status() {
+  echo "module        state"
+  for s in dji_camera3 qmmf-server gui thermal-engine dji_network; do
+    printf '%-14s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null)"
+  done
+  echo "work_mode=$(grep -o '\"current_work_mode\"[^,]*' /data/ms_setting.json 2>/dev/null)"
+}
+
+# --- diagnostics: adjacent diagnostic snapshot/sample helper ---
+cmd_diagnostics() {
+  exec /usr/bin/python3 -B "$C5_DIR/c5_diagnostics.py" snapshot
+}
+
+cmd_ui_scene() {
+  exec /usr/bin/python3 -B "$C5_DIR/c5_ui_scene.py"
+}
+
+cmd_touch() {
+  exec /usr/bin/python3 -B "$C5_DIR/c5_touch.py" "$@"
+}
+
+cmd_record() {
+  exec /usr/bin/python3 -B "$C5_DIR/c5_camera_control.py" "$@"
+}
+
+cmd_power_off() {
+  exec /usr/bin/python3 -B "$C5_DIR/c5_power.py" "$@"
+}
+
+cmd_sample() {
+  case "${1:-}" in
+    ''|*[!0-9]*) echo "用法: c5 sample <1-60>"; return 1 ;;
+  esac
+  if [ "$1" -lt 1 ] || [ "$1" -gt 60 ]; then
+    echo "用法: c5 sample <1-60>"
+    return 1
+  fi
+  exec /usr/bin/python3 -B "$C5_DIR/c5_diagnostics.py" sample "$1"
+}
+
+# --- help ---
+cmd_help() {
+  cat <<'EOF'
+a5CLI — Action 5 CLI
+  get_status       聚合 JSON（结构/存储/电池/温度/网络/相机/服务/统计）
+  info             人读状态摘要
+  set_charge 0|1   充电控制(0=充,1=停)
+  log <mod> [n]    列出 /blackbox/<mod>/ 最近 n 个文件
+  cam_status       相机服务 + mode 摘要
+  diagnostics      读回安装状态、照片设置和实际取景
+  ui-scene         USB 连接时采集一次双屏界面结构
+  touch <rear|front> tap X Y
+  touch <rear|front> long-press X Y [MS]
+  touch <rear|front> swipe X1 Y1 X2 Y2 [MS]
+  record start|stop  普通 Video 录像启停
+  power-off [--check]  正常 Linux 关机或只检查待机条件
+  sample <1-60>    短时采样电源、温区、CPU 和取景计数
+  help             本帮助
+EOF
+}
+
+case "${1:-help}" in
+  get_status) cmd_status ;;
+  info)       cmd_info ;;
+  set_charge) cmd_set_charge "${2:-}" ;;
+  log)        cmd_log "${2:-}" "${3:-5}" ;;
+  cam_status) cmd_cam_status ;;
+  diagnostics) cmd_diagnostics ;;
+  ui-scene)   cmd_ui_scene ;;
+  touch)      shift; cmd_touch "$@" ;;
+  record)     shift; cmd_record "$@" ;;
+  power-off)  shift; cmd_power_off "$@" ;;
+  sample)     cmd_sample "${2:-}" ;;
+  *)          cmd_help ;;
+esac

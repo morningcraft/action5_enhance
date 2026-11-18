@@ -1,0 +1,43 @@
+file,source,license,status
+.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+.gitignore,action5_enhance local implementation,GPL-3.0-or-later,local-review
+CURRENT_STATE.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+LICENSES/CC-BY-SA-4.0.txt,SPDX license-list-data official text,CC-BY-SA-4.0,local-review
+LICENSES/GPL-3.0-or-later.txt,SPDX license-list-data official text,GPL-3.0-or-later,local-review
+NOTICE.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+README.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+RELEASE_ALLOWLIST.csv,action5_enhance local manifest,CC-BY-SA-4.0,local-review
+capabilities/.DS_Store,action_reverse/action5/c5_deploy/.DS_Store,GPL-3.0-or-later,local-review
+capabilities/a5CLI/a5CLI,action_reverse/action5/c5_deploy/c5,GPL-3.0-or-later,local-review
+capabilities/a5CLI/a5CLI.ps1,action_reverse/action5/c5_deploy/c5.ps1,GPL-3.0-or-later,local-review
+capabilities/a5CLI/a5CLI.sh,action_reverse/action5/c5_deploy/c5.sh,GPL-3.0-or-later,local-review
+capabilities/a5CLI/build_c5_screen_capture.sh,action_reverse/action5/c5_deploy/build_c5_screen_capture.sh,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_camera_control.py,action_reverse/action5/c5_deploy/c5_camera_control.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_diagnostics.py,action_reverse/action5/c5_deploy/c5_diagnostics.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_power.py,action_reverse/action5/c5_deploy/c5_power.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_screen.py,action_reverse/action5/c5_deploy/c5_screen.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_screen_capture.c,action_reverse/action5/c5_deploy/c5_screen_capture.c,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_status.sh,action_reverse/action5/c5_deploy/c5_status.sh,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_touch.py,action_reverse/action5/c5_deploy/c5_touch.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/c5_ui_scene.py,action_reverse/action5/c5_deploy/c5_ui_scene.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/test_c5_camera_control.py,action_reverse/action5/c5_deploy/test_c5_camera_control.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/test_c5_diagnostics.py,action_reverse/action5/c5_deploy/test_c5_diagnostics.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/test_c5_power.py,action_reverse/action5/c5_deploy/test_c5_power.py,GPL-3.0-or-later,local-review
+capabilities/a5CLI/test_c5_touch.py,action_reverse/action5/c5_deploy/test_c5_touch.py,GPL-3.0-or-later,local-review
+foundation/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/host/file_transaction.py,action_reverse/action5/open_tool/file_transaction.py,GPL-3.0-or-later,local-review
+foundation/host/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/host/packages.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/91-a5-foundation.conf,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/a5-foundation.service,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/boot.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/gui_scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
+foundation/runtime/profile.json,action_reverse/action5/open_tool/profile.json (selected fingerprints),GPL-3.0-or-later,local-review
+foundation/runtime/scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
+foundation/runtime/scene.h,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
+tests/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/scene_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/.DS_Store,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/build.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
