@@ -1,0 +1,6 @@
+{
+  "id": "example-health",
+  "version": "0.1.0",
+  "api": "a5-sdk-tool/v1",
+  "entry": "main.py"
+}

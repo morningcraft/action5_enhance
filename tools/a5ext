@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Build, verify, and install operator-invoked Action 5 SDK tool packages."""
+from contextlib import contextmanager
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parents[1]
+for folder in ("tools","workbench","foundation/host","foundation/sdk"):
+    sys.path.insert(0,str(ROOT/folder))
+from camera_acceptance import adb, shell
+from device_host import DeviceHost
+from lifecycle import FixtureDevice
+from manifest import load, namespace, pack
+from sdk_device import SDKDevice
+
+STAGING="/data/local/a5-sdk-stage"
+
+
+def verify(archive,public,signature):
+    result=subprocess.run(["node",str(ROOT/"tools/verify-capability.mjs"),
+                           str(archive),str(public),str(signature)],capture_output=True,timeout=6)
+    if result.returncode:
+        raise ValueError("SDK archive Ed25519 verification failed")
+
+
+@contextmanager
+def verified(args):
+    with tempfile.TemporaryDirectory(prefix="a5ext-verified-") as work:
+        package=Path(work)/"package.tar.gz"
+        if args.archive.stat().st_size > 768 * 1024:
+            raise ValueError("SDK archive too large")
+        package.write_bytes(args.archive.read_bytes())
+        verify(package,args.public_key,args.signature)
+        manifest,_=load(package)
+        yield package,manifest
+
+
+def fixture(folder):
+    target=FixtureDevice(folder)
+    return SDKDevice(target.root,target.root/".sdk-journal")
+
+
+def camera(identifier, action, tool, package=None):
+    host=DeviceHost(identifier)
+    host.state()
+    t=host.transport()
+    stage=f"{STAGING}/run-{secrets.token_hex(8)}"
+    make=("import os,sys; from pathlib import Path; p=Path(sys.argv[1]); "
+          "p.mkdir(mode=0o700,exist_ok=True); assert p.resolve()==p and p.stat().st_uid==os.geteuid() "
+          "and (p.stat().st_mode&0o777)==0o700; Path(sys.argv[2]).mkdir(mode=0o700)")
+    shell(t,"/usr/bin/python3","-B","-c",make,STAGING,stage)
+    with tempfile.TemporaryDirectory(prefix="a5ext-request-") as folder:
+        request=Path(folder)/"request.json"
+        request.write_text(json.dumps({"id":tool,"action":action}))
+        files={name:ROOT/"foundation/sdk"/name for name in
+               ("on_camera.py","a5_sdk.py","manifest.py","sdk_device.py")}
+        files.update({name:ROOT/"foundation/host"/name for name in
+                      ("camera_lifecycle.py","file_transaction.py","lifecycle.py","packages.py")})
+        files.update({"request.json":request,"target-profile.json":ROOT/"foundation/runtime/profile.json"})
+        if package is not None: files["package.tar.gz"]=package
+        for name, local in files.items():
+            dest=f"{stage}/{name}"
+            adb(t,"push",str(local),dest)
+            if shell(t,"sha256sum",dest).split()[0]!=hashlib.sha256(local.read_bytes()).hexdigest():
+                raise RuntimeError("SDK staging checksum mismatch")
+    result=json.loads(shell(t,"/usr/bin/python3","-B",stage+"/on_camera.py",timeout=25))
+    if not result["ok"]:
+        raise RuntimeError(result["error"])
+    return {"stage":stage,**result["result"]}
+
+
+def parse():
+    parser=argparse.ArgumentParser(description=__doc__)
+    verbs=parser.add_subparsers(dest="action",required=True)
+    source=verbs.add_parser("pack")
+    source.add_argument("source",type=Path); source.add_argument("--output",type=Path,required=True)
+    bare=verbs.add_parser("validate"); bare.add_argument("archive",type=Path)
+    signer=verbs.add_parser("sign"); signer.add_argument("archive",type=Path)
+    signer.add_argument("--private-key",type=Path,required=True)
+    signer.add_argument("--output",type=Path,required=True)
+
+    def target(verb):
+        choices=verb.add_mutually_exclusive_group(required=True)
+        choices.add_argument("--fixture",type=Path)
+        choices.add_argument("--camera")
+
+    for action in ("verify","plan","import-test","install"):
+        verb=verbs.add_parser(action)
+        verb.add_argument("archive",type=Path)
+        verb.add_argument("--public-key",type=Path,required=True)
+        verb.add_argument("--signature",type=Path,required=True)
+        if action=="install":target(verb)
+        if action=="import-test":verb.add_argument("--fixture",type=Path,required=True)
+    for action in ("status","run","uninstall","recover"):
+        verb=verbs.add_parser(action)
+        verb.add_argument("id"); target(verb)
+    return parser.parse_args()
+
+
+def main():
+    args=parse()
+    action=args.action
+    if action=="pack":return pack(args.source,args.output)
+    if action=="validate":return load(args.archive)[0]
+    if action=="sign":
+        load(args.archive)
+        subprocess.run(["node",str(ROOT/"tools/sign-capability.mjs"),
+                        str(args.archive),str(args.private_key),str(args.output)],check=True,timeout=6)
+        return {"signed":str(args.output)}
+    if action in ("verify","plan","import-test","install"):
+        with verified(args) as (archive,meta):
+            tool=meta["id"]
+            if action=="verify":return {"verified":True,"manifest":meta}
+            if action=="plan":
+                return {"id":tool,"version":meta["version"],"requires":meta["requires"],"manifest":meta,
+                        "service_restart":False,"entry_runs_during_install":False}
+            if action=="import-test":
+                host=fixture(args.fixture)
+                before=host.baseline()
+                install=host.change(tool,archive)
+                try:
+                    health=host.run(tool)
+                finally:
+                    removal=host.change(tool)
+                return {"install":install,"health":health,"uninstall":removal,
+                        "baseline_unchanged":host.baseline()==before}
+            return fixture(args.fixture).change(tool,archive) if args.fixture else camera(args.camera,action,tool,archive)
+    namespace(args.id)
+    if not args.fixture:return camera(args.camera,action,args.id)
+    host=fixture(args.fixture)
+    if action=="uninstall":return host.change(args.id)
+    return getattr(host,action)(args.id)
+
+
+if __name__=="__main__":
+    try:
+        print(json.dumps(main(),indent=2,ensure_ascii=False,sort_keys=True))
+    except (OSError,ValueError,RuntimeError,KeyError,subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))

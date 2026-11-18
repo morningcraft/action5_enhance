@@ -47,3 +47,8 @@ a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` �
 运行 `node tools/build-workbench-review.mjs` 生成两个本地 ZIP。工作台仅内置 Foundation 与 a5CLI，配套可选包 ZIP 提供 photo-enhance、devtools-ui 和配套签名。两份 ZIP 使用同一批验收公钥。解压后运行 `workbench/Start-Offline.command` 进入模拟设备。详见 [开始使用](workbench/QUICKSTART.md)。
 
 工程界面包按需加载，与照片包共用原厂 GUI 事件入口。两包共存时 Foundation 至少 0.4.2，照片包至少 0.4.1。已装早期照片包的目标需要先导入相应新版，工作台在确认前展示同一事务中的依赖升级。
+
+
+## 知识库与 SDK
+
+从 [Action 5 知识库](knowledge/README.md) 查看目标准入、系统管线、能力、证据和保护边界。二次开发从 [SDK](foundation/sdk/README.md) 和 [example-health](examples/example-health/README.md) 开始。示例在独立目录以签名工具包安装。

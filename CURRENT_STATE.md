@@ -2,6 +2,12 @@
 
 2026-11-18。工程从已具备 Root ADB 的兼容设备这一发布前置条件出发。M0–M1 已验独立本地源码、可重建候选包和离线生命周期。随后在 FF23 已 Root 实验机完成默认组合实机验收，rc.27 在试验后已恢复。
 
+## M4 知识库与 SDK 已同机通过
+
+2026-11-19。知识库 21 份 Markdown、75 个本地引用和结构图通过。SDK 采用显式运行的独立命令包，example-health 从开发、构建、签名、本地模拟走到已 Root 实验机真机安装、运行与卸载。四个日常包和服务均沿用 M3 真机验过的版本，清单、状态字节、四个相机进程世代、50 份用户 LUT 与 192 个媒体条目一致。原生第三方 hook 与 Workbench SDK 图形导入仍独立设计。
+
+[知识库](knowledge/README.md) · [SDK](foundation/sdk/README.md) · [验收记录](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-19_m4_sdk_camera/RESULT.md)
+
 ## M3 本地流程通过
 
 2026-11-19。devtools-ui 0.4.0 已独立构建，Foundation 0.4.2 和 photo-enhance 0.4.1 提供共用工程 GUI 入口。八种离线组合、模拟 native GUI 事件、签名导入与安装前复验、依赖升级、单包卸载、操作中断恢复、390px 窗口均已通过。从解压后的 Workbench ZIP 再跑完整浏览器流程。
