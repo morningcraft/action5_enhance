@@ -75,6 +75,7 @@ function controls() {
   const blocked = busy || !state || state.pending || !selected.size;
   $("install").disabled = blocked || [...selected].some(id => !state.available[id]);
   $("uninstall").disabled = blocked || [...selected].some(id => !state.installed[id]);
+  $("rollback").disabled = blocked;
   $("recover").hidden = !state?.pending;
   $("recover").disabled = busy;
   $("refresh").disabled = busy;
@@ -122,13 +123,14 @@ $("import").addEventListener("submit", event => {
   }, "正在验证能力包…");
 });
 
-for (const action of ["install", "uninstall"]) {
+for (const action of ["install", "uninstall", "rollback"]) {
   $(action).addEventListener("click", () => perform(async () => {
     const packages = [...selected];
     const plan = await post("plan", { action, packages });
     pendingPlan = { action, packages, token: plan.token };
     const details = plan.packages.map(id => {
-      const type = action === "uninstall" ? "卸载" : plan.before[id] ? "更新" : "安装";
+      const type = action === "rollback" ? (plan.after[id] ? "恢复" : "撤销安装") :
+        action === "uninstall" ? "卸载" : plan.before[id] ? "更新" : "安装";
       const version = plan.after[id] || plan.before[id];
       return make("li", {}, `${type} ${names[id][0]} ${version}`);
     });

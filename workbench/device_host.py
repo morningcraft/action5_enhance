@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 
-from camera_acceptance import adb, run, shell
+from adb_transport import adb, run, shell
 from packages import BASE, PROFILE
 
 STAGE = '/data/local/a5-workbench-protocol2'
@@ -70,7 +70,10 @@ print(json.dumps({"installed":{k:v["version"] for k,v in data.get("packages",{})
             raise RuntimeError('Unsupported camera firmware profile')
         return result
 
-    def operation(self, action, expected, archives=(), packages=(), enabled=None):
+    def rollback_plan(self, packages):
+        return self.operation('rollback-plan', self.state()['installed'], packages=packages)
+
+    def operation(self, action, expected, archives=(), packages=(), enabled=None, history=None):
         before=self.state()
         if before['installed']!=expected:
             raise RuntimeError('Installed versions changed; refresh the package plan')
@@ -84,7 +87,7 @@ print(json.dumps({"installed":{k:v["version"] for k,v in data.get("packages",{})
         shell(transport,'/usr/bin/python3','-B','-c',script,STAGE,stage)
         with tempfile.TemporaryDirectory(prefix='a5-workbench-') as directory:
             request=Path(directory)/'request.json'
-            request.write_text(json.dumps({'action':action,'expected':expected,'packages':list(packages),'enabled':enabled}))
+            request.write_text(json.dumps({'action':action,'expected':expected,'packages':list(packages),'enabled':enabled,'history':history}))
             files={name: ROOT/'foundation/host'/name for name in SUPPORT}
             files.update({'target-profile.json': ROOT/'foundation/runtime/profile.json', 'request.json':request})
             files.update({f'package-{i}.tar.gz': file for i,file in enumerate(archives)})

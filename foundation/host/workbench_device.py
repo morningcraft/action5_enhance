@@ -18,12 +18,17 @@ def execute(stage, request):
     action = request['action']
     if action == 'engineering':
         return {'enabled': device.engineering(request.get('enabled'))}
+    if action == 'rollback-plan':
+        return device.rollback_plan(request['packages'])
     if action == 'recover':
         with device.writable():
             return device.recover()
     with device.writable():
         if action == 'install':
             return device.change(install=sorted(stage.glob('*.tar.gz')), expected_versions=request['expected'])
+        if action == 'rollback':
+            return device.change(rollback=request['packages'], expected_versions=request['expected'],
+                                 expected_history=request.get('history'))
         if action == 'uninstall':
             return device.change(remove=request['packages'], expected_versions=request['expected'])
     raise ValueError('unknown package operation')

@@ -52,3 +52,8 @@ a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` �
 ## 知识库与 SDK
 
 从 [Action 5 知识库](knowledge/README.md) 查看目标准入、系统管线、能力、证据和保护边界。二次开发从 [SDK](foundation/sdk/README.md) 和 [example-health](examples/example-health/README.md) 开始。示例在独立目录以签名工具包安装。
+
+
+## M5 本地候选
+
+`tools/build-candidate.py` 根据已验四包基线生成 Workbench ZIP、macOS App DMG、独立能力包与完整源码包，并签署所有包与总清单。复建和核验见 [REPRODUCE.md](REPRODUCE.md)。按包回退通过当前设备持久事务恢复上一次包状态，另有处理中断操作的恢复入口。

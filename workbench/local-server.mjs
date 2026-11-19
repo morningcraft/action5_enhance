@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify } from "node:crypto";
-import { mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ const { values } = parseArgs({ options: {
   fixture: { type: "string" }, camera: { type: "string" }, imports: { type: "string" },
   bundles: { type: "string", default: join(root, "dist/workbench-acceptance") },
   "trust-key": { type: "string", multiple: true, default: [] },
+  "release-key": { type: "string" },
   port: { type: "string", default: "0" },
 }});
 const port = Number(values.port);
@@ -21,11 +22,45 @@ if (Boolean(values.fixture) === Boolean(values.camera) || !/^\d+$/.test(values.p
 }
 const target = values.fixture ? ["--fixture", resolve(values.fixture)] : ["--camera", values.camera];
 const imports = resolve(values.imports ?? join(homedir(), "Library/Application Support/Action5 Workbench/Packages"));
+const bundles = resolve(values.bundles);
+let releaseKey = null;
+const releaseSignature = join(bundles, "build.json.sig");
+let signedDefaults = false;
+try { await access(releaseSignature); signedDefaults = true; } catch {}
+if (signedDefaults || values["release-key"]) {
+  const pem = values["release-key"] ?? join(root, "workbench/release-public.pem");
+  releaseKey = createPublicKey(await readFile(pem));
+  if (releaseKey.asymmetricKeyType !== "ed25519") throw new Error("Expected Ed25519 release key");
+}
 const keys = await Promise.all(values["trust-key"].map(async file => {
   const key = createPublicKey(await readFile(file));
   if (key.asymmetricKeyType !== "ed25519") throw new Error("Import trust requires an Ed25519 public key");
   return key;
 }));
+if (releaseKey) keys.push(releaseKey);
+
+async function verifyDefaults(selected = null) {
+  if (!releaseKey) return;
+  const [raw, signature] = await Promise.all([
+    readFile(join(bundles, "build.json")), readFile(releaseSignature),
+  ]);
+  if (signature.length !== 64 || !verify(null, raw, releaseKey, signature))
+    throw new Error("Default package manifest signature differs");
+  const build = JSON.parse(raw);
+  for (const [name, digest] of Object.entries(build.artifacts)) {
+    if (!/^(a5-foundation|a5CLI)-[A-Za-z0-9.-]+[.]tar[.]gz$/.test(name))
+      throw new Error("Unexpected default package filename");
+    const id = name.startsWith("a5-foundation") ? "foundation" : "a5CLI";
+    if (selected && !selected.includes(id)) continue;
+    const file = join(bundles, name);
+    const [contents, proof] = await Promise.all([readFile(file), readFile(file + ".sig")]);
+    if (createHash("sha256").update(contents).digest("hex") !== digest ||
+        proof.length !== 64 || !verify(null, contents, releaseKey, proof))
+      throw new Error("Default package digest or signature differs");
+  }
+}
+await verifyDefaults();
+
 const token = randomBytes(24).toString("hex");
 const scripts = join(root, "workbench");
 const assets = new Map(await Promise.all([
@@ -108,6 +143,7 @@ async function applyPlan(values) {
   if (values.action === "install") {
     const plan = await bridge("plan", values);
     if (plan.token !== values.token) throw new Error("安装方案已变化，请重新确认。");
+    await verifyDefaults(plan.packages);
     for (const id of ["photo-enhance", "devtools-ui"]) {
       const sha = plan.fingerprints[id];
       if (!sha) continue;

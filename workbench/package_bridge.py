@@ -114,6 +114,11 @@ class Workbench:
                     raise ValueError('Import photo-enhance 0.4.1 or newer before adding devtools-ui to this camera')
                 if 'photo-enhance' not in selected: selected.append('photo-enhance')
                 proposed['photo-enhance']=available['photo-enhance'][0]['version']
+        elif action=='rollback':
+            rollback = self.device.rollback_plan(selected)
+            if rollback['before'] != baseline:
+                raise RuntimeError('Installed versions changed; review rollback again')
+            proposed = rollback['after']
         elif action=='uninstall':
             if any(key not in proposed for key in selected):
                 raise ValueError('The selected package is not installed')
@@ -126,6 +131,8 @@ class Workbench:
         check_dependencies({key:{'version':value} for key,value in proposed.items()})
         fingerprints={key:available[key][2] for key in selected} if action=='install' else {}
         details={'action':action,'packages':selected,'before':baseline,'after':proposed,'fingerprints':fingerprints}
+        if action=='rollback':
+            details['history']=rollback['history']
         token=hashlib.sha256(json_bytes(details)).hexdigest()
         archives=tuple(available[key][1] for key in selected) if action=='install' else ()
         return {**details,'token':token},archives
@@ -137,8 +144,10 @@ class Workbench:
         if isinstance(self.device,FixtureDevice):
             return self.device.change(install=archives,
                 remove=plan['packages'] if plan['action']=='uninstall' else (),
-                expected_versions=plan['before'])
-        return self.device.operation(plan['action'],plan['before'],archives,plan['packages'])
+                rollback=plan['packages'] if plan['action']=='rollback' else (),
+                expected_history=plan.get('history'), expected_versions=plan['before'])
+        return self.device.operation(plan['action'],plan['before'],archives,plan['packages'],
+                                     history=plan.get('history'))
 
 
 def command(args):

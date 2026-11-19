@@ -20,7 +20,7 @@ for (const name of [
   "foundation/host/camera_lifecycle.py", "foundation/host/device_services.py",
   "foundation/host/file_transaction.py", "foundation/host/lifecycle.py", "foundation/host/packages.py",
   "foundation/host/workbench_device.py", "foundation/runtime/profile.json",
-  "tools/lifecycle.py", "tools/camera_acceptance.py", "LICENSES/GPL-3.0-or-later.txt",
+  "tools/lifecycle.py", "tools/adb_transport.py", "LICENSES/GPL-3.0-or-later.txt",
   "LICENSES/CC-BY-SA-4.0.txt", "NOTICE.md",
 ]) {
   const target = join(workbench, name);

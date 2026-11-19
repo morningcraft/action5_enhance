@@ -93,6 +93,13 @@ try {
   await operation("install", ["照片强化", "工程界面"]);
   await status("photo-enhance").getByText("已安装 0.4.1").waitFor();
   await status("devtools-ui").getByText("已安装 0.4.0").waitFor();
+  await page.locator("#package-photo-enhance").check();
+  await operation("rollback", ["照片强化"]);
+  assert.ok(await status("photo-enhance").getByText("可安装 0.4.1").isVisible());
+  assert.ok(await status("devtools-ui").getByText("已安装 0.4.0").isVisible());
+  await page.locator("#package-photo-enhance").check();
+  await operation("rollback", ["照片强化"]);
+  await status("photo-enhance").getByText("已安装 0.4.1").waitFor();
   await page.locator("#engineering-toggle").check();
   await page.getByText("工程界面已启用。").waitFor();
   const screenshot = process.env.A5_WORKBENCH_SCREENSHOT;
@@ -108,6 +115,13 @@ try {
   assert.ok(await status("photo-enhance").getByText("已安装 0.4.1").isVisible());
   assert.ok(await status("a5CLI").getByText("已安装 0.4.0").isVisible());
 
+  await page.locator("#package-devtools-ui").check();
+  await operation("rollback", ["工程界面"]);
+  await status("devtools-ui").getByText("已安装 0.4.0").waitFor();
+  assert.equal(await page.locator("#engineering-toggle").isChecked(), true);
+  await page.locator("#package-devtools-ui").check();
+  await operation("rollback", ["工程界面"]);
+  await page.locator("#engineering").waitFor({ state: "hidden" });
   await page.locator("#package-photo-enhance").check();
   await operation("uninstall", ["照片强化"]);
   assert.equal(await readFile(userFile, "utf8"), "fixture CUBE to preserve");
@@ -116,6 +130,14 @@ try {
   await page.locator("#package-a5CLI").check();
   await operation("uninstall", ["Foundation", "a5CLI"]);
   assert.ok(await status("a5CLI").getByText("可安装 0.4.0").isVisible());
+
+  await page.locator("#package-foundation").check();
+  await page.locator("#package-a5CLI").check();
+  await operation("rollback", ["Foundation", "a5CLI"]);
+  await status("foundation").getByText("已安装 0.4.2").waitFor();
+  await page.locator("#package-foundation").check();
+  await page.locator("#package-a5CLI").check();
+  await operation("rollback", ["Foundation", "a5CLI"]);
 
   const api = async (path, action) => {
     const token = await page.locator('meta[name="a5-session"]').getAttribute("content");
@@ -142,7 +164,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   if (process.env.A5_WORKBENCH_MOBILE) await page.screenshot({ path: process.env.A5_WORKBENCH_MOBILE, fullPage: false });
   assert.deepEqual(errors, []);
-  console.log("PASS browser: default install, signature rejection and both imports, combined install, engineering switch, dependency rejection, independent uninstall, copied CUBE/settings, auto-dependency plan, interrupted operation recovery, and narrow layout");
+  console.log("PASS browser: default install, signature rejection and both imports, combined install, engineering switch, dependency rejection, independent uninstall, copied CUBE/settings, auto-dependency plan, per-package rollback, undo uninstall, interrupted operation recovery, and narrow layout");
 } finally {
   await browser.close();
   server.kill();

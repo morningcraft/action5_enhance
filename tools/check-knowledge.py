@@ -10,7 +10,7 @@ docs=[*sorted((ROOT/"knowledge").rglob("*.md")),
 links=0
 for doc in docs:
     text=doc.read_text()
-    if not text.startswith("# ") or re.search(r"/Users/|0799FF23|transport_id:",text):
+    if not text.startswith("# ") or re.search(r"/"+"Users/|[0-9A-F]{8}@[0-9a-f]+|transport_id:",text):
         raise SystemExit(f"private or malformed content: {doc.relative_to(ROOT)}")
     for target in re.findall(r"\]\(([^ )#]+)(?:#[^ )]+)?\)",text):
         if "://" in target or not (doc.parent/target).exists():

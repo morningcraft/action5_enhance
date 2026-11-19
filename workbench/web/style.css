@@ -88,3 +88,5 @@ dialog li { margin-block: 6px; }
   .feature { padding-inline: 12px; }
   .panel-foot.actions { justify-content: flex-start; }
 }
+
+.topbar small { margin-left: 5px; color: var(--muted); font-size: .76rem; font-weight: 500; }

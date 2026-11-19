@@ -4,6 +4,7 @@ import ctypes
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import uuid
 
@@ -125,9 +126,92 @@ class PackageDevice:
                 boot = self.boot(read_state(self.root))
             return {'phase': state['phase'], 'boot': boot, 'receipt': self.retain(state)}
 
-    def change(self, install=(), remove=(), *, after_write=None, check=None, expected_versions=None):
-        if bool(install) == bool(remove):
-            raise ValueError('choose one of installation and removal')
+    def rollback_plan(self, selected):
+        if (not selected or len(set(selected)) != len(selected)
+                or any(package not in LAYOUTS for package in selected)):
+            raise ValueError('select known packages to roll back')
+        with self.lock():
+            if os.path.lexists(self.pending):
+                raise RuntimeError('an interrupted transaction needs recovery')
+            before = read_state(self.root)
+            after, _, history = self.rollback_targets(selected, before)
+            return {'before': {key: row['version'] for key, row in before.items()},
+                    'after': {key: row['version'] for key, row in after.items()},
+                    'history': history}
+
+    def rollback_targets(self, selected, before):
+        remaining = set(selected)
+        targets = {}
+        writes = {}
+        history = {}
+        # Reused snapshots are verified against their journal pins. Restore
+        # only selected package files, then compose a fresh current-state marker.
+        folders = sorted((p for p in self.journals.iterdir()
+                          if re.fullmatch(r'committed-[a-f0-9]{32}', p.name)),
+                         key=lambda p: p.stat().st_mtime_ns, reverse=True)
+        for folder in folders:
+            if not remaining:
+                break
+            tx = Transaction(self.root, folder, ALLOWED)
+            saved = tx.load()
+            if saved['phase'] != 'committed':
+                raise RuntimeError('completed package journal differs')
+            marker_rows = [(i, row) for i, row in enumerate(saved['files']) if row['name'] == STATE]
+            if len(marker_rows) != 1:
+                raise ValueError('package journal lacks a unique state marker')
+            index, marker = marker_rows[0]
+            sides = {}
+            for side in ('before', 'after'):
+                value = current(folder / f'{index}.{side}')
+                if pin(value) != marker[side]:
+                    raise RuntimeError('package state snapshot checksum differs')
+                if value is None:
+                    sides[side] = {}
+                else:
+                    data = json.loads(value.data)
+                    if data.get('profile') != PROFILE or data.get('protocol') != 2 or value.mode != 0o600:
+                        raise ValueError('package history profile differs')
+                    sides[side] = data['packages']
+                    owners(sides[side])
+            old, new = sides['before'], sides['after']
+            for package in tuple(remaining):
+                if old.get(package) == new.get(package):
+                    continue
+                if before.get(package) != new.get(package):
+                    raise RuntimeError(f'current {package} differs from its latest completed history')
+                target = old.get(package)
+                targets[package] = target
+                record_map = {row['path']: row for row in target['files']} if target else {}
+                journal_rows = {row['name']: (i, row) for i, row in enumerate(saved['files'])}
+                for name in LAYOUTS[package]:
+                    if name not in journal_rows:
+                        raise ValueError('package rollback payload is incomplete')
+                    i, row = journal_rows[name]
+                    value = current(folder / f'{i}.before')
+                    if pin(value) != row['before']:
+                        raise RuntimeError(f'rollback snapshot checksum differs: {name}')
+                    expected = record_map.get(name)
+                    if pin(value) != ({'sha256': expected['sha256'], 'mode': expected['mode']} if expected else None):
+                        raise ValueError('rollback file does not match the previous manifest')
+                    writes[name] = value
+                history[package] = folder.name
+                remaining.remove(package)
+        if remaining:
+            raise ValueError('no completed change to roll back for ' + ', '.join(sorted(remaining)))
+        after = dict(before)
+        for package, manifest in targets.items():
+            if manifest is None:
+                after.pop(package, None)
+            else:
+                after[package] = manifest
+        check_dependencies(after)
+        owners(after)
+        return after, writes, history
+
+    def change(self, install=(), remove=(), *, after_write=None, check=None, expected_versions=None,
+               rollback=(), expected_history=None):
+        if sum(bool(x) for x in (install, remove, rollback)) != 1:
+            raise ValueError('choose one package operation')
         candidates = {}
         for archive in install:
             manifest, files = load_archive(archive)
@@ -145,6 +229,10 @@ class PackageDevice:
             previous_files = owners(before)
             after = dict(before)
             writes = {}
+            if rollback:
+                after, writes, history = self.rollback_targets(rollback, before)
+                if expected_history is not None and history != expected_history:
+                    raise RuntimeError('rollback history changed; review the plan again')
             for package in remove:
                 if package not in after:
                     raise ValueError(f'package not installed: {package}')
