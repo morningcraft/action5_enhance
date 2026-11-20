@@ -1,5 +1,9 @@
 # 机身工程界面
 
+> 本文由 Codex 补充实现细节；未补前以源码与回执为准。
+>
+<!-- CODEX-OWNED -->
+
 devtools-ui 作为可选包。Foundation 与照片 GUI 共用工程开关入口，默认隐藏 FactoryMode 和工程调试页。
 
 **路径**　Workbench 设置 → 共用 GUI → FactoryMode 及二次下拉
