@@ -1,6 +1,8 @@
 # Action 5 Enhance
 
-本地评审版本包含 Foundation、a5CLI、可选的 photo-enhance 和 devtools-ui。固件 profile 为 Action 5 Pro `ac204-b4deabe-5.15.123-ab602`。包为 Linux ARM64，开发与离线验收可在 macOS 运行。
+当前本地候选为 **Workbench 1.0.0-rc.6**（M0–M6 的安装生命周期基线 + 本机新增的设备准备/零依赖便携包装），尚未公开发布、尚未用 EDL 做过真机验收。详见[当前状态](CURRENT_STATE.md)和[候选使用说明](release/QUICKSTART.md)。
+
+四包基线为Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.1、devtools-ui 0.4.0。本地评审版本包含 Foundation、a5CLI、可选的 photo-enhance 和 devtools-ui。固件 profile 为 Action 5 Pro `ac204-b4deabe-5.15.123-ab602`。包为 Linux ARM64，开发与离线验收可在 macOS 运行。
 
 ## 构建与离线验收
 
@@ -31,29 +33,41 @@ python3 tools/lifecycle.py --fixture "$test_area/device" uninstall a5CLI foundat
 
 a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` 及旧位置 `c5` 为命令别名。主机脚本、屏幕转码和回归测试随源码提供。
 
-设备端 systemd、原厂 GUI、双屏 ScreenView 和实拍已在 FF23 验证。Workbench 已使用新协议验证默认安装、签名导入、安装、卸载和恢复。独立相机适配层待本阶段实机验收。正式发行签名与分发审计后置。
+设备端 systemd、原厂 GUI、双屏 ScreenView 和实拍已在 FF23 按 M6 验收。Workbench 已使用新协议验证默认安装、签名导入、安装、卸载和恢复。独立相机适配层已在 M6 同机验收，最终连续事务无需 QS。
+本机新增：`foundation/prep/` 9008/EDL 解锁与恢复后端、Workbench「设备准备」面板、零依赖便携构建器；这些只做过离线/虚拟会话测试，未做真机 EDL 会话。正式签名身份与公开组合许可仍待复核。
 
 [源文件清单](RELEASE_ALLOWLIST.csv) · [许可说明](NOTICE.md)
 
-## 实验机验收入口
+## 设备准备（EDL）与零依赖便携
 
-`tools/camera_acceptance.py` 是本地验收入口，使用已经具备 Root ADB 的 FF23 实验机，并按当前 Mac USB 拓扑与 ADB transport 双重匹配。物理适配层复用本地旧工作区的受控停启和 SDK 健康检查。每次写入由设备本地 systemd 任务执行，持久记录回执；重连后可按同一验收目录读取状态。恢复须先撤下新包，再还原同卷隔离的 rc.27 文件和服务项。
+原厂/未 Root 相机：Workbench「设备准备」页按 `identify → 9008 unlock → Root ADB → 安装` 运行，材料由用户自备并由 SHA-256 校验；仓库不附带镜像/loader。后端在 `foundation/prep/`，离线测试覆盖虚拟 Firehose/GPT 会话。
 
-本轮兼容了 rc.27 恢复大师 LUT 后留下的旧启动校验值。保留原清单和实际 LUT 字节，仅对照隔离前已记录的 SHA-256 更新五个资源的校验值。其他清单条目出现差异会拒绝继续。
+零依赖便携版内置 Node/Python/adb/libusb/pyusb/edlclient：
 
+```sh
+python3 tools/build-portable.py \
+  --candidate dist/m6/Action5-1.0.0-rc.6 \
+  --runtime-dir "/path/to/old/runtime" \
+  --output dist/portable/1.0.0-rc.6 --smoke
+```
 
-## Workbench 本地候选
+## 实机与候选入口
 
-运行 `node tools/build-workbench-review.mjs` 生成两个本地 ZIP。工作台仅内置 Foundation 与 a5CLI，配套可选包 ZIP 提供 photo-enhance、devtools-ui 和配套签名。两份 ZIP 使用同一批验收公钥。解压后运行 `workbench/Start-Offline.command` 进入模拟设备。详见 [开始使用](workbench/QUICKSTART.md)。
+当前使用签名候选的 `workbench/Start-Camera.command`，输入受支持相机的八位机身标识。相机需已有Root ADB，并停在普通取景、退出弹窗。默认安装Foundation+a5CLI，可选能力包与其签名一起导入；回退、卸载和中断恢复均先查看计划与回执。
 
-工程界面包按需加载，与照片包共用原厂 GUI 事件入口。两包共存时 Foundation 至少 0.4.2，照片包至少 0.4.1。已装早期照片包的目标需要先导入相应新版，工作台在确认前展示同一事务中的依赖升级。
+```sh
+python3 tools/build-candidate.py --zig zig --packages dist/workbench-acceptance --output /tmp/action5-local-candidate
+```
 
+输出目录必须全新。构建器会编译安装器短时启动适配库并生成本批候选签名。若开发者直接运行源码工作台，先用 `python3 tools/build-warm-runtime.py --zig zig` 生成默认运行库；日常用户使用候选内配套归档与公钥。[复建与核验](REPRODUCE.md)。
+
+`tools/camera_acceptance.py` 和适配层的rc.27隔离恢复属于历史同机实验工具，不是当前普通用户安装入口。工作台不承诺旧整包自动迁移。旧 `build-workbench-review.mjs` 也不替代当前候选构建器；早期流程见研究工作区历史回执。
 
 ## 知识库与 SDK
 
-从 [Action 5 知识库](knowledge/README.md) 查看目标准入、系统管线、能力、证据和保护边界。二次开发从 [SDK](foundation/sdk/README.md) 和 [example-health](examples/example-health/README.md) 开始。示例在独立目录以签名工具包安装。
+从 [Action 5 知识库](knowledge/README.md) 查看目标准入、系统管线、能力、证据和保护边界。二次开发从 [SDK](foundation/sdk/README.md) 和 [example-health](examples/example-health/README.md) 开始。原生 capability SDK 的完整改造计划见 [foundation/sdk/PLAN.md](foundation/sdk/PLAN.md)。
 
 
-## M5 本地候选
+## 候选与公开边界
 
 `tools/build-candidate.py` 根据已验四包基线生成 Workbench ZIP、macOS App DMG、独立能力包与完整源码包，并签署所有包与总清单。复建和核验见 [REPRODUCE.md](REPRODUCE.md)。按包回退通过当前设备持久事务恢复上一次包状态，另有处理中断操作的恢复入口。

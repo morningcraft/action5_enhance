@@ -1,38 +1,46 @@
 # Action 5 Enhance 当前状态
 
-2026-11-19。工程从已具备 Root ADB 的兼容设备这一发布前置条件出发。M0–M1 已验独立本地源码、可重建候选包和离线生命周期。随后在 FF23 已 Root 实验机完成默认组合实机验收，rc.27 在试验后已恢复。
+文档更新于2026-11-20；实测截止2026-11-19。本次未操作设备。**M0–M6 安装生命周期已按记录范围完成；当前本地候选 Workbench 1.0.0-rc.6 增加了设备准备（EDL）后端/UI 与零依赖便携包装，均未做真机 EDL 验收。尚未公开发布。**
 
-## M5 本地候选已封存
+## 已验基线
 
-Workbench 1.0.0-rc.1 已封存于 dist/m5/Action5-1.0.0-rc.1，候选代码提交 15b4116。源码复建匹配四包实机基线，59 项测试、最终成品浏览器安装／主动回退、8 项拒绝路径、DMG 只读启动和递归资源扫描通过。四包目标版本与安装载荷沿用已验基线，主机侧新增签名总清单、默认包签名校验、成品递归资源清点、源码包与第三方记录。按包回退支持撤销首装、更新和卸载，其他包和设置保留。
+| 组件 | 版本 |
+| --- | --- |
+| Foundation | 0.4.2 |
+| a5CLI | 0.4.0 |
+| photo-enhance | 0.4.1 |
+| devtools-ui | 0.4.0 |
 
-[M5 验收回执](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-19_m5_local_release/RESULT.md) · [候选使用说明](release/README.md) · [源码重建](REPRODUCE.md) · [第三方清单](THIRD_PARTY.md) · [公开前权利复核](RIGHTS_REVIEW.md)
+四包归档保持实机/M5基线；M6增加安装器短时启动上下文和恢复校验，最终连续事务零次QS。66项本地、源码复建、成品浏览器、签名/资源扫描、最终八项事务和真实部分消费者中断恢复通过；完整OS重启清掉临时适配，关开机及1x2x实拍通过。用户91%关机接线确认充电动画/电量。
 
-## M4 知识库与 SDK 已同机通过
+最后确认四包留机，工程0、1x、大师-梅60%，Root保留。原50LUT、192媒体和设置已核对，仅新增0089–0091；派生LUT目录的inode/检查缓存签名随重挂载更新，逻辑条目和资源内容一致。最后用户要求保持关机充电；这不是今日实时读回，不为取日志重新唤醒。
 
-2026-11-19。知识库 21 份 Markdown、75 个本地引用和结构图通过。SDK 采用显式运行的独立命令包，example-health 从开发、构建、签名、本地模拟走到已 Root 实验机真机安装、运行与卸载。四个日常包和服务均沿用 M3 真机验过的版本，清单、状态字节、四个相机进程世代、50 份用户 LUT 与 192 个媒体条目一致。原生第三方 hook 与 Workbench SDK 图形导入仍独立设计。
+[完整回执](../action_reverse/action5/notes/evidence/2026-11-19_m6_warm_reload/RESULT.md) · [最终汇总](../action_reverse/action5/notes/evidence/2026-11-19_m6_warm_reload/48-final-acceptance.json) · [当前本地候选目录](dist/m6/Action5-1.0.0-rc.6)
 
-[知识库](knowledge/README.md) · [SDK](foundation/sdk/README.md) · [验收记录](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-19_m4_sdk_camera/RESULT.md)
+## 各阶段结果
 
-## M3 本地流程通过
+M0–M1独立仓/默认组合、M2照片包、M3工程包/Workbench、M4知识库/SDK示例、M5本地分发候选、M6最终同机生命周期均已有回执。[完整阶段表](../action_reverse/action5/CURRENT_STATE.md)。M5 rc.1 封存参考；M6 rc.5 是安装生命周期验收基线，当前本地候选为 rc.6。SDK采用显式运行的独立工具包，example-health已实机安装、运行和卸载；不把它写成任意原生Hook接口已稳定。
 
-2026-11-19。devtools-ui 0.4.0 已独立构建，Foundation 0.4.2 和 photo-enhance 0.4.1 提供共用工程 GUI 入口。八种离线组合、模拟 native GUI 事件、签名导入与安装前复验、依赖升级、单包卸载、操作中断恢复、390px 窗口均已通过。从解压后的 Workbench ZIP 再跑完整浏览器流程。
+## 2026-11-20 本机新增（未做真机验收）
 
-FF23 本轮未发设备命令，仍使用下方 M2 日常版。下一次真机验收应覆盖工程包开启与关闭，以及与两屏和照片包共存时的应用和撤回。
+| 项 | 内容 | 证据 |
+| --- | --- | --- |
+| 设备准备后端 | `foundation/prep/`：普通 USB/9008 发现、GPT 校验、双读备份、空写自检、写入回读、按 session 恢复、状态机、JSON CLI | 147 项离线测试；虚拟 Firehose/GPT 会话 |
+| Workbench 设备准备页 | 确认相机 → 备份并准备工程模式 → 恢复原厂引导；材料目录/SHA-256、依赖探测、双击确认；服务端新增 `/api/prepare*` | fixture/portable 冒烟；未接真相机 |
+| 零依赖便携 | 内置 Node 22 / Python 3.12 / adb / libusb / pyusb / edlclient；标准宿主版不再唯一入口 | `dist/portable/1.0.0-rc.6`；sanitized PATH 冒烟通过，prep 依赖探测 true |
+| 候选 | rc.6 标准 ZIP/DMG + Portable ZIP/DMG；四包载荷未变 | `dist/m6/Action5-1.0.0-rc.6`；26 件工件签名/资源扫描通过 |
+| SDK 改造计划 | 原生 capability slot SDK（受控插槽、示例、安全边界） | [foundation/sdk/PLAN.md](foundation/sdk/PLAN.md) |
 
-[本地验收](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-19_workbench_devtools_local/RESULT.md)
+- 全部测试：206 项通过（含 147 项 prep、portable 27 项需 runtime 环境；不含真实 EDL/相机）。
+- rc.6 源码状态为 `53fa2e3…-dirty`；尚未 Git 提交，尚未做正式签名/公开发布。
+- 设备侧 EDL 未跑过一次真机 9008 会话；没有用相机验证解锁、恢复或材料校验。相机状态仍以 11/19 最后读回为准，本文不声称今日设备状态。
 
-## M2 已实机通过并留机
+## 证据边界与后续
 
-2026-11-18 晚，FF23 当前运行 Foundation 0.4.1、a5CLI 0.4.0、photo-enhance 0.4.0。空 LUT、整机重启、用户 CUBE、双屏约 30 fps、后屏快切、2x、1:1、2.39:1、JPEG+RAW 及照片包独立卸载已通过。同机重新安装后迁回原有 19 个 LUT 及大师-梅 60%，实拍核对通过。rc.27 完整隔离备份和可重用恢复记录保留。下一阶段为 devtools-ui 与 Workbench。
+- 单台兼容 profile；标准版仍要求宿主 Node/Python/ADB，零依赖便携版仅 arm64 macOS；不外推跨机/跨固件/Windows/Linux。
+- 没有测试硬断电、完整充电曲线或重新进行rc.27主观色彩对照；满电黑屏与电量/插线时序的唯一因果未证。
+- 公开前仍需逐组件 ABI/GPL 组合许可、正式签名身份与保管、源码历史实验范围审查、用户独立复刻；EDL 与便携候选都需要真机验收。源码中仍有本地 rc.27 隔离/恢复测试，工作台对外只承诺协议2。
+- 本地源码与新增 EDL/便携代码尚未 Git 提交；rc.6 源码修订标记为 `-dirty`，源码归档已绑定清单。正式发布前应提交并重打候选。
+- 视频热稳/异构研发与美颜不由M6验收覆盖；不自动开启新里程碑或发布。
 
-[实机验收](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-18_photo_enhance_acceptance/RESULT.md)
-
-## 第一阶段参考
-
-- Foundation 安装了事务验证所需的启动逻辑和共用的按需 GUI 诊断。启用清单、a5CLI 文件和服务定义参与同一文件事务。缺依赖和中断可离线重现。
-- 包内 a5CLI 保留已有命令。双屏响应不依赖照片包，照片专属状态字段允许为空。
-- M2 的第一项是照片包和零内置 LUT 目录的纵向闭环。该阶段需要按照片路径保留并回归原有 QMMF ready、守护、布局同步和用户资产状态。
-- 已验真机原厂管线起点、Foundation+a5CLI 安装、整机重启加载、双屏实时诊断、双屏实屏截图、普通 JPEG、卸载回原厂管线、恢复 rc.27。
-- 真实重启改变两处 overlay 目录 inode。跨启动隔离记录已改用目录内容校验，模拟新 inode 回归通过。本轮按隔离前设置、资源、原清单、51 条文件校验与旧事务回执安全恢复。
-- 恢复时对 rc.27 五条已过时的内置 LUT 校验值进行对账。正式签名、通用设备入口与分发依赖权利单列。[实机回执](/Users/raven/dev/action_reverse/action5/notes/evidence/2026-11-18_foundation_camera_acceptance/RESULT.md)
+[开始使用](release/QUICKSTART.md) · [重建](REPRODUCE.md) · [公开前复核](RIGHTS_REVIEW.md) · [旧状态归档](../action_reverse/notes/status_history/2026-11-20_关键入口同步前快照.md)
