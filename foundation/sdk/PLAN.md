@@ -282,3 +282,7 @@ tools/a5ext validate /tmp/demo.tar.gz
 **边界与后续必做**：SD3 注册新 Foundation 0.5 载荷、信任锚、签名归档和安装/卸载事务，兼容旧 tool 依赖，Workbench 校验；在 SD4 前接入实际管线适配器。GUI 目前仅 NULL opaque 的初始化生命周期，SD1 ABI 没有页面描述传输，新增页面/20 ms 页面回调需自有模型桥。Linux 策略/目标 libcrypto、真实预算、取景角标示例均未实机验收。隔离等待截止机制不等于硬实时或完整恶意代码沙箱。
 
 完整合同、路径、构建与证据边界见 [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)。SD3、SD4、SD5 均未标完成；§10 的可安装示例仍未勾选。
+
+## 13. SD3 交接合同（2026-11-20）
+
+SD3 的安装交易/Workbench/新 Foundation 0.5 具体要求见 [SD3_TASK.md](SD3_TASK.md)。核心是：native 能力包独立账本、新 0.5 载荷与依赖升级、签名/信任锚/归档登记、安装/回退/卸载事务、Workbench 计划与 SDK 面板。SD3 未完成前 `a5ext native install/import-test` 继续拒绝，不能只开放导入按钮。

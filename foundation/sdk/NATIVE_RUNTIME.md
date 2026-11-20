@@ -32,6 +32,8 @@ worker 先应用 Foundation 自有策略再加载库：Linux 降权到 uid/gid 6
 
 ## Foundation 部署合同（待新版本安装器接入）
 
+SD3 的具体安装/Workbench 合同见 [SD3_TASK.md](SD3_TASK.md)。
+
 目标目录：
 
 | 文件 | 用途 |
