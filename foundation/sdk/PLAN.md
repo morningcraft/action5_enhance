@@ -1,0 +1,263 @@
+# SDK 改造计划（给实现者）
+
+> 目标文件：`foundation/sdk/PLAN.md`
+> 适用范围：`action5_enhance`，Action 5 Pro profile `ac204-b4deabe-5.15.123-ab602`。
+> 本文是实施要求，不是历史说明。现有四包、Workbench 1.0.0-rc.5 和已签候选**不得改写**；新 SDK 作为后续版本追加。
+> 原则：先做**受控插槽（slots）**，不开放任意 `LD_PRELOAD`/任意偏移 hook。
+
+---
+
+## 1. 现状与问题
+
+当前 SDK 只有一层：
+
+- `a5-sdk-tool/v1`：用户显式运行的 Python 工具包；
+- `tools/a5ext`：`pack/validate/sign/verify/plan/import-test/install/run/uninstall`；
+- `examples/example-health`：只读 Foundation 健康状态；
+- 代码：`foundation/sdk/{a5_sdk.py,manifest.py,on_camera.py,sdk_device.py}`。
+
+问题：
+
+1. 社区只能写“跑一次、读状态”的 Python 工具，**不能写进程内能力**；
+2. 原计划要求 `a5_shim.h`、hook 模板、`example-ui-toggle`，目前没有；
+3. “通用原生回调接入”在 `foundation/sdk/README.md` 中被标为独立设计项，没有 API、没有示例、没有测试；
+4. 如果直接开放任意 `LD_PRELOAD`，第三方包可以拦截任意符号、任意写文件，安全边界不可控。
+
+结论：**保留 tool SDK，新增受控的 native capability SDK（插槽制）**。工具 SDK 负责“显式运行”；native SDK 负责“在 Foundation 控制下处理指定边界”。
+
+---
+
+## 2. 目标 API：两层、五个插槽
+
+### 2.1 层一：Tool SDK（保持）
+
+- API：`a5-sdk-tool/v1`，不变；
+- 用途：状态读取、诊断、批处理、显式设备操作；
+- 签名/安装/运行沿用 `a5ext`。
+
+### 2.2 层二：Native Capability SDK（新增）
+
+API：`a5-capability-sdk/v1`。
+
+能力包提供一个或多个 `slot` 实现；Foundation 在启动时加载，按固定顺序调用。**能力包不能自行决定 `LD_PRELOAD` 列表、不能拦截任意符号。**
+
+首批五个插槽：
+
+| slot | 调用位置 | 输入/输出 | 允许副作用 | 预算 |
+| --- | --- | --- | --- | --- |
+| `jpeg-return` | 相机照片 JPEG 返回路径（现有 `camera_hook`/`jpeg_return` 边界） | 输入：JPEG 字节/尺寸/元数据；输出：替换 JPEG 或原样返回 | 只能返回新 buffer；不得写原厂 buffer、不得改文件系统 | ≤ 80 ms/张 |
+| `preview-frame` | 取景显示样本（现有 `preview_hook`/liveview 边界） | 输入：显示帧（只读）；输出：可选显示副本/不处理 | 只能改显示副本；不得改录像/照片 | ≤ 8 ms/帧 |
+| `gui-page` | GUI 菜单/页面模型（现有 `gui_hook` 注入边界） | 输入：页面注册上下文；输出：新增页面描述/回调 | 只能操作自己的页面对象；不得改原厂控件/信号 | 初始化 ≤ 100 ms，回调 ≤ 20 ms |
+| `device-command` | 机内命令分发（a5CLI 扩展点） | 输入：命令名+JSON；输出：JSON/退出码 | 只能使用 Foundation 提供的设备 API | ≤ 5 s/命令 |
+| `photo-geometry` | JPEG 几何（2x/裁切） | 输入：尺寸/裁切意图；输出：裁切矩形 | 只读参数；不允许改传感器/流配置 | ≤ 1 ms/张 |
+
+> 现有四包继续走内部实现，不强制迁移到 SDK 插槽；新 SDK 是**社区能力的稳定边界**，内部可逐步复用。
+
+### 2.3 ABI 结构（示例）
+
+`foundation/sdk/include/a5_capability.h`：
+
+```c
+#define A5_CAPABILITY_ABI 1
+#define A5_SLOT_JPEG_RETURN    (1u << 0)
+#define A5_SLOT_PREVIEW_FRAME  (1u << 1)
+#define A5_SLOT_GUI_PAGE       (1u << 2)
+#define A5_SLOT_DEVICE_COMMAND (1u << 3)
+#define A5_SLOT_PHOTO_GEOMETRY (1u << 4)
+
+typedef struct {
+    uint32_t abi;              /* A5_CAPABILITY_ABI */
+    uint32_t slots;            /* 本库实现的 slot 位图 */
+    const char *id;            /* 包 id，必须与 manifest 一致 */
+    const char *version;
+} A5CapabilityInfo;
+
+typedef struct {
+    uint8_t *data; size_t size;       /* 输入 JPEG（只读） */
+    uint8_t *out; size_t out_capacity;/* 输出 buffer（由 SDK 提供） */
+    size_t out_size;                  /* 输出长度；0=原样返回 */
+    uint32_t width, height;
+    const char *metadata_json;
+} A5JpegRequest;
+
+/* 每个 slot 一个导出函数；未实现的 slot 不需要导出 */
+int a5_slot_jpeg_return(const A5JpegRequest *request, char *error, size_t error_size);
+int a5_slot_preview_frame(const A5PreviewRequest *request, char *error, size_t error_size);
+int a5_slot_gui_register(const A5GuiContext *context, char *error, size_t error_size);
+int a5_slot_device_command(const char *name, const char *input_json,
+                           char *output_json, size_t output_size, char *error, size_t error_size);
+int a5_slot_photo_geometry(const A5GeometryRequest *request, A5GeometryResult *result,
+                           char *error, size_t error_size);
+```
+
+要求：
+
+- 所有结构体带 `abi` 或 size 字段，向后兼容只能追加；
+- 返回值：`0` 成功，非 0 失败（Foundation 记录并回退）；
+- 不允许在 slot 内阻塞等待 UI、Binder、网络、睡眠；
+- 失败必须回退原厂行为，能力包不能使相机不可用；
+- 不提供任意函数指针/符号注入接口。
+
+---
+
+## 3. Foundation 侧实现
+
+### 3.1 加载器
+
+新增 `foundation/runtime/capability_slots.py`（或 C 加载器；建议 Python 管理 + C 小 wrapper）：
+
+- 读取已安装能力包的 manifest，收集 `sdk.slots`；
+- 只加载 `/data/local/a5-2x/capabilities/<id>/*.so`；
+- 校验：包签名、ABI、profile、slot 位图与 manifest 一致；
+- 按固定顺序加载；加载失败的包不阻塞 Foundation，记录 `last-error`；
+- 暴露状态：`/run/a5-2x/sdk/status.json`（包 id、slot、版本、loaded、last_error）。
+
+### 3.2 manifest 扩展（protocol 2 兼容）
+
+能力包 manifest 增加可选字段：
+
+```json
+{
+  "sdk": {
+    "api": "a5-capability-sdk/v1",
+    "abi": 1,
+    "slots": ["jpeg-return", "device-command"],
+    "libraries": ["liba5_cap_example.so"],
+    "profile": "ac204-b4deabe-5.15.123-ab602"
+  }
+}
+```
+
+- 旧四包不写 `sdk`，行为不变；
+- Workbench 安装时校验 `sdk.api/abi/profile/slots` 与 Foundation 能力匹配；
+- `sdk` 为可选；没有 `sdk` 的能力包不能加载 native 库。
+
+### 3.3 启动集成
+
+- `launch.sh` 不读取第三方库列表；Foundation 的 slot 加载器通过环境/参数把**已批准库**交给原厂进程；
+- 第三方库不直接进入原厂 `LD_PRELOAD` 列表；由 Foundation 的 wrapper 库统一转发（或由 Foundation 把库路径写入自己的 `LD_PRELOAD`，只允许登记过的路径）；
+- 进程内不能改原厂 unit/服务；不能自行重启服务；
+- 任何 slot 异常不得导致服务反复重启；Foundation 有熔断：连续失败 N 次禁用该包并记录。
+
+### 3.4 安全边界
+
+- 只接受签名包；未签名/签名不符拒绝加载；
+- 只允许 manifest 声明的 slot 导出函数被调用；
+- 拒绝越界路径、符号链接、非 root 所有者；
+- slot 超时/崩溃由 wrapper 隔离（能力库在独立子进程处理重活；轻量 slot 在进程内但受时限）；
+- 日志写入 `/data/local/a5-2x/logs/sdk/<id>.log`，有界轮转；
+- 不允许第三方包修改 `/usr/lib/systemd`、四包清单、用户媒体；只能写自己的目录和返回 buffer。
+
+---
+
+## 4. 工具链与模板
+
+新增：
+
+```
+foundation/sdk/include/a5_capability.h
+foundation/sdk/templates/native-capability/
+  capability.json
+  manifest.json
+  src/example_slot.c
+  build.sh              # 调 Zig 0.16.0
+  README.md
+examples/example-preview-marker/   # 第一个 native 示例
+```
+
+`a5ext` 扩展：
+
+```sh
+a5ext new <id> --slot preview-frame --output mycap
+a5ext build mycap --zig /path/to/zig
+a5ext pack mycap --output mycap-0.1.0.tar.gz
+a5ext validate/ sign / verify / plan / install-test
+```
+
+要求：
+
+- 编译只用 Zig（当前项目固定 0.16.0），生成 ARM64 `.so`；
+- 示例 `example-preview-marker`：在**取景显示副本**角落画一个 2×2 色块，不改照片/录像；用于验证 slot 生命周期、失败回退、卸载恢复；
+- 不发布任何真实照片/相机 hook 实现作为示例；
+- 测试可在 host 用 fake slot harness 加载 `.so`（x86/arm 均可只要本机可编译；无 Zig 时跳过并报告）。
+
+---
+
+## 5. Workbench 集成
+
+- 新增 SDK 面板（可选，第二阶段）：列出已安装 SDK 能力、slot、状态、日志；
+- 导入能力包沿用现有 `.tar.gz + .sig` 流程；安装时增加 `sdk` 校验；
+- SDK 工具（tool API）仍通过 `a5ext` 或 Workbench 的显式“运行”按钮；
+- 不在 Workbench 里提供任意 shell/代码执行；只调用已签名包声明的入口。
+
+---
+
+## 6. 版本与兼容
+
+- `a5-sdk-tool/v1` 不变；
+- 新增 `a5-capability-sdk/v1`，ABI `1`；
+- Foundation 从 `0.5.0` 起支持 slot 加载；`0.4.x` 不加载 `sdk` 能力包；
+- Workbench `1.1` 起在安装计划中校验 `sdk` 字段；
+- 旧四包和旧候选不受影响；新能力包必须声明 `requires.foundation >=0.5.0`。
+
+---
+
+## 7. 测试与验收
+
+必须新增：
+
+| 测试 | 判据 |
+| --- | --- |
+| 编译示例 | Zig 构建出 ARM64 `.so`，导出声明的 slot 函数 |
+| slot 加载 | fake Foundation 加载示例，状态显示 loaded |
+| 失败回退 | 示例返回错误/超时，原厂路径不变、日志有记录 |
+| 未签名拒绝 | 未签名/错签名包安装或加载被拒 |
+| 未知 slot/ABI | 拒绝并给出错误 |
+| 卸载 | 卸载后库消失、进程重启后不加载 |
+| 预算 | 超时 slot 被熔断，不阻塞相机 |
+| 旧包兼容 | 四包无 `sdk` 字段照常安装/启动 |
+
+验收命令：
+
+```sh
+A5_ZIG=/path/to/zig python3 -B -m unittest discover -s tests
+python3 -B -m unittest discover -s capabilities/a5CLI
+tools/a5ext new demo --slot preview-frame --output /tmp/demo
+tools/a5ext build /tmp/demo --zig /path/to/zig
+tools/a5ext pack /tmp/demo --output /tmp/demo.tar.gz
+tools/a5ext validate /tmp/demo.tar.gz
+```
+
+真机验收（用户授权后）：安装示例 → 取景角标出现 → 关闭/卸载 → 角标消失且拍照/录像不受影响。
+
+---
+
+## 8. 实施顺序
+
+1. **SD1**：`a5_capability.h` + 模板 + Zig 构建 + fake slot harness；
+2. **SD2**：Foundation slot 加载器 + manifest 校验 + 状态/日志 + 熔断；
+3. **SD3**：Workbench 安装校验 + SDK 面板（可选）；
+4. **SD4**：`example-preview-marker` 实机验收（用户授权后）；
+5. **SD5**：文档更新：SDK 新章节、二次开发教程、限制说明。
+
+---
+
+## 9. 明确不做
+
+- 不开放任意 `LD_PRELOAD` 列表；
+- 不开放任意函数偏移/符号 hook；
+- 不允许第三方包修改四包清单、systemd、用户媒体；
+- 不做跨机型/跨平台；
+- 不把原生 hook SDK 纳入首批公开发行前验收；先完成 SD1–SD3，设备验收按用户授权安排。
+
+---
+
+## 10. 给实现者的检查清单
+
+- [ ] `foundation/sdk/include/a5_capability.h` 可被 C/Zig 编译
+- [ ] 模板可通过 `a5ext build` 生成 ARM64 `.so`
+- [ ] slot 加载器只加载签名、ABI/profile 匹配、已声明的 slot
+- [ ] 失败/超时/崩溃不阻塞相机，状态可读
+- [ ] 旧四包无感兼容
+- [ ] 示例 `example-preview-marker` 可安装/卸载
+- [ ] 测试与文档更新

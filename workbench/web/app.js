@@ -7,6 +7,7 @@ const names = {
   "devtools-ui": ["工程界面", "FactoryMode 与二次下拉调试页"],
 };
 let state;
+let prepare;
 let busy = false;
 let selected = new Set();
 let firstLoad = true;
@@ -40,6 +41,57 @@ function make(tag, attributes = {}, content) {
   return node;
 }
 
+function renderPrepare() {
+  const summary = $("prepare-summary"), detail = $("prepare-detail");
+  if (!summary) return;
+  if (!prepare) { summary.textContent = "正在读取设备准备状态…"; detail.textContent = ""; return; }
+  if (prepare.error) { summary.textContent = "设备准备工具不可用：" + prepare.error; detail.textContent = ""; return; }
+  const inventory = prepare.inventory || {};
+  const stateInfo = prepare.state || {};
+  const materials = prepare.materials || {};
+  const deps = prepare.dependencies || {};
+  const phases = { ordinary: "普通 USB", edl: "9008/EDL", root_adb: "Root ADB", multiple: "多台设备", unavailable: "未检测", absent: "未检测" };
+  const next = stateInfo.next || "无";
+  summary.textContent = `相机：${phases[inventory.mode] || inventory.mode || "未知"} · 准备阶段：${stateInfo.phase || "未知"} · 下一步：${next}`;
+  const parts = [];
+  if (stateInfo.serial) parts.push("序列号 " + stateInfo.serial);
+  parts.push("材料：" + (materials.ready ? "已就绪" : "未就绪" + (materials.missing?.length ? "（缺 " + materials.missing.join("、") + "）" : "")));
+  if (materials.directory) parts.push("目录 " + materials.directory);
+  parts.push("依赖：pyusb=" + (deps.pyusb ? "有" : "无") + " edlclient=" + (deps.edlclient ? "有" : "无") + " adb=" + (deps.adb ? "有" : "无"));
+  if (prepare.restore?.available) parts.push("可恢复会话：" + prepare.restore.session);
+  detail.textContent = parts.join(" · ");
+  $("prepare-refresh").disabled = busy;
+  $("prepare-identify").disabled = busy || inventory.mode === "multiple";
+  $("prepare-unlock").disabled = busy || !materials.ready || !stateInfo.serial;
+  $("prepare-restore").disabled = busy || !prepare.restore?.available;
+  $("prepare-reset").disabled = busy;
+}
+
+async function refreshPrepare() {
+  try { prepare = await request("prepare"); }
+  catch (error) { prepare = { error: error.message }; }
+  renderPrepare();
+}
+
+async function prepareOperation(action, values, notice) {
+  if (busy) return;
+  busy = true;
+  render();
+  message(notice);
+  try {
+    const result = await post("prepare/" + action, values);
+    await refreshPrepare();
+    await refresh();
+    return result;
+  } catch (error) {
+    message(error.message, true);
+    return null;
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
 function render() {
   const list = $("packages");
   list.replaceChildren();
@@ -69,6 +121,7 @@ function render() {
   $("engineering").hidden = !state?.installed?.["devtools-ui"];
   $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
+  renderPrepare();
 }
 
 function controls() {
@@ -174,4 +227,33 @@ $("recover").addEventListener("click", () => perform(async () => {
   return "恢复完成。";
 }, "正在恢复…"));
 
+$("prepare-refresh").addEventListener("click", () => void refreshPrepare());
+$("prepare-identify").addEventListener("click", () => {
+  void prepareOperation("identify", {}, "正在读取普通 USB 相机身份…");
+});
+$("prepare-unlock").addEventListener("click", () => {
+  const serial = prepare?.state?.serial;
+  if (!serial) { message("请先在普通 USB 模式下确认相机身份。", true); return; }
+  if (!prepare?.materials?.ready) { message("工程材料未就绪，请先按提示放置四件材料。", true); return; }
+  if (!window.confirm(`将向相机写入解锁 devinfo、工厂 ABL 和工程 userdata。\n\n目标序列号：${serial}\n请确认这是你的实验机，且已备份。\n\n继续？`)) return;
+  if (!window.confirm("最后一次确认：本次 9008 会话会写入并重启相机。继续执行？")) return;
+  void prepareOperation("unlock", { serial, confirm: serial }, "正在执行单次 9008 工程准备…");
+});
+$("prepare-restore").addEventListener("click", () => {
+  void (async () => {
+    if (busy) return;
+    const plan = await prepareOperation("restore", { yes: false }, "正在生成恢复计划…");
+    if (!plan?.plan) return;
+    const summary = JSON.stringify(plan.plan, null, 2).slice(0, 1500);
+    if (!window.confirm(`恢复计划：\n${summary}\n\n确认写入原厂引导？`)) return;
+    if (!window.confirm("最后一次确认：恢复会写入并重启相机。继续？")) return;
+    await prepareOperation("restore", { yes: true, confirm: "RESTORE" }, "正在恢复原厂引导…");
+  })();
+});
+$("prepare-reset").addEventListener("click", () => {
+  if (!window.confirm("只重置本机准备进度记录，不会改动相机。继续？")) return;
+  void prepareOperation("reset", {}, "正在重置准备进度…");
+});
+
 await perform(async () => { await refresh(); return ""; }, "正在读取设备…");
+await refreshPrepare();

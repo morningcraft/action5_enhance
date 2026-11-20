@@ -13,6 +13,9 @@ const { values } = parseArgs({ options: {
   bundles: { type: "string", default: join(root, "dist/workbench-acceptance") },
   "trust-key": { type: "string", multiple: true, default: [] },
   "release-key": { type: "string" },
+  "prep-python": { type: "string" },
+  "prep-state": { type: "string" },
+  images: { type: "string" },
   port: { type: "string", default: "0" },
 }});
 const port = Number(values.port);
@@ -22,6 +25,11 @@ if (Boolean(values.fixture) === Boolean(values.camera) || !/^\d+$/.test(values.p
 }
 const target = values.fixture ? ["--fixture", resolve(values.fixture)] : ["--camera", values.camera];
 const imports = resolve(values.imports ?? join(homedir(), "Library/Application Support/Action5 Workbench/Packages"));
+const prepPython = values["prep-python"] ?? process.env.A5_PREP_PYTHON ?? process.env.A5_PYTHON ?? "python3";
+const prepState = resolve(values["prep-state"] ?? process.env.A5_PREP_STATE_DIR ??
+  join(homedir(), "Library/Application Support/Action5 Workbench/Prep"));
+const prepImages = resolve(values.images ?? process.env.A5_IMAGES_DIR ??
+  join(homedir(), "Library/Application Support/Action5 Workbench/Images"));
 const bundles = resolve(values.bundles);
 let releaseKey = null;
 const releaseSignature = join(bundles, "build.json.sig");
@@ -96,6 +104,54 @@ function bridge(action, request) {
       return resolveResult(result.result);
     });
   });
+}
+
+function prepBridge(action, payload = {}) {
+  return new Promise((resolveResult, reject) => {
+    const args = ["-B", join(root, "foundation/prep/bridge.py"), action,
+      "--state-dir", prepState, "--images-dir", prepImages];
+    if (action === "unlock" && payload.serial) args.push("--serial", payload.serial);
+    if (action === "restore" && payload.yes === true) args.push("--yes");
+    const timeout = action === "unlock" || (action === "restore" && payload.yes === true)
+      ? 300_000 : 30_000;
+    const child = spawn(prepPython, args, {
+      env: { ...process.env, A5_PREP_PYTHON: prepPython, A5_EDL_PYTHON: prepPython,
+             A5_IMAGES_DIR: prepImages, A5_PREP_STATE_DIR: prepState },
+      stdio: ["ignore", "pipe", "pipe"], timeout,
+    });
+    let output = "", stderr = "";
+    child.stdout.on("data", data => {
+      output += data.toString();
+      if (output.length > 256_000) child.kill();
+    });
+    child.stderr.on("data", data => { stderr = (stderr + data.toString()).slice(-800); });
+    child.on("error", reject);
+    child.on("close", () => {
+      let result;
+      try { result = JSON.parse(output); }
+      catch { return reject(new Error(stderr || "设备准备工具没有返回 JSON 回执。")); }
+      if (!result.ok) return reject(new Error(result.error || "设备准备操作失败。"));
+      return resolveResult(result);
+    });
+  });
+}
+
+async function prepareAction(action, values) {
+  if (action === "identify" || action === "reset") return prepBridge(action);
+  if (action === "unlock") {
+    const snapshot = await prepBridge("status");
+    const serial = snapshot.state?.serial;
+    if (!serial) throw new Error("请先在普通 USB 模式下确认相机身份。");
+    if (values.confirm !== serial || values.serial !== serial) {
+      throw new Error("解锁确认与已记录的相机序列号不一致。");
+    }
+    return prepBridge("unlock", { serial });
+  }
+  if (action === "restore") {
+    if (values.yes === true && values.confirm !== "RESTORE") throw new Error("恢复确认缺失。");
+    return prepBridge("restore", { yes: values.yes === true });
+  }
+  throw new Error("Unsupported preparation action");
 }
 
 async function body(request, max) {
@@ -183,15 +239,23 @@ const server = createServer(async (req, res) => {
     return respond(403, { error: "Invalid Workbench session" });
   }
   const action = route.slice("/api/".length);
-  const allowed = route.startsWith("/api/") && (req.method === "GET" && action === "state" ||
-    req.method === "POST" && ["plan", "apply", "import", "engineering", "recover"].includes(action));
+  const prepareRoute = route.startsWith("/api/prepare");
+  const prepareName = prepareRoute ? action.slice("prepare".length).replace(/^\//, "") : "";
+  const allowed = route.startsWith("/api/") && (
+    (req.method === "GET" && (action === "state" || action === "prepare")) ||
+    (req.method === "POST" && (["plan", "apply", "import", "engineering", "recover"].includes(action) ||
+      (prepareRoute && ["identify", "unlock", "restore", "reset"].includes(prepareName) &&
+       route === "/api/prepare/" + prepareName))));
   if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
-  const mutating = ["apply", "import", "engineering", "recover"].includes(action);
+  const mutating = ["apply", "import", "engineering", "recover"].includes(action) ||
+    (prepareRoute && prepareName);
   if (writing && mutating) return respond(409, { error: "另一个操作尚未完成。" });
   if (mutating) writing = true;
   try {
     const result = action === "import" ? await importPackage(req) :
       action === "apply" ? await applyPlan(await readJson(req)) :
+      action === "prepare" ? await prepBridge("status") :
+      prepareRoute ? await prepareAction(prepareName, await readJson(req)) :
       await bridge(action, ["plan", "apply", "engineering"].includes(action) ? await readJson(req) : undefined);
     return respond(200, result);
   } catch (error) {

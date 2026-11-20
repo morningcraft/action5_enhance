@@ -90,3 +90,9 @@ dialog li { margin-block: 6px; }
 }
 
 .topbar small { margin-left: 5px; color: var(--muted); font-size: .76rem; font-weight: 500; }
+
+.prepare-panel { margin-block: 16px; }
+.prepare-body { display: grid; gap: 8px; padding: 0 17px 15px; }
+.prepare-body p { margin: 0; font-size: .86rem; }
+.prepare-body .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 3px; }
+.prepare-body .actions button { font-size: .84rem; }

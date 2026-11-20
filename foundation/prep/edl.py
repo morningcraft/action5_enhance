@@ -1,0 +1,599 @@
+"""One-session Qualcomm Sahara/Firehose support for Action 5 Pro preparation.
+
+Everything that touches the wire lives here: exactly one Sahara upload, one
+Firehose negotiation, GPT validation, a twice-read backup, an empty-write
+self-test, ordered writes with a per-partition readback, and a final normal
+reset.  The session is deliberately single-shot; every check runs before the
+first real write, and the active ABL is always written last so a failure can be
+rolled back with the bytes read in the backup stage.
+
+Safety semantics kept from the original hardware-tested implementation:
+
+* one fresh Sahara HELLO, serial pinned to the selected device;
+* a second HELLO is required before the loader upload;
+* ``configure`` must confirm UFS before anything is trusted;
+* every backup partition is read twice and compared;
+* the program path is proven by rewriting existing bytes (empty write) before
+  any real image is sent;
+* every write is read back and compared with the expected digest;
+* on failure the session stops, rolls back the active ABL when needed, and only
+  resets when a write already happened.
+
+``edlclient`` is an optional host dependency.  Importing this module does not
+import it; :func:`prepare_upstream` raises :class:`EdlDependencyError` with an
+install hint when it is missing.
+"""
+import hashlib
+import json
+import logging
+from pathlib import Path
+import re
+import struct
+import sys
+import time
+import xml.etree.ElementTree as ET
+import zlib
+
+VID, PID = 0x05C6, 0x9008
+SECTOR = 4096
+BOOT_PARTITIONS = {'devinfo': 1, 'abl_a': 256, 'abl_b': 256}
+# Primary GPT reads: UFS LUN 4 keeps its primary header plus a longer table run.
+GPT_LUNS = {0: 3, 1: 3, 2: 3, 3: 3, 4: 5, 5: 3}
+MAX_PAYLOAD = 16 * 1024 * 1024
+DEFAULT_PAYLOAD = 1024 * 1024
+SHA256 = re.compile(r'^[0-9a-f]{64}$')
+EDLCLIENT_HINT = ('edlclient is not installed: pip install edlclient, '
+                  'or point A5_EDL_PYTHON at an interpreter that already has it')
+
+
+class EdlError(RuntimeError):
+    """A protocol, geometry or verification rule was violated."""
+
+
+class EdlDependencyError(EdlError):
+    """An optional host dependency (edlclient) is missing."""
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def digest_file(path):
+    checksum = hashlib.sha256()
+    with Path(path).open('rb') as source:
+        for block in iter(lambda: source.read(128 * 1024), b''):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def gpt_partitions(data):
+    """Validate the primary GPT in one LUN read and return its live extents."""
+    if len(data) < 2 * SECTOR:
+        raise EdlError('GPT read is shorter than two sectors')
+    header = data[SECTOR:2 * SECTOR]
+    if header[:8] != b'EFI PART':
+        raise EdlError('missing GPT header')
+    size, crc = struct.unpack_from('<II', header, 12)
+    if not 92 <= size <= SECTOR:
+        raise EdlError('GPT header size')
+    if zlib.crc32(header[:16] + bytes(4) + header[20:size]) != crc:
+        raise EdlError('GPT header CRC')
+    offset, count, width, table_crc = struct.unpack_from('<QIII', header, 72)
+    if width < 128 or width % 8 or not 0 < count <= 1024:
+        raise EdlError('GPT entry dimensions')
+    start = offset * SECTOR
+    table = data[start:start + count * width]
+    if len(table) != count * width or zlib.crc32(table) != table_crc:
+        raise EdlError('GPT table CRC')
+    partitions = {}
+    for index in range(count):
+        row = table[index * width:(index + 1) * width]
+        if not any(row[:16]):
+            continue
+        name = row[56:128].decode('utf-16le').split('\x00', 1)[0]
+        first, last = struct.unpack_from('<QQ', row, 32)
+        if first > last or name in partitions:
+            raise EdlError('GPT partition layout')
+        partitions[name] = (first, last - first + 1)
+    return partitions
+
+
+def boot_geometry(gpts, expected=None):
+    """Return validated (lun, first, sectors) extents for the boot partitions."""
+    expected = dict(expected or BOOT_PARTITIONS)
+    extents = {}
+    for lun, raw in gpts.items():
+        for name, (first, count) in gpt_partitions(raw).items():
+            if name not in expected:
+                continue
+            if name in extents:
+                raise EdlError('ambiguous partition in GPT: ' + name)
+            extents[name] = (lun, first, count)
+    if set(extents) != set(expected):
+        raise EdlError('missing boot partition in GPT: '
+                       + ', '.join(sorted(set(expected) - set(extents))))
+    for name, sectors in expected.items():
+        if extents[name][0] != 4 or extents[name][2] != sectors:
+            raise EdlError('unexpected boot partition geometry: ' + name)
+    return extents
+
+
+def prepare_upstream(loader):
+    """Construct the edlclient USB/sahara pair for the single pinned loader."""
+    try:
+        from edlclient.Library.Connection.usblib import usb_class
+        from edlclient.Library.sahara import sahara
+    except ImportError as error:
+        raise EdlDependencyError(EDLCLIENT_HINT) from error
+    cdc = usb_class(portconfig=[[VID, PID, 0]], loglevel=logging.INFO)
+    cdc.timeout = 1500
+    protocol = sahara(cdc, loglevel=logging.INFO)
+    protocol.programmer = str(loader)
+    return cdc, protocol
+
+
+def verify_sahara(cdc, protocol, target):
+    """Open the selected device and prove its Sahara identity, then upload the loader."""
+    if not cdc.connect():
+        raise EdlError('could not open the verified 9008 target')
+    if cdc.device.product != target.product:
+        raise EdlError('USB descriptor changed before Sahara: %r' % (cdc.device.product,))
+    hello = protocol.connect()
+    if hello.get('mode') != 'sahara' or 'data' not in hello:
+        raise EdlError('fresh Sahara HELLO required')
+    version = hello['data'].version
+    if not protocol.cmd_info(version=version) or protocol.serial is None:
+        raise EdlError('Sahara identity unavailable')
+    if int(protocol.serial) & 0xffffffff != int(target.serial, 16):
+        raise EdlError('Sahara serial mismatch: expected %s' % target.serial)
+    hello = protocol.connect()
+    if hello.get('mode') != 'sahara':
+        raise EdlError('expected a second Sahara HELLO')
+    if protocol.upload_loader(version=version) != 'firehose':
+        raise EdlError('loader upload did not transition to Firehose')
+    return {'serial': target.serial, 'version': version}
+
+
+def _timeout_error():
+    try:
+        from usb.core import USBTimeoutError
+        return USBTimeoutError
+    except ImportError:
+        return TimeoutError
+
+
+class Firehose:
+    """Parse Firehose XML and raw UFS data as separate USB transfers."""
+
+    def __init__(self, cdc):
+        self.cdc = cdc
+        self.pending = b''
+        self.logs = []
+        self.reset_allowed = True
+        self.max_payload = DEFAULT_PAYLOAD
+
+    def receive(self, size=16384, timeout=1200):
+        return bytes(self.cdc.EP_IN.read(size, timeout=timeout))
+
+    def send(self, item, **attrs):
+        data = ET.Element('data')
+        ET.SubElement(data, item, {name: str(value) for name, value in attrs.items()})
+        payload = b'<?xml version="1.0" ?>' + ET.tostring(data, encoding='ascii')
+        if self.cdc.EP_OUT.write(payload, timeout=2000) != len(payload):
+            raise EdlError('short Firehose command write')
+
+    def response(self):
+        for _ in range(24):
+            self.pending = self.pending.lstrip(b'\x00 \r\n\t')
+            if b'</data>' not in self.pending:
+                self.pending += self.receive()
+                continue
+            boundary = self.pending.index(b'</data>') + len(b'</data>')
+            message, self.pending = self.pending[:boundary], self.pending[boundary:]
+            if not message.startswith(b'<?xml') and not message.startswith(b'<data'):
+                raise EdlError('non-XML bytes during Firehose acknowledgement')
+            document = ET.fromstring(message)
+            for element in document.findall('log'):
+                self.logs.append(element.get('value', '')[:240])
+            result = document.find('response')
+            if result is not None:
+                if result.get('value') != 'ACK':
+                    raise EdlError('Firehose NAK: ' + ' | '.join(self.logs[-3:]))
+                return result.attrib
+        raise EdlError('missing Firehose ACK')
+
+    def drain_startup(self):
+        timeout_error = _timeout_error()
+        count = 0
+        for _ in range(30):
+            try:
+                packet = self.receive(size=1024 * 1024, timeout=600)
+            except timeout_error:
+                return count
+            if not packet:
+                return count
+            count += packet.count(b'<?xml')
+            for fragment in re.findall(rb'<data>.*?</data>', packet, flags=re.S):
+                try:
+                    for element in ET.fromstring(fragment).findall('log'):
+                        self.logs.append(element.get('value', '')[:240])
+                except ET.ParseError:
+                    continue
+        raise EdlError('Firehose startup chatter did not drain')
+
+    def configure(self):
+        self.send('configure', MemoryName='UFS', Verbose=0, AlwaysValidate=0,
+                  MaxDigestTableSizeInBytes=2048,
+                  MaxPayloadSizeToTargetInBytes=DEFAULT_PAYLOAD,
+                  ZLPAwareHost=1, SkipStorageInit=0, SkipWrite=0)
+        result = self.response()
+        if result.get('MemoryName', '').lower() != 'ufs':
+            raise EdlError('loader did not confirm UFS: %r' % (result,))
+        return result
+
+    def cmd_read(self, lun, first, count, filename, display=False):
+        self.reset_allowed = False
+        self.send('read', SECTOR_SIZE_IN_BYTES=SECTOR, num_partition_sectors=count,
+                  physical_partition_number=lun, start_sector=first)
+        if self.response().get('rawmode') != 'true':
+            raise EdlError('missing raw-mode ACK')
+        if self.pending.strip(b'\x00 \r\n\t'):
+            raise EdlError('unexpected data after raw-mode ACK')
+        self.pending = b''
+        left = count * SECTOR
+        empty_packets = 0
+        with open(filename, 'xb') as output:
+            while left:
+                chunk = self.receive(min(262144, left), timeout=2500)
+                if not chunk:
+                    # This loader terminates aligned batches with a USB ZLP.
+                    empty_packets += 1
+                    if empty_packets > 8:
+                        raise EdlError('raw UFS transfer made no progress')
+                    continue
+                empty_packets = 0
+                if len(chunk) > left or (len(chunk) % 512 and chunk.startswith(b'<?xml')):
+                    raise EdlError('invalid raw UFS transfer')
+                output.write(chunk)
+                left -= len(chunk)
+        if self.response().get('rawmode') not in (None, 'false'):
+            raise EdlError('invalid final read ACK')
+        self.reset_allowed = True
+        return True
+
+    def write_raw(self, data):
+        if self.cdc.EP_OUT.write(data, timeout=8000) != len(data):
+            raise EdlError('short UFS data write')
+        # The loader expects a zero-length packet to close each raw batch.
+        self.cdc.EP_OUT.write(b'', timeout=8000)
+
+    def cmd_program(self, lun, first, count, filename):
+        data = Path(filename).read_bytes()
+        if len(data) > count * SECTOR:
+            raise EdlError('image larger than partition: ' + Path(filename).name)
+        if len(data) < count * SECTOR:
+            data = data.ljust(count * SECTOR, b'\x00')
+        self.reset_allowed = False
+        self.send('program', SECTOR_SIZE_IN_BYTES=SECTOR,
+                  num_partition_sectors=count, physical_partition_number=lun,
+                  start_sector=first)
+        if self.response().get('value') != 'ACK':
+            raise EdlError('program not acknowledged: ' + Path(filename).name)
+        offset = 0
+        while offset < len(data):
+            chunk = data[offset:offset + self.max_payload]
+            offset += len(chunk)
+            self.write_raw(chunk)
+        if self.response().get('value') != 'ACK':
+            raise EdlError('program completion not acknowledged: ' + Path(filename).name)
+        self.reset_allowed = True
+        return True
+
+    def reset(self):
+        self.send('power', value='reset')
+        return self.response().get('value') == 'ACK'
+
+
+class SessionHandle:
+    """One uploaded Firehose session plus the transport it owns."""
+
+    def __init__(self, cdc, firehose=None, receipt=None):
+        self.cdc = cdc
+        self.firehose = firehose
+        self.receipt = receipt or {}
+        self.uploaded = False
+
+    def close(self):
+        try:
+            self.cdc.close(reset=False)
+        except Exception:  # noqa: BLE001 - a closed transport must not mask the real error
+            pass
+
+
+def connect_firehose(cdc, firehose_factory=None, retries=4, delay=1.5):
+    """Drain startup chatter and negotiate UFS, retrying the first configure."""
+    factory = firehose_factory or Firehose
+    firehose = factory(cdc)
+    firehose.drain_startup()
+    config, last_error = None, None
+    for _ in range(retries):
+        try:
+            config = firehose.configure()
+            break
+        except Exception as error:  # noqa: BLE001 - the loader can still be initialising
+            last_error = error
+            if delay:
+                time.sleep(delay)
+    if config is None:
+        raise EdlError('Firehose configure failed: ' + str(last_error))
+    try:
+        payload = int(config.get('MaxPayloadSizeToTargetInBytes', DEFAULT_PAYLOAD))
+    except (TypeError, ValueError) as error:
+        raise EdlError('loader returned a non-numeric Firehose payload limit') from error
+    if not 0 < payload <= MAX_PAYLOAD:
+        raise EdlError('unexpected Firehose payload limit: %r' % (payload,))
+    firehose.max_payload = payload
+    return firehose, config
+
+
+def start_session(loader, target, firehose_factory=None, delay=1.5):
+    """Open exactly one Sahara/Firehose session for the selected target."""
+    cdc, protocol = prepare_upstream(loader)
+    handle = SessionHandle(cdc)
+    try:
+        handle.receipt['sahara'] = verify_sahara(cdc, protocol, target)
+        handle.firehose, config = connect_firehose(cdc, firehose_factory, delay=delay)
+        handle.receipt['configure'] = config
+        handle.uploaded = True
+        return handle
+    except Exception:
+        handle.close()
+        raise
+
+
+def read_exact(firehose, lun, first, count, path):
+    """Read one extent and require the exact byte length."""
+    path = Path(path)
+    if path.exists():
+        path.unlink()
+    firehose.cmd_read(lun, first, count, str(path), display=False)
+    data = path.read_bytes()
+    if len(data) != count * SECTOR:
+        raise EdlError('incomplete read: ' + path.name)
+    return data
+
+
+def read_gpts(firehose, session):
+    """Read the six primary GPTs in one session."""
+    session = Path(session)
+    gpts = {}
+    for lun, count in sorted(GPT_LUNS.items()):
+        gpts[lun] = read_exact(firehose, lun, 0, count, session / ('gpt_main%d.bin' % lun))
+    return gpts
+
+
+def backup_twice(firehose, lun, first, count, path, entry):
+    """Read a partition twice, compare, and record the verified backup."""
+    path = Path(path)
+    first_read = read_exact(firehose, lun, first, count, path)
+    again = read_exact(firehose, lun, first, count, path.with_suffix('.twice'))
+    path.with_suffix('.twice').unlink()
+    if again != first_read:
+        raise EdlError('readback mismatch while backing up ' + path.name)
+    entry.setdefault('backup', {})[path.name] = {
+        'bytes': len(first_read), 'sha256': digest(first_read), 'twice': True,
+        'lun': lun, 'first': first, 'sectors': count,
+    }
+    return first_read
+
+
+def write_verified(firehose, lun, first, count, source, expected_sha256, entry,
+                   label, session_dir, section='writes'):
+    """Verify the source, program it, read it back and compare the digest."""
+    source = Path(source)
+    if not SHA256.match(expected_sha256 or ''):
+        raise EdlError('expected SHA-256 is malformed for ' + label)
+    if not source.is_file():
+        raise EdlError('write source missing: ' + label)
+    if digest_file(source) != expected_sha256:
+        raise EdlError('write source digest changed before programming: ' + label)
+    started = time.time()
+    firehose.cmd_program(lun, first, count, str(source))
+    written = read_exact(firehose, lun, first, count, Path(session_dir) / (label + '.after.bin'))
+    if digest(written) != expected_sha256:
+        raise EdlError('written bytes differ from source: ' + label)
+    record = {'bytes': count * SECTOR, 'sha256': expected_sha256, 'verified': True,
+              'seconds': round(time.time() - started, 1),
+              'lun': lun, 'first': first, 'sectors': count}
+    entry.setdefault('writes', {})[label] = record
+    if section != 'writes':
+        entry.setdefault(section, {})[label] = dict(record)
+    return written
+
+
+def self_test(firehose, extents, origin, userdata, entry, session):
+    """Prove the program path by rewriting existing bytes before any real change.
+
+    Three shapes cover LUN 4 single-sector, LUN 4 multi-chunk and LUN 0 writes.
+    Nothing changes on the device because every byte written is the byte that is
+    already there, and each write is read back and compared.
+    """
+    backup = entry['backup']
+    write_verified(firehose, extents['devinfo'][0], extents['devinfo'][1],
+                   extents['devinfo'][2], Path(session) / 'devinfo.bin',
+                   backup['devinfo.bin']['sha256'], entry, 'self_test_devinfo',
+                   session, section='self_test')
+    write_verified(firehose, extents['abl_b'][0], extents['abl_b'][1],
+                   extents['abl_b'][2], Path(session) / 'abl_b.bin',
+                   backup['abl_b.bin']['sha256'], entry, 'self_test_abl_b',
+                   session, section='self_test')
+    sector = Path(session) / 'userdata-sector0.bin'
+    sector.write_bytes(origin['userdata'][:SECTOR])
+    write_verified(firehose, 0, userdata[0], 1, sector,
+                   digest(origin['userdata'][:SECTOR]), entry,
+                   'self_test_userdata', session, section='self_test')
+
+
+def plan_abl(current_a, current_b, factory):
+    """Return the ABL slots that still need the factory image, active slot last."""
+    slots = [name for name, current in (('abl_a', current_a), ('abl_b', current_b))
+             if current != factory]
+    return sorted(slots, key=lambda name: name == 'abl_b')
+
+
+def _write_receipt(session, entry):
+    target = Path(session) / 'receipt.json'
+    target.write_text(json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
+
+
+def run_unlock(materials, output, target, profile=None, reset=True, start=None, log=None):
+    """Run the single preparation session for one verified 9008 target.
+
+    ``materials`` is :class:`foundation.prep.images.Materials`; ``start`` is
+    injectable so the whole session can be rehearsed against a virtual Firehose
+    without hardware.
+    """
+    started = time.time()
+    output = Path(output)
+    if output.exists():
+        raise EdlError('session directory already exists: ' + str(output))
+    output.mkdir(mode=0o700, parents=True)
+    entry = {
+        'schema': 2,
+        'mode': 'engineering-preparation',
+        'target': target.as_dict() if hasattr(target, 'as_dict') else dict(target),
+        'serial': target.serial,
+        'profile': (profile or {}).get('id'),
+        'materials': materials.receipt() if hasattr(materials, 'receipt') else {},
+        'backup': {}, 'writes': {}, 'self_test': {}, 'readback': {}, 'stages': [],
+    }
+
+    def stage(name, detail=None):
+        row = {'stage': name, 'at': round(time.time() - started, 2)}
+        if detail is not None:
+            row['detail'] = detail
+        entry['stages'].append(row)
+        _write_receipt(output, entry)
+        if log:
+            log('[%7.2fs] %s%s' % (row['at'], name, (': %s' % (detail,)) if detail else ''))
+
+    handle = None
+    failure = None
+    extents = {}
+    origin = {}
+    try:
+        handle = (start or start_session)(materials.loader_path(), target)
+        entry['sahara'] = handle.receipt.get('sahara', {})
+        entry['configure'] = handle.receipt.get('configure', {})
+        firehose = handle.firehose
+        stage('sahara-verified', target.serial)
+        # 1. GPTs and geometry, before a single byte is changed.
+        gpts = read_gpts(firehose, output)
+        extents = boot_geometry(gpts)
+        partitions = gpt_partitions(gpts[0])
+        userdata = partitions.get('userdata')
+        if userdata is None:
+            raise EdlError('userdata partition is missing from the LUN 0 GPT')
+        expected_sectors = int(materials.sectors_for('userdata'))
+        if userdata[1] != expected_sectors:
+            raise EdlError('unexpected userdata geometry: %d sectors' % (userdata[1],))
+        entry['geometry'] = {'extents': {name: list(value) for name, value in extents.items()},
+                             'userdata': [0, userdata[0], userdata[1]]}
+        stage('geometry-validated', entry['geometry']['extents'])
+        # 2. Backups, each read twice and compared.
+        for name in ('devinfo', 'abl_a', 'abl_b'):
+            lun, first, count = extents[name]
+            origin[name] = backup_twice(firehose, lun, first, count,
+                                        output / (name + '.bin'), entry)
+        origin['userdata'] = backup_twice(firehose, 0, userdata[0], userdata[1],
+                                          output / 'userdata.bin', entry)
+        stage('backup-verified', {name: digest(data) for name, data in origin.items()})
+        # 3. Empty-write self-test proves the program path.
+        self_test(firehose, extents, origin, userdata, entry, output)
+        stage('program-self-test-verified', sorted(entry['self_test']))
+        # 4. Unlocked devinfo.
+        devinfo = materials.for_partition('devinfo')
+        write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
+                       devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
+        stage('devinfo-unlocked')
+        # 5. Factory ABL: only differing slots, active slot last.
+        abl = materials.for_partition('abl')
+        if digest_file(abl['path']) != abl['sha256']:
+            raise EdlError('ABL source digest changed before programming')
+        factory = Path(abl['path']).read_bytes()
+        for slot in plan_abl(origin['abl_a'], origin['abl_b'], factory):
+            write_verified(firehose, 4, extents[slot][1], extents[slot][2],
+                           abl['path'], abl['sha256'], entry, slot, output)
+            stage('abl-written', slot)
+        if not any(name in entry['writes'] for name in ('abl_a', 'abl_b')):
+            stage('abl-unchanged')
+        # 6. Engineering userdata.
+        user = materials.for_partition('userdata')
+        write_verified(firehose, 0, userdata[0], userdata[1],
+                       user['path'], user['sha256'], entry, 'userdata', output)
+        stage('userdata-written')
+    except Exception as error:  # noqa: BLE001 - recorded, rolled back and re-raised
+        failure = error
+        entry['error'] = '%s: %s' % (type(error).__name__, error)
+        stage('failed', entry['error'])
+        # Restore the active ABL when it was already replaced and the loader can
+        # still be used; without a bootable ABL the camera would not leave 9008.
+        if handle is not None and handle.firehose is not None and 'abl_b' in entry['writes']:
+            try:
+                write_verified(handle.firehose, 4, extents['abl_b'][1], extents['abl_b'][2],
+                               output / 'abl_b.bin', entry['backup']['abl_b.bin']['sha256'],
+                               entry, 'abl_b_rollback', output)
+                stage('abl-rollback-ok')
+            except Exception as rollback_error:  # noqa: BLE001 - reported, not hidden
+                entry['rollback_error'] = str(rollback_error)
+                stage('abl-rollback-failed', entry['rollback_error'])
+        raise
+    finally:
+        try:
+            wrote_something = bool(entry['writes'])
+            should_reset = bool(reset and (failure is None or wrote_something))
+            entry['reset_skipped'] = not should_reset
+            if (handle is not None and handle.uploaded and handle.firehose is not None
+                    and getattr(handle.firehose, 'reset_allowed', True) and should_reset):
+                entry['reset_ack'] = handle.firehose.reset()
+                stage('reset-requested', entry['reset_ack'])
+        finally:
+            entry['ok'] = failure is None
+            entry['finished'] = round(time.time() - started, 1)
+            _write_receipt(output, entry)
+            if handle is not None:
+                handle.close()
+    return entry
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--images', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--serial', required=True, help='expected 9008 Sahara serial (8 hex digits)')
+    parser.add_argument('--profile', type=Path)
+    parser.add_argument('--no-reset', action='store_true', help='leave the loader running (debug only)')
+    args = parser.parse_args()
+    import images
+    import usb_devices
+    try:
+        profile = usb_devices.load_profile(args.profile)
+        materials = images.verify(args.images, profile=profile)
+        record = usb_devices.require_edl(args.serial,
+                                         usb_devices.discover_with_location(
+                                             ids=usb_devices.ordinary_ids(profile)))
+        target = usb_devices.target_from_record(record)
+        result = run_unlock(materials, args.output, target, profile=profile,
+                            reset=not args.no_reset, log=lambda text: print(text, flush=True))
+        print(json.dumps({key: value for key, value in result.items()
+                          if key not in ('backup', 'materials')}, ensure_ascii=False, indent=2))
+        return 0
+    except Exception as error:  # noqa: BLE001 - a CLI must not print a traceback
+        print(json.dumps({'error': '%s: %s' % (type(error).__name__, error)},
+                         ensure_ascii=False))
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

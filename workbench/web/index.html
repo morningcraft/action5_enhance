@@ -9,10 +9,26 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>1.0.0-rc.1</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
+  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>1.0.0-rc.6</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
   <main class="wrap">
     <div class="intro"><h1>能力包</h1><button id="refresh" type="button">刷新状态</button></div>
     <p id="message" role="status" aria-live="polite" hidden></p>
+    <section id="prepare-panel" class="panel separated prepare-panel" aria-labelledby="prepare-title">
+      <header class="panel-head">
+        <div><h2 id="prepare-title">设备准备</h2><p>已 Root 的相机可跳过。解锁/工程准备需要用户自备四件材料。</p></div>
+        <button id="prepare-refresh" type="button">刷新</button>
+      </header>
+      <div class="prepare-body">
+        <p id="prepare-summary">正在读取设备准备状态…</p>
+        <p id="prepare-detail"></p>
+        <div class="actions">
+          <button id="prepare-identify" type="button">确认相机（普通 USB）</button>
+          <button id="prepare-unlock" type="button">备份并准备工程模式</button>
+          <button id="prepare-restore" type="button">恢复原厂引导</button>
+          <button id="prepare-reset" type="button">重置准备进度</button>
+        </div>
+      </div>
+    </section>
     <div class="workspace">
       <section class="panel" aria-labelledby="packages-title">
         <header class="panel-head"><h2 id="packages-title">选择安装内容</h2></header>
