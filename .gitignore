@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+/workbench/runtime/liba5_warm_reload.so

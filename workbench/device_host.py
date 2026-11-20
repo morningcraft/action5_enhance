@@ -15,7 +15,7 @@ from packages import BASE, PROFILE
 STAGE = '/data/local/a5-workbench-protocol2'
 ROOT = Path(__file__).resolve().parents[1]
 SUPPORT = ('camera_lifecycle.py','file_transaction.py','lifecycle.py','packages.py',
-           'device_services.py','workbench_device.py')
+           'device_services.py','workbench_device.py','warm_reload.py')
 
 
 class DeviceHost:
@@ -89,7 +89,9 @@ print(json.dumps({"installed":{k:v["version"] for k,v in data.get("packages",{})
             request=Path(directory)/'request.json'
             request.write_text(json.dumps({'action':action,'expected':expected,'packages':list(packages),'enabled':enabled,'history':history}))
             files={name: ROOT/'foundation/host'/name for name in SUPPORT}
-            files.update({'target-profile.json': ROOT/'foundation/runtime/profile.json', 'request.json':request})
+            files.update({'target-profile.json': ROOT/'foundation/runtime/profile.json', 'request.json':request,
+                          'warm_launch.py':ROOT/'workbench/runtime/warm_launch.py',
+                          'liba5_warm_reload.so':ROOT/'workbench/runtime/liba5_warm_reload.so'})
             files.update({f'package-{i}.tar.gz': file for i,file in enumerate(archives)})
             for name,local in files.items():
                 remote=f'{stage}/{name}'

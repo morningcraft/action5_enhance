@@ -108,6 +108,7 @@ class CameraDevice(PackageDevice):
         self.journals.mkdir(mode=0o700, exist_ok=True)
         self.pending = self.journals / 'pending'
         self.park_record = stage / 'legacy.json'
+        self.warm_reload = None
 
     def at(self, name):
         return self.root / str(name).lstrip('/')
@@ -132,6 +133,52 @@ class CameraDevice(PackageDevice):
         if check_idle:
             prior = self.service.native.preflight_idle()
             self.service.prepare_idle_aod_exit(prior['generation'])
+            if self.root == Path('/'):
+                from warm_reload import WarmReload
+                self.warm_reload = WarmReload(self.stage,self.service)
+                self.warm_reload.admit(prior['generation'])
+                try:
+                    self.warm_reload.start()
+                    from warm_reload import context_bytes
+                    durable_write(self.pending/'warm-context.json',File(context_bytes(
+                        self.service.native.current_boot_id(),self.transaction().load(),self.warm_reload.folder.name),0o600))
+                except Exception:
+                    self.warm_reload.close()
+                    raise
+        if not check_idle and self.root == Path('/') and self.warm_reload is None and self.pending.exists():
+            from warm_reload import WarmReload,boot_ns,check_recovery_context,context_bytes,SYSTEM,OVERRIDE
+            generation=self.service.native.service_generation()
+            manager=WarmReload(self.stage,self.service)
+            complete=all(len(rows)==1 for rows in generation.values())
+            context=None
+            if not complete or os.path.lexists(SYSTEM/'gui.service.d'/OVERRIDE):
+                context=check_recovery_context(current(self.pending/'warm-context.json'),
+                    self.service.native.current_boot_id(),self.transaction().load())
+                manager.retire_recovery(context)
+            if all(len(rows)==1 for rows in generation.values()):
+                if not self.service.native.sdk_idle_status().get('ok'):
+                    raise RuntimeError('wait for a normal idle camera before recovery')
+                manager.admit(generation)
+            else:
+                # Only an explicit interrupted-operation recovery may renew its
+                # same-boot intent when consumers are partly or fully stopped.
+                # Bind to the exact pending file snapshots, never a new boot.
+                if context is None:
+                    raise RuntimeError('missing interrupted warm context')
+                if any(len(rows)>1 for rows in generation.values()):
+                    raise RuntimeError('ambiguous native generation during recovery')
+                if generation.get('dji_camera3') and not self.service.native.sdk_idle_status().get('ok'):
+                    raise RuntimeError('camera is busy during interrupted-operation recovery')
+                manager.display_ready(generation)
+                manager.prepared_ns=boot_ns()
+            self.warm_reload=manager
+            try:
+                manager.start()
+                durable_write(self.pending/'warm-context.json',File(context_bytes(
+                    self.service.native.current_boot_id(),self.transaction().load(),manager.folder.name),0o600))
+            except Exception:
+                manager.close()
+                raise
         try:
             for unit in ('a5-photo-watch', 'a5-foundation'):
                 if self.service.active(unit):
@@ -186,6 +233,47 @@ class CameraDevice(PackageDevice):
                 'photo_enhance': photo_active}
 
     def boot(self, packages):
+        if self.warm_reload is None:
+            return self.start_target(packages)
+        manager=self.warm_reload
+        try:
+            if not manager.armed:
+                manager.start()
+            manager.check_entry()
+            response=self.start_target(packages)
+            self.wait_power(response['generation'],packages,manager)
+            response['power_ready']=True
+            response['warm_reload']=manager.verify(response['generation'])
+            return response
+        finally:
+            manager.close()
+
+    def wait_power(self,generation,packages,manager):
+        from warm_reload import READINESS_SECONDS, WarmReceiptPending
+        # Service/maps readiness can precede the OEM GUI's delayed startup query.
+        # Await that exact receipt first; only then start the stable power window.
+        receipt_deadline=time.monotonic()+15
+        while True:
+            observed=self.observe(packages)
+            if observed['generation']!=generation:
+                raise RuntimeError('GUI generation changed before power readiness')
+            try:
+                manager.verify(generation)
+                break
+            except WarmReceiptPending:
+                if time.monotonic()>=receipt_deadline:
+                    raise RuntimeError('GUI warm-start receipt timed out')
+                time.sleep(.2)
+        started=time.monotonic()
+        while time.monotonic()-started<READINESS_SECONDS:
+            observed=self.observe(packages)
+            if observed['generation']!=generation:
+                raise RuntimeError('GUI generation changed during power readiness')
+            manager.verify(generation)
+            manager.display_ready(generation)
+            time.sleep(.4)
+
+    def start_target(self, packages):
         self.service.command('systemctl', 'daemon-reload')
         if packages:
             self.service.command('systemctl', 'start', 'a5-foundation')

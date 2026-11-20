@@ -1,6 +1,6 @@
 # 第三方来源和候选分发清单
 
-核对日期为 2026-11-19，目标为 Action 5 Pro 协议 2 本地候选。候选安装包只使用自有源码和实际编译输出。每件成品和归档内文件由候选中的 release-inventory.json 与 component-inventory.json 记录。
+核对日期为 2026-11-19，目标为 Action 5 Pro 协议 2 本地候选。候选安装包只使用自有源码和实际编译输出。安装器额外包含由自有 warm_bootmode.c 重建的 ARM64 短时启动适配库，其动态链接依赖单独列入 installer-runtime；四个日常相机包沿用已验基线。每件成品和归档内文件由候选中的 release-inventory.json 与 component-inventory.json 记录。
 
 | 项目 | 使用方式 | 候选内容与许可处理 |
 | --- | --- | --- |
