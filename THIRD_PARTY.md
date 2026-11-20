@@ -17,3 +17,8 @@
 本项目自有代码使用 GPL-3.0-or-later，自有文档与图使用 CC BY-SA 4.0。第三方原有声明按原样保留。静态 runtime 的许可全文随每个候选交付。
 
 [musl 上游版权记录](https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT) · [Zig 源码](https://github.com/ziglang/zig) · [LLVM Runtime 工具链说明](https://clang.llvm.org/docs/Toolchain.html) · [GNU 对动态链接与系统库的解释](https://www.gnu.org/licenses/gpl-faq.en.html#SystemLibraryException)
+
+
+## SD2 native runtime 外部依赖（未打入现有候选）
+
+新增源码通过系统 `libcrypto` 的 EVP API 验证 Ed25519，未复制或捆绑 OpenSSL 源码/二进制。宿主测试使用本机 OpenSSL 3；目标系统的库版本、算法可用性及分发许可需在新 Foundation 0.5 组包时核对。库/算法不可用时加载器拒绝 native 包。Mac Seatbelt 仅用于本机测试；目标 Linux 使用系统 seccomp/prctl API。此说明不改变 rc.5/rc.6 的冻结依赖清单。

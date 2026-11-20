@@ -53,7 +53,7 @@ API：`a5-capability-sdk/v1`。
 
 > 现有四包继续走内部实现，不强制迁移到 SDK 插槽；新 SDK 是**社区能力的稳定边界**，内部可逐步复用。
 
-### 2.3 ABI 结构（示例）
+### 2.3 ABI 结构（示例；精确布局以已实现头文件为准）
 
 `foundation/sdk/include/a5_capability.h`：
 
@@ -73,16 +73,16 @@ typedef struct {
 } A5CapabilityInfo;
 
 typedef struct {
-    uint8_t *data; size_t size;       /* 输入 JPEG（只读） */
+    uint32_t abi, width, height;
+    const uint8_t *data; size_t size; /* 输入 JPEG（只读） */
+    const char *metadata_json;
     uint8_t *out; size_t out_capacity;/* 输出 buffer（由 SDK 提供） */
     size_t out_size;                  /* 输出长度；0=原样返回 */
-    uint32_t width, height;
-    const char *metadata_json;
 } A5JpegRequest;
 
 /* 每个 slot 一个导出函数；未实现的 slot 不需要导出 */
-int a5_slot_jpeg_return(const A5JpegRequest *request, char *error, size_t error_size);
-int a5_slot_preview_frame(const A5PreviewRequest *request, char *error, size_t error_size);
+int a5_slot_jpeg_return(A5JpegRequest *request, char *error, size_t error_size);
+int a5_slot_preview_frame(A5PreviewRequest *request, char *error, size_t error_size);
 int a5_slot_gui_register(const A5GuiContext *context, char *error, size_t error_size);
 int a5_slot_device_command(const char *name, const char *input_json,
                            char *output_json, size_t output_size, char *error, size_t error_size);
@@ -254,13 +254,13 @@ tools/a5ext validate /tmp/demo.tar.gz
 
 ## 10. 给实现者的检查清单
 
-- [ ] `foundation/sdk/include/a5_capability.h` 可被 C/Zig 编译
-- [ ] 模板可通过 `a5ext build` 生成 ARM64 `.so`
-- [ ] slot 加载器只加载签名、ABI/profile 匹配、已声明的 slot
-- [ ] 失败/超时/崩溃不阻塞相机，状态可读
-- [ ] 旧四包无感兼容
+- [x] `foundation/sdk/include/a5_capability.h` 可被 C/Zig 编译
+- [x] 模板可通过 `a5ext build` 生成 ARM64 `.so`
+- [x] slot 加载器只加载签名、ABI/profile 匹配、已声明的 slot（离线）
+- [x] 失败/超时/崩溃隔离、调用方回退且状态可读（离线；真实相机调用点/预算待 SD4）
+- [x] 旧四包无感兼容（0.4 禁用；源码复建一致）
 - [ ] 示例 `example-preview-marker` 可安装/卸载
-- [ ] 测试与文档更新
+- [x] SD2 测试与运行时交接文档更新（SD5 完整教程待）
 
 ## 11. SD1 当前进度（2026-11-20）
 
@@ -270,4 +270,15 @@ tools/a5ext validate /tmp/demo.tar.gz
 - `foundation/sdk/templates/native-capability/`：source descriptor、最小 `photo-geometry` slot、Zig ARM64 `build.sh`、README；
 - `tests/test_capability_sdk.py`：header 编译、template manifest、host `ctypes` fake harness、ARM64 ELF 构建（无 Zig 时跳过）。
 
-**未落地（交给 SD2+）**：package 打包 schema、Foundation slot 加载器/熔断/状态、manifest `sdk` 校验、Workbench SDK 面板、`example-preview-marker` 与真机验收。模板不是可安装能力包，当前四包不受影响。
+**SD1 当时未落地**：打包、运行时、Workbench 与真机示例。SD2 的最新结果见下节；SD1 模板本身不是可安装能力包。
+
+
+## 12. SD2 当前进度（2026-11-20）
+
+**已实现并离线验证**：签名/manifest/ABI/profile/路径校验、独立受限 worker（含 constructor）、五类入口分发、预算与三次连续失败熔断、崩溃/超时即时熔断、同 boot 熔断保持、状态/有界日志；Foundation 自有 broker/C 转发接口与新 0.5 service 模板。`a5ext new/build/pack/validate/sign/verify/plan` 支持 native 包，真实 ARM64 构建和宿主动态库调用已覆盖。SD1 JPEG/preview 请求指针去掉顶层 const 以允许填写 out_size，结构布局和 ABI 1 不变。
+
+现有四包/启动脚本/构建布局及已签候选保持原样；Foundation 0.4.x 不创建 SDK 状态、不加载 native。没有安装/唤醒实验机。新 0.5 发行包尚未生成，native install/import-test 明确拒绝。
+
+**边界与后续必做**：SD3 注册新 Foundation 0.5 载荷、信任锚、签名归档和安装/卸载事务，兼容旧 tool 依赖，Workbench 校验；在 SD4 前接入实际管线适配器。GUI 目前仅 NULL opaque 的初始化生命周期，SD1 ABI 没有页面描述传输，新增页面/20 ms 页面回调需自有模型桥。Linux 策略/目标 libcrypto、真实预算、取景角标示例均未实机验收。隔离等待截止机制不等于硬实时或完整恶意代码沙箱。
+
+完整合同、路径、构建与证据边界见 [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)。SD3、SD4、SD5 均未标完成；§10 的可安装示例仍未勾选。

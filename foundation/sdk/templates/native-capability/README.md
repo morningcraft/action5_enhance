@@ -31,5 +31,7 @@ it through `ctypes`; see `tests/test_capability_sdk.py`.
 ## SD1 status
 
 Implemented here: public header, source descriptor, ARM64 build script and
-host-side fake harness. The package packer/loader and Workbench `sdk` field
-validation are later steps in `foundation/sdk/PLAN.md`.
+host-side fake harness. SD2 now provides native pack/validate/sign/verify/plan, an isolated loader and
+local transport; see [runtime notes](../../NATIVE_RUNTIME.md). Native installation
+and Workbench validation remain SD3. Build into a clean output directory; a
+compiled library is not yet an installed camera capability.

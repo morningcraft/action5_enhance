@@ -2,7 +2,7 @@
 
 <!-- REVIEWED-BY-CODEX: 2026-11-20 -->
 
-**结论与证据等级**　`源码/离线/同机`：当前已实现`a5-sdk-tool/v1`和example-health闭环。它不是原生进程内插件框架；`a5-capability-sdk/v1`、五个native slots及预算属于计划，尚无运行期实现可供第三方使用。
+**结论与证据等级**　`源码/离线/同机`：当前已实现`a5-sdk-tool/v1`和example-health闭环。它不是原生进程内插件框架；`a5-capability-sdk/v1`已完成SD1 ABI和SD2隔离运行时的离线实现；尚未成为可安装的日常相机接口。
 
 ## 1. 源码与包schema
 
@@ -53,7 +53,7 @@ installed.json保存工具manifest与注册，mode0600；run会再次核对已�
 
 ## 5. 与native slots计划的关系
 
-未来计划包含jpeg-return、preview-frame、gui-page、device-command、photo-geometry受控插槽。SD1已提供公开头文件`foundation/sdk/include/a5_capability.h`、最小模板和host fake harness；Foundation加载器、manifest `sdk`校验、预算/熔断和真机示例仍是实施目标，不能作为现有接口/性能承诺。
+五类受控插槽已有SD1 ABI与SD2签名加载/隔离worker、manifest校验、状态/日志、预算/熔断和C转发的离线实现。native打包工具可验证签名；安装被明确阻止至SD3。新Foundation 0.5载荷与Workbench安装校验、实际管线适配器、GUI页面模型和SD4取景示例尚待；目标Linux策略和实帧性能没有实机证据。详见[运行时合同](../../foundation/sdk/NATIVE_RUNTIME.md)。
 
 现有四包内部的LD_PRELOAD、原厂偏移和JPEG packet不作为社区稳定SDK开放。工具包不能通过增加manifest字段取得任意hook或自定义systemd入口；Workbench图形化SDK导入亦未由本版本工具CLI验收覆盖。
 

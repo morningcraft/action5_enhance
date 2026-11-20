@@ -44,3 +44,12 @@ M0–M1独立仓/默认组合、M2照片包、M3工程包/Workbench、M4知识�
 - 视频热稳/异构研发与美颜不由M6验收覆盖；不自动开启新里程碑或发布。
 
 [开始使用](release/QUICKSTART.md) · [重建](REPRODUCE.md) · [公开前复核](RIGHTS_REVIEW.md) · [旧状态归档](../action_reverse/notes/status_history/2026-11-20_关键入口同步前快照.md)
+
+
+## 2026-11-20 SD2 native slots（离线）
+
+在DSH SD1 `913449d`上新增原生包签名/manifest校验、独立受限worker、五类入口、预算/熔断、状态/有界日志，以及Foundation自有C转发/broker。`a5ext`支持new/build/pack/validate/sign/verify/plan，native安装暂拒绝；没有改变现有四包的版本/载荷/启动或已签候选，也没有访问设备。
+
+完整合同及限制见[SD2运行时](foundation/sdk/NATIVE_RUNTIME.md)；[实施进度](foundation/sdk/PLAN.md#12-sd2-当前进度2026-11-20)。SD3需制作新Foundation 0.5载荷并接安装事务/信任锚/Workbench、处理旧tool依赖。实际管线适配器/GUI页面桥、目标Linux策略/libcrypto/预算与取景示例待后续验收。源码快照没有重建，rc.5/rc.6不包含SD2。
+
+SD2验证：主244项发现/230通过/14便携条件跳过，CLI34通过；新增34项native用例，知识库24页/181链接；四包源码重建逐归档一致，70份冻结文件摘要未变。详见[回执](../action_reverse/action5/notes/evidence/2026-11-20_sdk_sd2/RESULT.md)。

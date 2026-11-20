@@ -136,9 +136,9 @@ const A5CapabilityInfo *a5_capability_info(void);
 
 /* Optional slot exports. A package must export exactly the slots it declares;
  * unimplemented slots remain absent (or return A5_ENOSYS). */
-int a5_slot_jpeg_return(const A5JpegRequest *request,
+int a5_slot_jpeg_return(A5JpegRequest *request,
                         char *error, size_t error_size);
-int a5_slot_preview_frame(const A5PreviewRequest *request,
+int a5_slot_preview_frame(A5PreviewRequest *request,
                           char *error, size_t error_size);
 int a5_slot_gui_register(const A5GuiContext *context,
                          char *error, size_t error_size);

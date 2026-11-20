@@ -222,3 +222,16 @@ workbench/runtime/warm_launch.py,M6 warm-reload implementation,GPL-3.0-or-later,
 workbench/web/app.js,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/index.html,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/style.css,action_reverse/action5/open_tool/web/style.css and local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_broker.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_client.c,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_crypto.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_manifest.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_policy.c,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_slots.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_worker.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/a5-native-slots.service,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/sdk/include/a5_foundation_slots.h,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/sdk/native_project.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/sdk/NATIVE_RUNTIME.md,SD2 isolated native slot implementation,CC-BY-SA-4.0,local-review
+tools/build-capability-runtime.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+tests/test_native_runtime.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review

@@ -11,13 +11,22 @@ import sys
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
-for folder in ("tools","workbench","foundation/host","foundation/sdk"):
+for folder in ("tools","workbench","foundation/host","foundation/sdk","foundation/runtime"):
     sys.path.insert(0,str(ROOT/folder))
 from adb_transport import adb, shell
 from device_host import DeviceHost
 from lifecycle import FixtureDevice
 from manifest import load, namespace, pack
 from sdk_device import SDKDevice
+import capability_manifest as native
+import native_project
+
+def load_any(path,host_fixture=False):
+    try:return load(path)
+    except (ValueError,KeyError,TypeError):
+        data=Path(path).read_bytes()
+        return native.archive_bytes(data,host_fixture)
+
 
 STAGING="/data/local/a5-sdk-stage"
 
@@ -33,11 +42,11 @@ def verify(archive,public,signature):
 def verified(args):
     with tempfile.TemporaryDirectory(prefix="a5ext-verified-") as work:
         package=Path(work)/"package.tar.gz"
-        if args.archive.stat().st_size > 768 * 1024:
+        if args.archive.stat().st_size > native.MAX_ARCHIVE:
             raise ValueError("SDK archive too large")
         package.write_bytes(args.archive.read_bytes())
         verify(package,args.public_key,args.signature)
-        manifest,_=load(package)
+        manifest,_=load_any(package,getattr(args,"host_fixture",False))
         yield package,manifest
 
 
@@ -78,6 +87,8 @@ def camera(identifier, action, tool, package=None):
 def parse():
     parser=argparse.ArgumentParser(description=__doc__)
     verbs=parser.add_subparsers(dest="action",required=True)
+    new=verbs.add_parser("new");new.add_argument("id");new.add_argument("--slot",choices=list(native.SLOTS),required=True);new.add_argument("--output",type=Path,required=True)
+    builder=verbs.add_parser("build");builder.add_argument("source",type=Path);builder.add_argument("--zig",default="zig");builder.add_argument("--host-fixture",action="store_true")
     source=verbs.add_parser("pack")
     source.add_argument("source",type=Path); source.add_argument("--output",type=Path,required=True)
     bare=verbs.add_parser("validate"); bare.add_argument("archive",type=Path)
@@ -100,16 +111,26 @@ def parse():
     for action in ("status","run","uninstall","recover"):
         verb=verbs.add_parser(action)
         verb.add_argument("id"); target(verb)
+    for verb in (source,bare,signer):verb.add_argument("--host-fixture",action="store_true",help="host harness archive; never accepted on a real camera")
+    # Native verification/planning is available before SD3 installation support.
+    for action in ("verify","plan","import-test","install"):
+        verbs.choices[action].add_argument("--host-fixture",action="store_true")
     return parser.parse_args()
 
 
 def main():
     args=parse()
     action=args.action
-    if action=="pack":return pack(args.source,args.output)
-    if action=="validate":return load(args.archive)[0]
+    if action=="new":return native_project.create(args.id,args.slot,args.output)
+    if action=="build":return native_project.build(args.source,args.zig,args.host_fixture)
+    if action=="pack":
+        spec=json.loads((args.source/"capability.json").read_bytes())
+        if spec.get("api")==native.API:return native.pack(args.source,args.output,args.host_fixture)
+        if args.host_fixture:raise ValueError("host-fixture applies only to native SDK archives")
+        return pack(args.source,args.output)
+    if action=="validate":return load_any(args.archive,args.host_fixture)[0]
     if action=="sign":
-        load(args.archive)
+        load_any(args.archive,args.host_fixture)
         subprocess.run(["node",str(ROOT/"tools/sign-capability.mjs"),
                         str(args.archive),str(args.private_key),str(args.output)],check=True,timeout=6)
         return {"signed":str(args.output)}
@@ -117,6 +138,11 @@ def main():
         with verified(args) as (archive,meta):
             tool=meta["id"]
             if action=="verify":return {"verified":True,"manifest":meta}
+            is_native="sdk" in meta
+            if is_native:
+                if action=="plan":return {"id":tool,"version":meta["version"],"requires":meta["requires"],"manifest":meta,
+                    "service_restart":True,"native_installation_enabled":False,"activation":"requires a new Foundation >=0.5 package and SD3 installer integration"}
+                raise ValueError("native SDK archive verified; native installation/Workbench integration is not enabled until SD3")
             if action=="plan":
                 return {"id":tool,"version":meta["version"],"requires":meta["requires"],"manifest":meta,
                         "service_restart":False,"entry_runs_during_install":False}

@@ -2,7 +2,7 @@
 
 当前已实现的稳定接入面是 `a5-sdk-tool/v1`（显式运行的 Python 工具）。目标 profile 为 `ac204-b4deabe-5.15.123-ab602`，工具依赖 Foundation 0.4.2 至 0.5.0 之前版本。
 
-`a5-capability-sdk/v1` 是后续的受控 native slot 接口。SD1 已提供公开头文件、模板、Zig 构建和 host fake harness；Foundation 加载器、manifest `sdk` 字段校验、Workbench SDK 面板和真机示例尚未实现。不要把模板当作已可安装的原生能力包。
+`a5-capability-sdk/v1` 是后续的受控 native slot 接口。SD1 已提供 ABI/模板；SD2 已提供签名加载、隔离 worker、manifest 校验、状态/日志、预算/熔断及 C 转发的离线实现。见 [运行时与接续约定](NATIVE_RUNTIME.md)。新 Foundation 0.5 部署/安装器与 Workbench 属于 SD3，实际管线/取景示例验收属于 SD4；当前不是可安装到日常四包的功能。
 
 ## 开发一个工具
 
