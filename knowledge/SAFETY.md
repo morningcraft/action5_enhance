@@ -8,3 +8,7 @@
 - **Medium**。发布素材仅包含授权的自有文件和脱敏结果。原厂文件、私有资源、工程镜像、原始反编译、用户图像和签名私钥留在对应持有者的本地环境。
 
 依据 [事务实现](../foundation/host/file_transaction.py) 和 [实测](EVIDENCE/README.md)。
+
+<!-- REVIEWED-BY-CODEX: 2026-11-20 -->
+
+**2026-11-20复核，不改上述硬约束**：E08已验证最终rc.5连续热重载零QS，异常失联仍应先查同次事务，不把反复QS当常规步骤。SDK的安装白名单不代表工具运行受沙箱隔离；Root工具的副作用仍由操作者授权。EDL写分区规则不因离线用例通过而获得真机执行许可。[工具SDK](CAPABILITIES/sdk-tools.md) · [生命周期](CAPABILITIES/package-lifecycle.md)

@@ -1,20 +1,44 @@
 # 脱敏验收索引
 
-更新于2026-11-20，验收截止2026-11-19。早期代码基线为d1e66b5；后续本地未提交修复以rc.5签名清单及对应源码归档为准，不能用旧提交号替代整套源码。机身基线是 Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.1 和 devtools-ui 0.4.0。以下同机结果限定于受支持 profile 的一个实验样本。
+<!-- REVIEWED-BY-CODEX: 2026-11-20 -->
 
-| 证据 | 等级 | 已核对的判据 |
+**等级**　`源码`可直接检视实现；`离线`是在fixture/虚拟协议或本地归档验证；`同机`限定一个已授权兼容profile实验样本；`跨机`没有在此确认。本页提供脱敏摘要和可分发源码/测试链接，原始机身身份、图片/日志及私人备份不进入知识库。
+
+## 1. 日期和版本不能混用
+
+最后设备证据仍是2026-11-19，不声称11月20日重新读过设备。四包基线为Foundation0.4.2、a5CLI0.4.0、photo-enhance0.4.1、devtools-ui0.4.0。
+
+rc.5是11月19日安装生命周期实机基线。11月20日rc.6新增EDL准备/页面与便携包装，只有源码和离线验证；native slot SDK只有计划。Git已提交或候选可启动，不会自动提升为真机证据。
+
+## 2. E01–E10：保留已有证据范围
+
+| 编号/等级 | 已核对的场景与边界 | 源码/可复现用例 |
 | --- | --- | --- |
-| E01 Foundation 首装 | 同机 | 原厂管线起点、同机安装、真实 OS 重启、双屏诊断、普通拍照、卸载 |
-| E02 照片包 | 同机 | 空目录可拍、导入首个 CUBE、开关像素对照、1x/2x、两种裁切、宽幅 JPEG+RAW、独立卸载 |
-| E03 Workbench | 离线＋同机 | 错误签名拒绝、导入、依赖升级、工程界面开关、卸载和恢复；签名错误项在 fixture 实测 |
-| E04 取景与照片回归 | 同机 | 工程开关关→开→关，同代次双屏；约 29.98 fps 零错；两张 JPEG 全解码并有实际选择的 LUT 元数据 |
-| E05 M3早期资源保留 | 同机 | 50 份 LUT SHA-256 一致。190 个既有媒体条目的路径、大小与修改时间一致 |
-| E06 SDK 工具 | 离线及同机 | 独立开发、可重建、签名、安装、明确运行、健康回执 ready=true、卸载，四包清单与四进程世代一致。50 份 LUT SHA-256 和 192 个媒体条目核对通过 |
-| E07 本地候选 | 离线 | 66项测试；对应源码重建四包及安装器库一致；成品浏览器、签名及嵌套资源扫描通过；第三方清点不等于公开组合许可已完成 |
-| E08 M6生命周期 | 同机 | 最终8项安装/更新重装/回退/卸载事务全部提交，连续零QS；真实部分消费者中断经Workbench恢复；完整OS重启清掉临时适配 |
-| E09 最终照片与资源 | 同机 | 1x为7296×5472、2x为3648×2736，完整解码、LUT元数据及双屏zoom一致；原50LUT/192媒体和设置保留；派生目录只刷新重挂载文件状态缓存 |
-| E10 正常电源 | 同机＋用户实屏 | 普通关开机后双屏恢复；91%关机接线可见充电动画与电量；满电黑屏唯一原因未证，未做完整充电曲线或硬断电故障注入 |
+| E01 Foundation，离线＋同机 | 已Root原厂管线起点、默认双包首装、OS重启、双屏诊断、普通照片和卸载 | [boot](../../foundation/runtime/boot.py)、[适配层](../../foundation/host/camera_lifecycle.py)、[用例](../../tests/test_camera_lifecycle.py) |
+| E02 照片包，同机 | 空目录、用户CUBE、像素开关对照、1x/2x/两种裁切、JPEG+RAW、独立卸载及历史相册回看；不泛化Burst | [返回路径](../../capabilities/photo-enhance/standalone_2x/jpeg_return.c)、[照片包用例](../../tests/test_photo_package.py) |
+| E03 Workbench，离线＋同机 | 正确签名导入、依赖升级、工程开关和恢复；错误签名/协议负向项为离线 | [桥接](../../workbench/package_bridge.py)、[用例](../../tests/test_workbench_bridge.py) |
+| E04 预览回归，同机 | 工程开关同GUI代次、双屏约30fps零错、JPEG全解码及所选LUT元数据；计数不独立证明颜色 | [预览实现](../../capabilities/photo-enhance/liveview_lut/lv_hook.c)、[工程门](../../foundation/runtime/engineering_gate.c) |
+| E05 M3资源，同机 | 50份LUT摘要和190个当时既有媒体条目的路径/大小/mtime一致，是当轮样本 | [资源保留用例](../../tests/test_devtools.py) |
+| E06 SDK，离线＋同机 | example-health安装、显式运行ready=true、卸载，日常四包/服务代次及50LUT/192媒体保持 | [SDK](../../foundation/sdk/README.md)、[用例](../../tests/test_sdk.py) |
+| E07 rc.5候选，离线 | 66项历史本地测试，源码复建、成品浏览器、签名/递归资源检查；不是第三方组合许可结论 | [构建](../../tools/build-candidate.py)、[核验](../../tools/verify-candidate.py)、[审计用例](../../tests/test_release_audit.py) |
+| E08 M6生命周期，同机 | 最终8项事务及实际部分消费者中断恢复，连续零QS；完整OS重启清除临时适配；未做硬断电故障注入 | [生命周期](../../foundation/host/lifecycle.py)、[热重载](../../foundation/host/warm_reload.py)、[用例](../../tests/test_warm_reload.py) |
+| E09 M6照片/数据，同机 | 1x7296×5472、2x3648×2736、完整解码/元数据/双屏zoom，50LUT和192原媒体保留，仅3张测试JPEG新增；派生目录stat缓存重建，逻辑一致 | [几何](../../capabilities/photo-enhance/standalone_2x/photo_geometry.h)、[元数据](../../capabilities/photo-enhance/standalone_2x/photo_lut_metadata.c) |
+| E10 正常电源，同机＋用户实屏 | 关开机双屏恢复；91%关机后接线显示充电动画/电量；满电黑屏单一原因未证、未测完整充电曲线 | [电源范围](../PIPELINES/power-thermal.md)、[保护检查](../../foundation/host/device_services.py) |
 
-M6修复了热重载重走充电启动睡眠的问题，最终连续事务不再依赖人工QS。若出现异常失联，应先查询当次事务及设备状态，确认是否提交后再决定恢复，不能盲目重复安装。上述图表使用汇总事实，个人选择、原文件名、相机身份及原始日志不进入知识库。
+上表同机行是既有操作者回执的匿名摘要，所链源码/单元测试供阅读和离线复现，**不充当公开原始真机日志**。M6最后同版本重装与此前实际跨版本往返也分开记录，不将前者冒充版本升级证据。
 
-[回到架构](../ARCHITECTURE.md) · [SDK 工具](../../foundation/sdk/README.md)
+## 3. E11–E13：rc.6新增边界
+
+| 编号/等级 | 已有结果 | 没有验证的内容/源码 |
+| --- | --- | --- |
+| E11 EDL，源码＋离线 | 既有记录147项虚拟Firehose/GPT/材料/备份/回滚/桥接测试 | rc.6没有真实9008 unlock/restore；[准备实现](../../foundation/prep/README.md)、[虚拟会话](../../tests/test_prep_edl.py)、[恢复用例](../../tests/test_prep_restore.py) |
+| E12 Portable，源码＋离线 | 内置运行时构建、sanitized PATH及fixture/依赖探测冒烟；既有rc.6记录206项总测试含环境相关项 | 不等于实机EDL/跨平台通过；[构建器](../../tools/build-portable.py)、[条件化集成测试](../../tests/test_portable_build.py) |
+| E13 Native SDK，源码核对（仅计划） | a5-capability-sdk/v1的五插槽/ABI/预算设计 | 尚无运行时API或native示例验收；[设计计划](../../foundation/sdk/PLAN.md)、[已实现工具SDK](../CAPABILITIES/sdk-tools.md) |
+
+初始Root的历史母项目操作者实验，不等于rc.6新的准备后端已在设备复验。标准macOS与arm64便携包装、当前profile与其他固件也不互相外推。
+
+## 4. 本轮文档复核
+
+本轮以源码核对命令、字段、依赖、调用作用域及失败分支；运行本地链接/脱敏/SVG检查和离线测试，不连接设备、不重建候选。具体本轮测试数量及有条件跳过项在[扩写交接](../EXPANSION_PLAN.md)记录；不能用历史206项替代本次实际执行数量。
+
+[架构](../ARCHITECTURE.md) · [包生命周期](../CAPABILITIES/package-lifecycle.md) · [工具SDK](../CAPABILITIES/sdk-tools.md) · [安全边界](../SAFETY.md)

@@ -1,5 +1,6 @@
 # 知识库扩写计划（Lead 主写，Codex 补细节）
 
+> 接手状态（2026-11-20）：Codex基于Lead提交d939922已完成C1–C4文档补充与源码范围复核；程序、候选与设备不变。结果与交回Lead的边界见§6。
 > 目标：把 `knowledge/` 从“入口+边界”扩成可读、可复核的 A5 知识库。
 > 分工：Lead 写架构、系统管线、照片能力主体；Codex 补自己实现的组件细节、SDK/包生命周期和证据范围，并做技术复核。
 > 约定：新增/改写内容必须带证据等级（`源码` / `离线` / `同机` / `跨机`）与源码或回执链接；不写私有路径、序列号、原始日志或未证实推断。
@@ -121,3 +122,42 @@ A5_ZIG=/path/to/zig python3 -B -m unittest discover -s tests
 - Lead 主体：`docs(knowledge): expand architecture and photo pipelines`
 - Codex 补充：`docs(knowledge): add CLI, engineering UI, package lifecycle and SDK details`
 - 不要把知识库改动和代码改动混在一个 commit；候选重建在知识库稳定后单独做。
+
+
+## 6. Codex 完成与交回 Lead（2026-11-20）
+
+<!-- REVIEWED-BY-CODEX: 2026-11-20 -->
+
+| 任务 | 结果 |
+| --- | --- |
+| C1 架构/管线 | 补实际manifest/运行路径/事务scope、四虚表字节偏移与A5Job、24B三JPEG包、writer/IFD校验、ROI/viewport/前屏计数、启动凭据及EDL恢复边界 |
+| C2 组件页 | 补齐a5CLI、工程界面、package-lifecycle、sdk-tools四页；工具SDK和未来native slots明确区分 |
+| C3 证据索引 | 保留E01–E10，逐条补源码/用例；新增E11–E13，明确rc.6仅离线/计划，最后设备证据仍为11/19 |
+| C4 技术复核 | 复核Lead页的引用/常量/作用域，修正下列偏差；SAFETY原有硬约束原文保留，仅追加对应既有E08的澄清 |
+
+### 已按源码修正的重点
+
+1. Foundation是oneshot校验，Wants不等于Requires；foundation-status位于/run，active清单没有独立feature字段；用户数据与安装拥有路径分别管理。
+2. EDL会写devinfo/ABL/userdata，不是“不会改引导”；restore实际顺序为devinfo→abl_a→abl_b→可选userdata，不能将HTTP400当作已写/未写的判据。
+3. 槽A备份可能本来就是工程ABL；材料名abl-factory不证明是量产原厂镜像，摘要校验不代替来源证明。
+4. A5Job的raw是NV12路径而非DNG开关；pending可能早于异步帧就绪；JPEG返回有4秒等待上限，不承诺零延迟。
+5. DNG按真实预览SOF修正TIFF四个宽高值，不改SOF、strip偏移或CFA；原writer失败不被文档包装成保存必成功。
+6. 日常B路径的ROI/画幅在lv_hook选样本，不能把所有裁切归给viewport；AB24候选与默认构建分开，前屏clone和后屏fps不能相加。
+7. shell没有screenview/capture子命令；未知命令回落help，不能只凭退出0判断成功。旧get_status可能包含身份/网络信息，不能和脱敏diagnostics混用。
+8. SDK文件scope限制的是安装阶段；签名和Python导入隔离不等于Root运行沙箱。native slots/预算尚未实现。
+9. E02历史相册/RAW与E09本轮普通JPEG验证区分；元数据、帧计数和像素/实屏是不同证据。
+
+### 本轮验证
+
+- check-knowledge通过：24页、176条本地引用（含SDK/示例页计数）、topology SVG有效；补充点均有日期标记。
+- 主单元套件发现206项：192通过，14项因未提供独立portable runtime跳过；另CLI套件34项通过。合计226通过/14跳过。
+- 已封存rc.6便携产物的只读一致性测试执行；需新建便携运行树的条件集成测试没有运行，不重建候选。
+- 目录/唯一设备身份/私钥内容扫描通过；技术页无剩余CODEX-SUPPLEMENT（本文示例除外）。
+- 250个knowledge外既有文件及封存候选摘要保持基线，没有程序/候选/设备变更。
+
+### 交回 Lead
+
+- 知识库文档单独提交；候选源码包仍是此前冻结快照，没有因为补文档而重签。后续若要包含本轮文本，按单独候选工作重建/验证。
+- rc.6新EDL后端仍未跑真机；便携包离线启动/依赖齐全不代表9008写入安全验收。不要把本次离线复核升级为设备通过。
+- 保留SAFETY的原始保护对照机约束；若要在面向用户的叙述中区分“原厂状态但已获授权的实验机”与“受保护stock/reference机”，由Lead在不扩大授权的前提下统一术语。
+- native slot计划还需单独实现与验收；其调用契约/预算不是恶意原生代码的隔离证明，不在本次文档任务实现该计划。

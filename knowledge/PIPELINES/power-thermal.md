@@ -1,5 +1,7 @@
 # 电源、热与充电启动
 
+> 证据等级：实现细节为源码复核；既有离线/同机结论按EVIDENCE标注，不表示本轮新设备测试。
+
 扩展不接管原厂电源/热策略；需要关注的是“服务重载后相机是否进入休眠/充电启动分支”，以及大帧处理对 `/run` 和温度的短期影响。
 
 ## 1. 已知边界
@@ -15,8 +17,24 @@
 - 大帧处理前应保证 `/run` 余量；失败时回退原厂，不写用户媒体。
 - 视频长录/热稳不属于照片发行验收；60/90 分钟目标仍未通过。
 
-<!-- CODEX-SUPPLEMENT: 补 warm reload 的电源门、AOD/充电启动判据、S2 观测口径和 M6 证据链接 -->
+<!-- REVIEWED-BY-CODEX: 2026-11-20 -->
+
+## 源码/同机复核：四种状态要分清
+
+- 正常取景idle：SDK为photo5/capture0或video1/record3；重载还核对当前GUI代次至少已稳定8秒、双DRM connected/On与AOD门。有a5CLI采集器时额外要求同代次双屏liveview、无dialog；不能在无采集器时声称页面已被自动确认。
+- Idle/Battery AOD：DPMS On不等于正在取景，必须检查面板AOD与原厂GUI状态。关闭态限制只管自有HUD/触控写入，不能关闭原生signal或用充电UI实例化来“只读取证”。
+- charger-boot误入S2：M6前新GUI约4秒后打印充电启动睡眠、释放资源，SysMode进入sleep而kernel boot不变。当前适配只规范已授权同boot热重载的首次启动查询，不写全局电源节点。
+- 真实关机/充电/OS重启：不携带安装临时授权，交给原厂；用户关机充电时USB缺席不是安装故障，不为取回日志要求QS。
+
+E08记录最终8项连续事务和部分消费者恢复零QS，E10记录正常关开机及91%关机接线可见动画。原始同机日志未随知识库分发，不能将源码/离线用例当作新的硬件测量。完整充电曲线、满电黑屏唯一原因和硬断电恢复未验。 [电源检查](../../foundation/host/device_services.py) · [热重载](../../foundation/host/warm_reload.py) · [证据](../EVIDENCE/README.md)
 
 ## 3. 证据
 
 E08/E10：M6 八项事务、真实中断恢复、完整 OS 重启、普通关开机、91% 充电显示；限制见证据索引。源码：[warm_reload.py](../../foundation/host/warm_reload.py) · [guard.py](../../capabilities/photo-enhance/standalone_2x/guard.py) · [startup_power_state.py](../../capabilities/photo-enhance/standalone_2x/startup_power_state.py)
+
+## 3. 测量与故障口径
+
+- 比较电源事件先核boot是否改变，再核PID/start_ticks；同boot不代表服务没有重启，USB枚举也不能单独证明S2。
+- 原厂热停应结合原厂事件、温区与完整成片时长，短窗fps/CPU优化不能推导60/90分钟续航。
+- 不同节点温度/电流单位按实现解释，未校准USB遥测不代替纯电池整机测量；Full/Good也不独自解释充电屏是否应黑。
+- 本轮只有文档/离线复核，不因状态字段缺失新建常驻采集、发原生拍摄或写电源节点。
