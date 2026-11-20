@@ -1,6 +1,6 @@
 # DJI Action 5 Pro 知识库
 
-本库以已在一台 Action 5 Pro 验收的协议 2 四包为基线。适用 profile 为 `ac204-b4deabe-5.15.123-ab602`。设备入口是已经具备 Root ADB 的兼容相机。初始准备和原厂维护由设备所有者处理。
+本库以已在一台 Action 5 Pro 验收的协议 2 四包为基线。适用 profile 为 `ac204-b4deabe-5.15.123-ab602`。设备入口可以是已经具备 Root ADB 的兼容相机；原厂/未 Root 相机可由 Workbench「设备准备」页在设备所有者授权、自备材料的前提下进入工程 Root ADB。原厂维护仍由设备所有者负责。
 
 | 查阅内容 | 入口 |
 | --- | --- |

@@ -32,7 +32,7 @@ E08记录最终8项连续事务和部分消费者恢复零QS，E10记录正常�
 
 E08/E10：M6 八项事务、真实中断恢复、完整 OS 重启、普通关开机、91% 充电显示；限制见证据索引。源码：[warm_reload.py](../../foundation/host/warm_reload.py) · [guard.py](../../capabilities/photo-enhance/standalone_2x/guard.py) · [startup_power_state.py](../../capabilities/photo-enhance/standalone_2x/startup_power_state.py)
 
-## 3. 测量与故障口径
+## 4. 测量与故障口径
 
 - 比较电源事件先核boot是否改变，再核PID/start_ticks；同boot不代表服务没有重启，USB枚举也不能单独证明S2。
 - 原厂热停应结合原厂事件、温区与完整成片时长，短窗fps/CPU优化不能推导60/90分钟续航。
