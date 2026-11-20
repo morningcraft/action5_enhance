@@ -261,3 +261,13 @@ tools/a5ext validate /tmp/demo.tar.gz
 - [ ] 旧四包无感兼容
 - [ ] 示例 `example-preview-marker` 可安装/卸载
 - [ ] 测试与文档更新
+
+## 11. SD1 当前进度（2026-11-20）
+
+已落地：
+
+- `foundation/sdk/include/a5_capability.h`：ABI 1、五个 slot 位、错误码、JPEG/preview/gui/geometry 结构；
+- `foundation/sdk/templates/native-capability/`：source descriptor、最小 `photo-geometry` slot、Zig ARM64 `build.sh`、README；
+- `tests/test_capability_sdk.py`：header 编译、template manifest、host `ctypes` fake harness、ARM64 ELF 构建（无 Zig 时跳过）。
+
+**未落地（交给 SD2+）**：package 打包 schema、Foundation slot 加载器/熔断/状态、manifest `sdk` 校验、Workbench SDK 面板、`example-preview-marker` 与真机验收。模板不是可安装能力包，当前四包不受影响。

@@ -128,9 +128,14 @@ foundation/runtime/service-subgui.conf,local protocol 2 implementation,GPL-3.0-o
 foundation/sdk/PLAN.md,SDK native capability plan,CC-BY-SA-4.0,local-review
 foundation/sdk/README.md,M4 local implementation,CC-BY-SA-4.0,local-review
 foundation/sdk/a5_sdk.py,M4 local implementation,GPL-3.0-or-later,local-review
+foundation/sdk/include/a5_capability.h,native capability SDK public ABI,GPL-3.0-or-later,local-review
 foundation/sdk/manifest.py,M4 local implementation,GPL-3.0-or-later,local-review
 foundation/sdk/on_camera.py,M4 local implementation,GPL-3.0-or-later,local-review
 foundation/sdk/sdk_device.py,M4 local implementation,GPL-3.0-or-later,local-review
+foundation/sdk/templates/native-capability/README.md,native capability template docs,CC-BY-SA-4.0,local-review
+foundation/sdk/templates/native-capability/build.sh,native capability template build,GPL-3.0-or-later,local-review
+foundation/sdk/templates/native-capability/capability.json,native capability template descriptor,GPL-3.0-or-later,local-review
+foundation/sdk/templates/native-capability/src/example_slot.c,native capability template example,GPL-3.0-or-later,local-review
 knowledge/ARCHITECTURE.md,Sanitized Action 5 project architectural and acceptance facts,CC-BY-SA-4.0,local-review
 knowledge/CAPABILITIES/a5CLI.md,Sanitized Action 5 project architectural and acceptance facts,CC-BY-SA-4.0,local-review
 knowledge/CAPABILITIES/engineering-ui.md,Sanitized Action 5 project architectural and acceptance facts,CC-BY-SA-4.0,local-review
@@ -161,6 +166,7 @@ tests/engineering_fixture.c,action5_enhance local implementation,GPL-3.0-or-late
 tests/prep_support.py,EDL preparation offline tests,GPL-3.0-or-later,local-review
 tests/scene_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_capability_sdk.py,SD1 native capability host tests,GPL-3.0-or-later,local-review
 tests/test_devtools.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_package_rollback.py,M5 local implementation,GPL-3.0-or-later,local-review

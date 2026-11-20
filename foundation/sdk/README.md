@@ -1,6 +1,8 @@
 # Action 5 二次开发 SDK
 
-当前接入面为 `a5-sdk-tool/v1`。工具属于协议 2、目标 profile `ac204-b4deabe-5.15.123-ab602`，依赖 Foundation 0.4.2 至 0.5.0 之前版本。此版本采用用户显式调用的 Python 命令，与日常四包维护分别记录。
+当前已实现的稳定接入面是 `a5-sdk-tool/v1`（显式运行的 Python 工具）。目标 profile 为 `ac204-b4deabe-5.15.123-ab602`，工具依赖 Foundation 0.4.2 至 0.5.0 之前版本。
+
+`a5-capability-sdk/v1` 是后续的受控 native slot 接口。SD1 已提供公开头文件、模板、Zig 构建和 host fake harness；Foundation 加载器、manifest `sdk` 字段校验、Workbench SDK 面板和真机示例尚未实现。不要把模板当作已可安装的原生能力包。
 
 ## 开发一个工具
 
@@ -43,6 +45,6 @@ tools/a5ext import-test example-health.tar.gz --public-key developer-public.pem 
 
 工具安装与卸载沿用逐文件所有权、读回和事务日志。工具入口只在 `run` 时执行，正常安装不会停启相机服务，也不会写四包清单。卸载移除主动安装的代码和注册，最近运行回执是易失的。
 
-原生日常模块的加载和次序由 Foundation 已登记的实现控制。原厂私有回调、硬编码偏移、拍摄状态 IPC 和媒体缓存内部格式视为实现细节。通用原生回调接入、任意新 hook 及 Workbench 图形化 SDK 导入仍是独立设计项。开发者签名表示操作者信任该代码，签名校验本身不提供进程隔离。通过本地已授权连接显式执行的工具拥有相应用户权限。
+原生日常模块的加载和次序由 Foundation 已登记的实现控制。原厂私有回调、硬编码偏移、拍摄状态 IPC 和媒体缓存内部格式视为实现细节。受控 native slot 的 ABI 在 [include/a5_capability.h](include/a5_capability.h)，模板在 [templates/native-capability](templates/native-capability/README.md)，完整实施顺序见 [PLAN.md](PLAN.md)。任意新 hook、任意 `LD_PRELOAD` 及 Workbench 图形化 SDK 导入仍是独立设计项。开发者签名表示操作者信任该代码，签名校验本身不提供进程隔离。通过本地已授权连接显式执行的工具拥有相应用户权限。
 
 [SDK 入口](../../tools/a5ext) · [设备保护](../../knowledge/SAFETY.md) · [示例](../../examples/example-health/README.md)

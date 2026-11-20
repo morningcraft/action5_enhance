@@ -53,7 +53,7 @@ installed.json保存工具manifest与注册，mode0600；run会再次核对已�
 
 ## 5. 与native slots计划的关系
 
-未来计划包含jpeg-return、preview-frame、gui-page、device-command、photo-geometry受控插槽。头文件、导出ABI和80ms/8ms等预算仍是实施目标，不能作为现有接口/性能承诺。
+未来计划包含jpeg-return、preview-frame、gui-page、device-command、photo-geometry受控插槽。SD1已提供公开头文件`foundation/sdk/include/a5_capability.h`、最小模板和host fake harness；Foundation加载器、manifest `sdk`校验、预算/熔断和真机示例仍是实施目标，不能作为现有接口/性能承诺。
 
 现有四包内部的LD_PRELOAD、原厂偏移和JPEG packet不作为社区稳定SDK开放。工具包不能通过增加manifest字段取得任意hook或自定义systemd入口；Workbench图形化SDK导入亦未由本版本工具CLI验收覆盖。
 
