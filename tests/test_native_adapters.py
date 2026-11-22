@@ -9,7 +9,7 @@ import unittest
 from test_capability_sdk import ROOT, host_compiler
 
 
-PROJECT_ZIG = Path('/Users/raven/zig/zig-aarch64-macos-0.16.0/zig')
+PROJECT_ZIG = Path.home()/'zig/zig-aarch64-macos-0.16.0/zig'
 
 
 def adapter_compiler():
