@@ -50,4 +50,3 @@ class TargetCandidatePolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError): validate_release_policy(payload)
         payload = self.config(); payload["unexpected"] = "no"
         with self.assertRaises(ValueError): validate_release_policy(payload)
-

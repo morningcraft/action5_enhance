@@ -82,3 +82,10 @@ SD2验证：主244项发现/230通过/14便携条件跳过，CLI34通过；新�
 主298发现/284通过/14便携条件跳过、CLI34通过；签名成品Workbench默认包验签及native浏览器流程通过。从候选源码执行旧0.4→新0.5.1→真实宿主worker示例安装/按包回退/卸载→四包降级中断恢复→精确旧账本还原，模拟LUT/设置/媒体保持。
 
 未操作实验机、未公开发布；macOS DeveloperID/公证和所有目标环境/真实界面/影像预算仍未验，adapter gate/真机入口关闭。当前状态后补文档不改已签SourceZip冻结提交。[完整回执](../action_reverse/action5/notes/evidence/2026-11-22_sdk_sd4_offline/RESULT.md)。
+
+
+## Target-test候选完成（2026-11-22）
+
+已生成`dist/target-test/Action5-1.1.0-target.1`，Source冻结240233adce535787388bc87c9b50df4d17b1ab3d。local-target-test/publishable:false/PhaseA/adapters disabled，项目长期身份签名；32件/706项内容验签扫描通过，8普通+7target策略负向拒绝通过。310发现/296通过/14条件跳过、CLI34；成品取消/可视标识、Source重建与源码级回滚fixture均通过。四包载荷与rc.1相同，旧98份冻结摘要不变。
+
+相机入口只在操作者明确确认后开放计划页，不自动应用；裸Node/裸内部bridge与删配置降级都拒绝。初次确认120秒内启动，会话凭据绑定进程链/ID/策略，后台桥限2小时。仅本地准备，未连接/操作设备，真机PhaseA仍待另行授权。[回执](../action_reverse/action5/notes/evidence/2026-11-22_sdk_target_test/RESULT.md)。后补状态不改已签Source快照。
