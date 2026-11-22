@@ -22,7 +22,8 @@ def namespace(tool):
     return f"{BASE}/sdk/{tool}"
 
 
-def describe(tool, version, files):
+def describe(tool, version, files, requires=">=0.4.2,<0.6.0"):
+    if requires not in (">=0.4.2,<0.5.0",">=0.4.2,<0.6.0"):raise ValueError("unsupported tool Foundation dependency")
     space = namespace(tool)
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise ValueError("invalid SDK tool version")
@@ -32,7 +33,7 @@ def describe(tool, version, files):
         raise ValueError("SDK tool must own its two declared Python files only")
     return {"schema": 1, "protocol": 2, "kind": "sdk-tool", "api": API, "id": tool,
             "version": version, "profile": PROFILE, "entry": f"{space}/main.py",
-            "requires": {"foundation": ">=0.4.2,<0.5.0"},
+            "requires": {"foundation": requires},
             "files": [{"path": name, **file.pin()} for name, file in sorted(files.items())]}
 
 
@@ -79,7 +80,7 @@ def load(filename):
     if raw is None or raw.mode != 0o644:
         raise ValueError("missing SDK manifest")
     incoming = json.loads(raw.data)
-    wanted = describe(incoming["id"], incoming["version"], files)
+    wanted = describe(incoming["id"], incoming["version"], files, incoming.get("requires",{}).get("foundation"))
     if raw.data != json_bytes(wanted):
         raise ValueError("SDK package manifest or payload digest differs")
     for name,value in files.items():

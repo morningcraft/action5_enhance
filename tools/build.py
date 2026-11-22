@@ -16,7 +16,7 @@ from file_transaction import File
 RUNTIME = ROOT / 'foundation/runtime'
 CLI_SOURCE = ROOT / 'capabilities/a5CLI'
 PHOTO_SOURCE = ROOT / 'capabilities/photo-enhance'
-VERSIONS = {'foundation': '0.4.2', 'a5CLI': '0.4.0', 'photo-enhance': '0.4.1', 'devtools-ui': '0.4.0'}
+VERSIONS = {'foundation': '0.5.0', 'a5CLI': '0.5.0', 'photo-enhance': '0.5.0', 'devtools-ui': '0.5.0'}
 FOUNDATION_DROPINS = {'qmmf-server': 'qmmf', 'dji_camera3': 'camera', 'gui': 'gui', 'sub_gui': 'subgui'}
 
 
@@ -27,7 +27,7 @@ def payload(layout, sources):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--zig', default='zig')
-    parser.add_argument('--output', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--output', type=Path, default=ROOT / 'dist/sdk-sd3')
     args = parser.parse_args()
     zig_version = subprocess.check_output([args.zig, 'version'], text=True).strip()
     if zig_version != '0.16.0':
@@ -37,11 +37,20 @@ def main():
         output = Path(folder)
         gui = output / 'liba5_gui_scene.so'
         screen = output / 'c5_screen_capture'
+        policy = output / 'liba5_capability_policy.so'
+        slots = output / 'liba5_foundation_slots.so'
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',
                         '-O2', '-g0', '-Wl,--strip-debug', '-mbranch-protection=standard',
                         '-Wall', '-Wextra', '-Werror', '-fvisibility=hidden',
                         str(RUNTIME / 'gui_scene.c'), str(RUNTIME / 'scene.c'), str(RUNTIME / 'engineering_gate.c'),
                         '-ldl', '-pthread', '-o', str(gui)], check=True)
+        for source, target in ((RUNTIME / 'capability_policy.c', policy),
+                               (RUNTIME / 'capability_client.c', slots)):
+            subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',
+                            '-O2', '-g0', '-Wl,--strip-debug', '-mbranch-protection=standard',
+                            '-Wall', '-Wextra', '-Werror', '-fvisibility=hidden',
+                            '-I', str(ROOT / 'foundation/sdk/include'), str(source),
+                            '-ldl', '-pthread', '-o', str(target)], check=True)
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-musl', '-O2', '-static', '-s',
                         '-Wall', '-Wextra', '-Werror', str(CLI_SOURCE / 'c5_screen_capture.c'),
                         '-o', str(screen)], check=True)
@@ -51,7 +60,8 @@ def main():
             if source == '91-a5-foundation.conf':
                 role = Path(name).parent.name.removesuffix('.service.d')
                 source = f'service-{FOUNDATION_DROPINS[role]}.conf'
-            files[name] = (gui if source == gui.name else RUNTIME / source).read_bytes()
+            generated = {gui.name: gui, policy.name: policy, slots.name: slots}
+            files[name] = (generated.get(source, RUNTIME / source)).read_bytes()
         foundation = payload(FOUNDATION, files)
         files = {}
         for name in CLI:

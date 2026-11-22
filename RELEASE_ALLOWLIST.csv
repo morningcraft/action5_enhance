@@ -236,3 +236,9 @@ workbench/runtime/warm_launch.py,M6 warm-reload implementation,GPL-3.0-or-later,
 workbench/web/app.js,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/index.html,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/style.css,action_reverse/action5/open_tool/web/style.css and local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_service.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+foundation/sdk/native_device.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+tests/test_foundation05.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+tests/test_native_install.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+tests/workbench_native_browser.mjs,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+release/native-sdk-baseline.json,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review

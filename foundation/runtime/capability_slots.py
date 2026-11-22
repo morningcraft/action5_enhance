@@ -21,7 +21,7 @@ import threading
 import time
 
 from capability_manifest import (ABI, BASE, PROFILE, SLOTS, MAX_ARCHIVE, archive_bytes,
-                                 canonical, decode, identifier, validate)
+                                 canonical, decode, identifier, validate, REGISTRY, registry)
 from capability_crypto import verify
 
 MAX_BYTES = 16 * 1024 * 1024
@@ -209,6 +209,17 @@ class SlotManager:
 
     def status(self):return copy.deepcopy(self._public)
 
+    def refresh_status(self):
+        # Control plane only: an idle worker may exit before any callback is
+        # dispatched. Never present an old loaded receipt as a live worker.
+        if not self.gate.acquire(False):return self.status()
+        try:
+            for package,executor in tuple(self.executors.items()):
+                if executor.process.poll() is not None:
+                    self._failure(package,'native worker exited outside a callback',severe=True)
+            return self.status()
+        finally:self.gate.release()
+
     def _snapshot(self):
         self._public={'schema':'a5-native-slots/v1','boot':self.boot,'enabled':self.enabled,
             'global_error':self.global_error,'telemetry_error':self._telemetry_error,'packages':copy.deepcopy(self.records)}
@@ -255,9 +266,11 @@ class SlotManager:
         status=decode(owned(self.root,self.root/'run/a5-2x/foundation-status.json',65536))
         if status!={'protocol':2,'ready':True,'packages':{k:v['version'] for k,v in state['packages'].items()}}:
             raise ValueError('Foundation is not ready for native slots')
+        native=self.root/REGISTRY
+        state['native']=registry(owned(self.root,native,256*1024,0o600) if os.path.lexists(native) else None,self.fixture)['packages']
         return state,True
 
-    def _approved(self, package, doc):
+    def _approved(self, package, doc, registration):
         validate(doc,self.fixture)
         if package!=doc['id']:raise ValueError('native registry identity differs')
         folder=self.root/BASE/package
@@ -267,13 +280,15 @@ class SlotManager:
         for path in self.trusted_keys:
             path=path if path.is_absolute() else self.root/path
             if path.is_relative_to(self.root/BASE):raise ValueError('capability-provided key is not a trust anchor')
-            trusted.append(owned(self.root,path,4096))
+            key=owned(self.root,path,4096)
+            if hashlib.sha256(key).hexdigest()==registration['key_sha256']:trusted.append(key)
         if not trusted:raise ValueError('native trust anchors are not configured')
         success=False
         for key in trusted:
             try:verify(archive,signature,key,self.crypto_library);success=True;break
             except ValueError:continue
         if not success:raise ValueError('native package is unsigned or signature mismatched')
+        if hashlib.sha256(archive).hexdigest()!=registration['archive_sha256']:raise ValueError('native archive differs from ledger')
         signed,payload=archive_bytes(archive,self.fixture)
         if signed!=doc:raise ValueError('installed native manifest differs from signed archive')
         for row in doc['files']:
@@ -294,7 +309,7 @@ class SlotManager:
                         old=decode(owned(self.root,prior,256*1024,0o600))
                         if old.get('boot')==self.boot:self.previous=old.get('packages',{})
                     self.writer=threading.Thread(target=self._write,daemon=True);self.writer.start()
-                    packages=[(k,v) for k,v in state['packages'].items() if isinstance(v,dict) and 'sdk' in v]
+                    packages=[(k,v['manifest']) for k,v in state['native'].items()]
                     if len(packages)>MAX_PACKAGES:raise ValueError('native capability count exceeds limit')
                     if packages:
                         policy=self.root/POLICY
@@ -302,6 +317,14 @@ class SlotManager:
                         pin=next((r for r in state['packages']['foundation'].get('files',[]) if r.get('path')==POLICY),{})
                         if pin.get('sha256')!=hashlib.sha256(body).hexdigest() or pin.get('mode')!=0o644:
                             raise ValueError('Foundation worker policy is not pinned')
+                        if self.fixture:
+                            fixture=decode(owned(self.root,self.root/'.a5-native-fixture.json',4096,0o600))
+                            host=fixture.get('host_policy')
+                            if host:
+                                if set(host)!={'path','sha256'} or host['path']!='run/a5-2x/sdk/fixture-policy.so':raise ValueError('invalid host policy fixture')
+                                policy=self.root/host['path'];body=owned(self.root,policy,2*1024*1024,0o644)
+                                if hashlib.sha256(body).hexdigest()!=host['sha256']:raise ValueError('host policy fixture differs')
+
                     for package,doc in sorted(packages):
                         try:identifier(package)
                         except ValueError:
@@ -310,7 +333,7 @@ class SlotManager:
                             'failures':0,'calls':0,'successes':0,'last_error':None}
                         self.records[package]=record
                         try:
-                            payload,digest=self._approved(package,doc);record['slots']=doc['sdk']['slots'];record['archive_sha256']=digest
+                            payload,digest=self._approved(package,doc,state['native'][package]);record['slots']=doc['sdk']['slots'];record['archive_sha256']=digest
                             old=self.previous.get(package,{})
                             if old.get('fused') and old.get('archive_sha256')==digest:
                                 record.update(fused=True,last_error='package remains fused in this boot');continue

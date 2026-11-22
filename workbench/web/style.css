@@ -14,9 +14,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-h1, h2, p, dl { margin: 0; }
+h1, h2, h3, p, dl, pre { margin: 0; }
 h1 { font-size: clamp(1.7rem, 4vw, 2.15rem); letter-spacing: -.035em; line-height: 1.18; }
 h2 { font-size: 1.05rem; line-height: 1.3; }
+h3 { font-size: .88rem; line-height: 1.3; }
 p { color: var(--muted); }
 a { color: var(--accent); }
 .wrap { width: min(1100px, 100% - 48px); margin-inline: auto; }
@@ -59,6 +60,13 @@ button:disabled, input:disabled, select:disabled { cursor: default; opacity: .53
 .panel-head p, .tools p { margin-top: 5px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .feature { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 17px; border-top: 1px solid var(--rule); }
+.subhead { display: grid; gap: 3px; padding: 13px 17px 10px; border-top: 1px solid var(--rule); background: #f8fafb; }
+.subhead p, .selection-hint { font-size: .82rem; }
+.native-status { display: grid; gap: 2px; white-space: normal; max-width: 330px; }
+.native-status .error { color: #8f2a26; }
+.native-log { margin-top: 5px; min-height: 31px; padding: 4px 8px; font-size: .78rem; }
+.selection-hint { margin: 10px 17px 0; color: #8f5f13; }
+.native-log-output { max-height: 280px; overflow: auto; margin-top: 10px; padding: 10px; border: 1px solid var(--rule); border-radius: 6px; background: #f8fafb; color: #263247; font: .78rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
 
 .wrap { width: min(920px, 100% - 44px); }
 h2 { font-size: 1rem; }
@@ -96,3 +104,7 @@ dialog li { margin-block: 6px; }
 .prepare-body p { margin: 0; font-size: .86rem; }
 .prepare-body .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 3px; }
 .prepare-body .actions button { font-size: .84rem; }
+
+#native-packages .feature { grid-template-columns: 22px minmax(0, 1fr); align-items: start; }
+#native-packages label, #native-packages .detail { min-width: 0; overflow-wrap: anywhere; }
+#native-packages .native-status { grid-column: 2; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }

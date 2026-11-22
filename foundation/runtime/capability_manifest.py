@@ -184,3 +184,24 @@ def pack(source, output, fixture=False):
                 item = tarfile.TarInfo(filename); item.size = len(body); item.mode = 0o644
                 archive.addfile(item, io.BytesIO(body))
     return doc
+
+
+REGISTRY = 'data/local/a5-2x/native-capabilities.json'
+
+def registry(data=None, fixture=False):
+    """The native ledger never shares membership with the four-package state."""
+    doc = decode(data) if data is not None else {'schema':1,'protocol':2,'profile':PROFILE,'packages':{}}
+    if (not isinstance(doc,dict) or set(doc)!={'schema','protocol','profile','packages'} or
+            type(doc['schema']) is not int or doc['schema']!=1 or doc['protocol']!=2 or
+            doc['profile']!=PROFILE or not isinstance(doc['packages'],dict) or len(doc['packages'])>8):
+        raise ValueError('invalid native capability ledger')
+    for package,row in doc['packages'].items():
+        identifier(package)
+        if not isinstance(row,dict) or set(row)!={'manifest','archive_sha256','key_sha256'}:
+            raise ValueError('invalid native capability record')
+        validate(row['manifest'],fixture)
+        if row['manifest']['id']!=package:raise ValueError('native ledger identity differs')
+        for field in ('archive_sha256','key_sha256'):
+            if not isinstance(row[field],str) or not re.fullmatch('[a-f0-9]{64}',row[field]):
+                raise ValueError('invalid native ledger digest')
+    return doc

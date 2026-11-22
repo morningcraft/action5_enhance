@@ -16,6 +16,8 @@ const { values } = parseArgs({ options: {
   "prep-python": { type: "string" },
   "prep-state": { type: "string" },
   images: { type: "string" },
+  "native-host-fixture": { type: "boolean", default: false },
+  "native-policy": { type: "string" },
   port: { type: "string", default: "0" },
 }});
 const port = Number(values.port);
@@ -23,6 +25,7 @@ if (Boolean(values.fixture) === Boolean(values.camera) || !/^\d+$/.test(values.p
     !Number.isInteger(port) || port > 65535 || (port > 0 && port < 1024)) {
   throw new Error("Use one of --fixture or --camera, with an optional local port");
 }
+if (values["native-host-fixture"] && !values.fixture) throw new Error("Host native fixtures cannot target a camera");
 const target = values.fixture ? ["--fixture", resolve(values.fixture)] : ["--camera", values.camera];
 const imports = resolve(values.imports ?? join(homedir(), "Library/Application Support/Action5 Workbench/Packages"));
 const prepPython = values["prep-python"] ?? process.env.A5_PREP_PYTHON ?? process.env.A5_PYTHON ?? "python3";
@@ -31,12 +34,13 @@ const prepState = resolve(values["prep-state"] ?? process.env.A5_PREP_STATE_DIR 
 const prepImages = resolve(values.images ?? process.env.A5_IMAGES_DIR ??
   join(homedir(), "Library/Application Support/Action5 Workbench/Images"));
 const bundles = resolve(values.bundles);
-let releaseKey = null;
+let releaseKey = null, releasePem = null;
 const releaseSignature = join(bundles, "build.json.sig");
 let signedDefaults = false;
 try { await access(releaseSignature); signedDefaults = true; } catch {}
 if (signedDefaults || values["release-key"]) {
   const pem = values["release-key"] ?? join(root, "workbench/release-public.pem");
+  releasePem = pem;
   releaseKey = createPublicKey(await readFile(pem));
   if (releaseKey.asymmetricKeyType !== "ed25519") throw new Error("Expected Ed25519 release key");
 }
@@ -85,8 +89,11 @@ function bridge(action, request) {
   return new Promise((resolveResult, reject) => {
     const processHandle = spawn(process.env.A5_PYTHON ?? "python3",
       ["-B", join(scripts, "package_bridge.py"), ...target,
-       "--imports", imports, "--bundles", resolve(values.bundles), action],
-      { stdio: ["pipe", "pipe", "pipe"], timeout: 220_000 });
+       "--imports", imports, "--bundles", resolve(values.bundles),
+       ...[...values["trust-key"], ...(releasePem ? [releasePem] : [])].flatMap(file => ["--trust-key",resolve(file)]),
+       ...(values["native-host-fixture"] ? ["--native-host-fixture"] : []),
+       ...(values["native-policy"] ? ["--native-policy",resolve(values["native-policy"])] : []), action],
+      { stdio: ["pipe", "pipe", "pipe"], timeout: 220_000, env: { ...process.env, A5_NATIVE_OWNER_PID: String(process.pid) } });
     let output = "", stderr = "";
     processHandle.stdout.on("data", data => {
       output += data.toString();
@@ -107,6 +114,13 @@ function bridge(action, request) {
 }
 
 function prepBridge(action, payload = {}) {
+  // Offline Workbench must never enumerate or command physical USB/ADB devices.
+  if (values.fixture) {
+    if (action !== "status") return Promise.reject(new Error("模拟设备不访问物理 USB；设备准备请使用相机模式。"));
+    return Promise.resolve({ ok: true, inventory: { mode: "fixture" },
+      state: { phase: "offline", next: "离线验证" }, materials: { ready: false },
+      dependencies: { pyusb: false, edlclient: false, adb: false }, restore: { available: false } });
+  }
   return new Promise((resolveResult, reject) => {
     const args = ["-B", join(root, "foundation/prep/bridge.py"), action,
       "--state-dir", prepState, "--images-dir", prepImages];
@@ -199,6 +213,7 @@ async function applyPlan(values) {
   if (values.action === "install") {
     const plan = await bridge("plan", values);
     if (plan.token !== values.token) throw new Error("安装方案已变化，请重新确认。");
+    if (plan.domain === "native") return bridge("apply", values);
     await verifyDefaults(plan.packages);
     for (const id of ["photo-enhance", "devtools-ui"]) {
       const sha = plan.fingerprints[id];
@@ -243,7 +258,7 @@ const server = createServer(async (req, res) => {
   const prepareName = prepareRoute ? action.slice("prepare".length).replace(/^\//, "") : "";
   const allowed = route.startsWith("/api/") && (
     (req.method === "GET" && (action === "state" || action === "prepare")) ||
-    (req.method === "POST" && (["plan", "apply", "import", "engineering", "recover"].includes(action) ||
+    (req.method === "POST" && (["plan", "apply", "import", "engineering", "recover", "native-log"].includes(action) ||
       (prepareRoute && ["identify", "unlock", "restore", "reset"].includes(prepareName) &&
        route === "/api/prepare/" + prepareName))));
   if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
@@ -256,7 +271,7 @@ const server = createServer(async (req, res) => {
       action === "apply" ? await applyPlan(await readJson(req)) :
       action === "prepare" ? await prepBridge("status") :
       prepareRoute ? await prepareAction(prepareName, await readJson(req)) :
-      await bridge(action, ["plan", "apply", "engineering"].includes(action) ? await readJson(req) : undefined);
+      await bridge(action, ["plan", "apply", "engineering", "native-log"].includes(action) ? await readJson(req) : undefined);
     return respond(200, result);
   } catch (error) {
     return respond(400, { error: error.message });
@@ -268,4 +283,11 @@ server.requestTimeout = 225_000;
 server.listen(port, "127.0.0.1", () => {
   authority = `127.0.0.1:${server.address().port}`;
   process.stdout.write(`http://${authority}/\n`);
+});
+
+// Fixture worker ownership ends with this Workbench instance; no camera side effects.
+for (const signal of ["SIGTERM","SIGINT"]) process.on(signal, async () => {
+  server.close();
+  if (values.fixture) await bridge("native-stop").catch(() => {});
+  process.exit(0);
 });

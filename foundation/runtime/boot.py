@@ -14,6 +14,18 @@ ENV = RUN / 'foundation-scene.enabled'
 DEVTOOLS = RUN / 'devtools-ui.enabled'
 NOTIFY = RUN / 'ui-scene.notify'
 BOOT_STATUS = RUN / 'foundation-status.json'
+KNOWN_PACKAGES = frozenset(('foundation', 'a5CLI', 'photo-enhance', 'devtools-ui'))
+FOUNDATION_05_RUNTIME = frozenset((
+    BASE / 'foundation/capability_manifest.py',
+    BASE / 'foundation/capability_crypto.py',
+    BASE / 'foundation/capability_worker.py',
+    BASE / 'foundation/capability_slots.py',
+    BASE / 'foundation/capability_broker.py',
+    BASE / 'foundation/capability_service.py',
+    BASE / 'foundation/liba5_capability_policy.so',
+    BASE / 'foundation/liba5_foundation_slots.so',
+    Path('usr/lib/systemd/system/a5-native-slots.service'),
+))
 
 
 def digest(path):
@@ -66,8 +78,11 @@ def verify(root, profile):
     if mode != 0o600 or state['profile'] != profile['id'] or state['protocol'] != 2:
         raise ValueError('package state does not match the profile')
     packages = state['packages']
-    if ('foundation' not in packages or any(key != value['id'] or value['protocol'] != 2
-            or value['profile'] != profile['id'] for key, value in packages.items())):
+    if (not isinstance(packages, dict) or 'foundation' not in packages
+            or set(packages).difference(KNOWN_PACKAGES)
+            or any(not isinstance(value, dict) or key != value.get('id')
+                   or value.get('protocol') != 2 or value.get('profile') != profile['id']
+                   for key, value in packages.items())):
         raise ValueError('invalid active package state')
     for name, sha in profile['abi'].items():
         path, _ = regular(root, name.lstrip('/'))
@@ -80,6 +95,15 @@ def verify(root, profile):
     paths = verify_files(root, packages)
     if LIB not in paths:
         raise ValueError('Foundation GUI library is not registered')
+    foundation = packages['foundation']
+    try:
+        foundation_version = tuple(map(int, foundation['version'].split('.')))
+    except (AttributeError, ValueError):
+        raise ValueError('invalid Foundation version') from None
+    if foundation_version >= (0, 5, 0):
+        missing = FOUNDATION_05_RUNTIME.difference(paths)
+        if missing:
+            raise ValueError('Foundation native runtime is not registered: ' + str(sorted(map(str, missing))[0]))
     return packages
 
 

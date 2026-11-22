@@ -14,7 +14,7 @@ from unittest.mock import patch
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'foundation/host'))
 from lifecycle import ALLOWED, FIXTURE_FILES, FixtureDevice, create_fixture, read_state
-from packages import BASE, CLI, FOUNDATION, PROFILE, STATE, build_archive, load_archive
+from packages import BASE, CLI, FOUNDATION_LEGACY as FOUNDATION, PROFILE, STATE, build_archive, load_archive
 from file_transaction import File
 
 DIST = Path(os.environ.get('A5_ARTIFACTS', REPO / 'dist/workbench-acceptance')).absolute()

@@ -9,6 +9,8 @@ const built = resolve(process.argv[2] ?? join(repo, "dist/workbench-acceptance")
 const output = resolve(process.argv[3] ?? join(repo, "dist/workbench-review"));
 const workbench = join(output, "Action5-Workbench");
 const imports = join(output, "Optional-capabilities");
+const label = process.argv[4] ?? "M3";
+if (!/^[A-Za-z0-9-]+$/.test(label)) throw new Error("Invalid review label");
 const bundles = join(workbench, "dist/workbench-acceptance");
 await mkdir(bundles, { recursive: true });
 await mkdir(imports, { recursive: true });
@@ -20,6 +22,10 @@ for (const name of [
   "foundation/host/camera_lifecycle.py", "foundation/host/device_services.py",
   "foundation/host/file_transaction.py", "foundation/host/lifecycle.py", "foundation/host/packages.py",
   "foundation/host/workbench_device.py", "foundation/runtime/profile.json",
+  "foundation/sdk/a5_sdk.py", "foundation/sdk/native_device.py",
+  "foundation/runtime/capability_manifest.py", "foundation/runtime/capability_crypto.py",
+  "foundation/runtime/capability_slots.py", "foundation/runtime/capability_worker.py",
+  "foundation/runtime/capability_broker.py", "foundation/runtime/capability_service.py",
   "tools/lifecycle.py", "tools/adb_transport.py", "LICENSES/GPL-3.0-or-later.txt",
   "LICENSES/CC-BY-SA-4.0.txt", "NOTICE.md",
 ]) {
@@ -53,5 +59,5 @@ function archiveDirectory(directory, outputName) {
     directory, zip]);
   return zip;
 }
-console.log(archiveDirectory(workbench, "Action5-Workbench-M3-local.zip"));
-console.log(archiveDirectory(imports, "Optional-capabilities-M3-local.zip"));
+console.log(archiveDirectory(workbench, `Action5-Workbench-${label}-local.zip`));
+console.log(archiveDirectory(imports, `Optional-capabilities-${label}-local.zip`));

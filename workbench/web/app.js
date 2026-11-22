@@ -13,6 +13,16 @@ let selected = new Set();
 let firstLoad = true;
 let pendingPlan;
 
+function packageName(id) { return names[id]?.[0] || id; }
+function nativeState() { return state?.native || {}; }
+function nativeEntries() {
+  const native = nativeState(), available = native.available || {}, installed = native.installed || {};
+  const ids = new Set([...Object.keys(available), ...(installed.id ? [installed.id] : Object.keys(installed))]);
+  return [...ids].map(id => ({ id, available: available[id], installed: installed.id === id ? installed : typeof installed[id] === "string" ? { id, version: installed[id] } : installed[id], runtime: native.runtime?.packages?.[id] }));
+}
+function isNative(id) { return nativeEntries().some(entry => entry.id === id); }
+function selectedKinds() { return new Set([...selected].map(id => isNative(id) ? "native" : "four")); }
+
 async function request(action, options = {}) {
   const response = await fetch("/api/" + action, {
     ...options,
@@ -115,6 +125,7 @@ function render() {
     row.append(checkbox, label, status);
     list.append(row);
   }
+  renderNative();
   const connection = $("connection");
   connection.textContent = state?.mode === "fixture" ? "模拟设备" : state ? "相机已连接" : "等待设备";
   connection.dataset.tone = state?.mode === "fixture" ? "demo" : state ? "connected" : "";
@@ -124,21 +135,57 @@ function render() {
   renderPrepare();
 }
 
+function renderNative() {
+  const section = $("native-section"), list = $("native-packages"), native = nativeState(), entries = nativeEntries();
+  list.replaceChildren();
+  section.hidden = !native.supported && !native.pending && !entries.length && !native.error;
+  if (section.hidden) return;
+  if (native.error) list.append(make("p", { className: "selection-hint error" }, "Native 状态不可用：" + native.error));
+  if (native.pending) list.append(make("p", { className: "selection-hint" }, "Native 能力包事务尚未完成；请使用“恢复中断操作”。"));
+  if (!entries.length && !native.error) list.append(make("p", { className: "selection-hint" }, native.supported ? "尚未导入 native 能力包。" : "当前 Foundation 不支持 native 能力包。"));
+  for (const entry of entries) {
+    const info = entry.available || entry.installed || {}, sdk = info.sdk || {}, runtime = entry.runtime;
+    const checkbox = make("input", { id: "native-package-" + entry.id, type: "checkbox", checked: selected.has(entry.id), disabled: busy || !state || state.pending || native.pending || !(entry.available || entry.installed) });
+    checkbox.addEventListener("change", () => { if (checkbox.checked) selected.add(entry.id); else selected.delete(entry.id); controls(); });
+    const label = make("label", { htmlFor: checkbox.id });
+    label.append(make("strong", {}, entry.id), make("span", { className: "detail" }, `SDK ${sdk.api || "—"} · ABI ${sdk.abi || "—"} · ${sdk.profile || "—"} · slots ${(sdk.slots || []).join(", ") || "—"}`));
+    const status = make("div", { className: "version native-status" });
+    if (entry.installed) status.append(make("div", {}, "已安装 " + (entry.installed.version || "—")));
+    if (info.version && (!entry.installed || info.version !== entry.installed.version)) status.append(make("div", {}, "可安装 " + info.version));
+    if (runtime) {
+      status.append(make("div", {}, `运行时：${runtime.loaded ? "已加载" : "未加载"} · ${runtime.fused ? "已熔断" : "未熔断"} · 失败 ${runtime.failures ?? 0}`));
+      if (runtime.archive_sha256) status.append(make("div", {}, "归档 SHA-256 " + runtime.archive_sha256));
+      if (runtime.last_error) status.append(make("div", { className: "error" }, "错误：" + runtime.last_error));
+      const log = make("button", { className: "native-log", type: "button", disabled: busy }, "查看离线运行日志");
+      log.addEventListener("click", () => void showNativeLog(entry.id));
+      status.append(log);
+    }
+    if (!status.childNodes.length) status.append(make("div", {}, "未导入"));
+    const row = make("div", { className: "feature" });
+    row.append(checkbox, label, status);
+    list.append(row);
+  }
+}
+
 function controls() {
-  const blocked = busy || !state || state.pending || !selected.size;
-  $("install").disabled = blocked || [...selected].some(id => !state.available[id]);
-  $("uninstall").disabled = blocked || [...selected].some(id => !state.installed[id]);
+  const native = nativeState(), mixed = selectedKinds().size > 1;
+  const blocked = busy || !state || state.pending || native.pending || !selected.size || mixed;
+  $("install").disabled = blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.available : !state.available[id]);
+  $("uninstall").disabled = blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.installed : !state.installed[id]);
   $("rollback").disabled = blocked;
-  $("recover").hidden = !state?.pending;
+  $("recover").hidden = !(state?.pending || native.pending);
   $("recover").disabled = busy;
   $("refresh").disabled = busy;
   $("import-submit").disabled = busy;
   $("engineering-toggle").disabled = busy || !!state?.pending;
+  const hint = $("selection-hint");
+  hint.hidden = !mixed;
+  hint.textContent = mixed ? "四包与 native 能力包使用不同安装账本；请一次只选择一个分组。" : "";
 }
 
 async function refresh() {
   state = await request("state");
-  selected = new Set([...selected].filter(id => state.available[id] || state.installed[id]));
+  selected = new Set([...selected].filter(id => state.available[id] || state.installed[id] || nativeEntries().some(entry => entry.id === id && (entry.available || entry.installed))));
   if (firstLoad && !Object.keys(state.installed).length) selected = new Set(["foundation", "a5CLI"]);
   firstLoad = false;
 }
@@ -172,7 +219,7 @@ $("import").addEventListener("submit", event => {
     });
     $("import").reset();
     await refresh();
-    return `已导入 ${names[result.id][0]} ${result.version}。`;
+    return `已导入 ${packageName(result.id)} ${result.version}。`;
   }, "正在验证能力包…");
 });
 
@@ -181,11 +228,11 @@ for (const action of ["install", "uninstall", "rollback"]) {
     const packages = [...selected];
     const plan = await post("plan", { action, packages });
     pendingPlan = { action, packages, token: plan.token };
-    const details = plan.packages.map(id => {
+    const details = plan.domain === "native" ? nativePlanDetails(plan) : plan.packages.map(id => {
       const type = action === "rollback" ? (plan.after[id] ? "恢复" : "撤销安装") :
         action === "uninstall" ? "卸载" : plan.before[id] ? "更新" : "安装";
       const version = plan.after[id] || plan.before[id];
-      return make("li", {}, `${type} ${names[id][0]} ${version}`);
+      return make("li", {}, `${type} ${packageName(id)} ${version}`);
     });
     $("plan").replaceChildren(...details);
     $("review").showModal();
@@ -193,7 +240,34 @@ for (const action of ["install", "uninstall", "rollback"]) {
   }, "正在检查依赖…"));
 }
 
+function nativePlanDetails(plan) {
+  const details = [];
+  for (const entry of plan.entries || []) {
+    details.push(make("li", {}, `${entry.id} ${entry.version || "—"} · slots ${(entry.slots || []).join(", ") || "—"} · ABI ${entry.abi || "—"} · ${entry.profile || "—"}`));
+    const libraries = (entry.libraries || []).map(library => `${library.path} (${library.sha256})`).join("；");
+    if (libraries) details.push(make("li", {}, "库：" + libraries));
+    if (entry.paths?.length) details.push(make("li", {}, "写入：" + entry.paths.join("；")));
+  }
+  if (plan.requiresFoundation) details.push(make("li", {}, "Foundation 要求：" + plan.requiresFoundation));
+  if (plan.registerTrust?.length) details.push(make("li", {}, "登记信任锚：" + plan.registerTrust.join("；")));
+  if (plan.removeTrust?.length) details.push(make("li", {}, "撤回信任锚：" + plan.removeTrust.join("；")));
+  if (plan.writes?.length) details.push(make("li", {}, "事务写入：" + plan.writes.join("；")));
+  return details.length ? details : [make("li", {}, "native 安装计划为空。")] ;
+}
+
+async function showNativeLog(id) {
+  await perform(async () => {
+    const result = await post("native-log", { id });
+    const output = make("pre", { className: "native-log-output" }, result.text || "（无离线日志）");
+    $("plan").replaceChildren(make("li", {}, `离线运行日志：${result.id || id}`), output);
+    $("confirm").hidden = true;
+    $("review").showModal();
+    return "";
+  }, "正在读取离线运行日志…");
+}
+
 $("dismiss").addEventListener("click", () => $("review").close());
+$("review").addEventListener("close", () => { $("confirm").hidden = false; });
 $("confirm").addEventListener("click", () => {
   const plan = pendingPlan;
   $("review").close();

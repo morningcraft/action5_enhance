@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -20,6 +21,7 @@ from manifest import load, namespace, pack
 from sdk_device import SDKDevice
 import capability_manifest as native
 import native_project
+from native_device import NativeDevice
 
 def load_any(path,host_fixture=False):
     try:return load(path)
@@ -107,20 +109,35 @@ def parse():
         verb.add_argument("--public-key",type=Path,required=True)
         verb.add_argument("--signature",type=Path,required=True)
         if action=="install":target(verb)
+        if action=="plan":verb.add_argument("--fixture",type=Path)
         if action=="import-test":verb.add_argument("--fixture",type=Path,required=True)
-    for action in ("status","run","uninstall","recover"):
+    for action in ("status","run","uninstall","recover","rollback"):
         verb=verbs.add_parser(action)
         verb.add_argument("id"); target(verb)
+        verb.add_argument("--native",action="store_true")
+        verb.add_argument("--host-fixture",action="store_true")
+        verb.add_argument("--host-policy",type=Path)
     for verb in (source,bare,signer):verb.add_argument("--host-fixture",action="store_true",help="host harness archive; never accepted on a real camera")
     # Native verification/planning is available before SD3 installation support.
     for action in ("verify","plan","import-test","install"):
         verbs.choices[action].add_argument("--host-fixture",action="store_true")
+    for action in ("install","import-test","plan"):
+        verbs.choices[action].add_argument("--host-policy",type=Path)
+    for action in ("native-state","native-stop","native-trust-remove"):
+        verb=verbs.add_parser(action);verb.add_argument("--fixture",type=Path,required=True)
+        verb.add_argument("--host-fixture",action="store_true")
+        if action=="native-trust-remove":verb.add_argument("fingerprint")
     return parser.parse_args()
 
 
 def main():
     args=parse()
     action=args.action
+    if action in ("native-state","native-stop","native-trust-remove"):
+        host=NativeDevice(args.fixture,host_fixture=args.host_fixture)
+        if action=="native-stop":host.controller.shutdown();return {"stopped":True}
+        if action=="native-trust-remove":return host.remove_trust(args.fingerprint)
+        return host.status()
     if action=="new":return native_project.create(args.id,args.slot,args.output)
     if action=="build":return native_project.build(args.source,args.zig,args.host_fixture)
     if action=="pack":
@@ -140,9 +157,19 @@ def main():
             if action=="verify":return {"verified":True,"manifest":meta}
             is_native="sdk" in meta
             if is_native:
-                if action=="plan":return {"id":tool,"version":meta["version"],"requires":meta["requires"],"manifest":meta,
-                    "service_restart":True,"native_installation_enabled":False,"activation":"requires a new Foundation >=0.5 package and SD3 installer integration"}
-                raise ValueError("native SDK archive verified; native installation/Workbench integration is not enabled until SD3")
+                if action=='plan' and not args.fixture:
+                    return {'id':tool,'manifest':meta,'requires':meta['requires'],'native_installation_enabled':True,
+                            'activation':'offline fixture only; pass --fixture to validate target and trust plan'}
+                if not getattr(args,'fixture',None):raise ValueError('SD3 native transport is offline only; real camera acceptance remains gated')
+                host=NativeDevice(args.fixture,host_fixture=args.host_fixture,host_policy=args.host_policy,
+                                  crypto_library=os.environ.get('A5_CRYPTO_LIBRARY'))
+                if action=='plan':return host.plan('install',tool,archive,args.signature,args.public_key)[0]
+                if action=='import-test':
+                    baseline=host.baseline();installed=host.change('install',tool,archive,args.signature,args.public_key)
+                    try:status=host.status()
+                    finally:removed=host.change('uninstall',tool)
+                    return {'install':installed,'runtime':status,'uninstall':removed,'baseline_unchanged':host.baseline()==baseline}
+                return host.change('install',tool,archive,args.signature,args.public_key)
             if action=="plan":
                 return {"id":tool,"version":meta["version"],"requires":meta["requires"],"manifest":meta,
                         "service_restart":False,"entry_runs_during_install":False}
@@ -157,6 +184,14 @@ def main():
                 return {"install":install,"health":health,"uninstall":removal,
                         "baseline_unchanged":host.baseline()==before}
             return fixture(args.fixture).change(tool,archive) if args.fixture else camera(args.camera,action,tool,archive)
+    if args.native or action=='rollback':
+        if not args.fixture:raise ValueError('SD3 native transport is offline only')
+        host=NativeDevice(args.fixture,host_fixture=args.host_fixture,host_policy=args.host_policy,
+                          crypto_library=os.environ.get('A5_CRYPTO_LIBRARY'))
+        if action=='status':return host.status()
+        if action=='recover':return host.recover()
+        if action in ('uninstall','rollback'):return host.change(action,args.id)
+        raise ValueError('native slots run through Foundation; no arbitrary native entry invocation')
     namespace(args.id)
     if not args.fixture:return camera(args.camera,action,args.id)
     host=fixture(args.fixture)

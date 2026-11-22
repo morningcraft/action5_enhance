@@ -1,16 +1,17 @@
-# SD2 deployment template for a NEW Foundation >=0.5 package only.
-# Not part of the existing 0.4.x layout or signed candidates.
+# SD3 deployment template for a NEW Foundation >=0.5 package only.
+# Packaging this unit never enables or starts it on a host.
 [Unit]
 Description=Action 5 isolated native capability slots
 After=a5-foundation.service
 Wants=a5-foundation.service
 ConditionPathExists=/data/local/a5-2x/active-packages.json
+ConditionPathExists=/run/a5-2x/foundation-status.json
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 -I -B /data/local/a5-2x/foundation/capability_broker.py --trust-dir /data/local/a5-2x/foundation/native-trust
+ExecStart=/usr/bin/python3 -I -B /data/local/a5-2x/foundation/capability_service.py --trust-dir /data/local/a5-2x/foundation/native-trust
 Restart=no
 KillMode=control-group
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=a5-foundation.service

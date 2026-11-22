@@ -50,12 +50,17 @@ class SDKDevice:
     def baseline(self):
         state = read_state(self.root)
         version = tuple(map(int,state.get("foundation",{}).get("version","0.0.0").split(".")))
-        if not MINIMUM <= version < (0,5,0):
-            raise RuntimeError("SDK requires Foundation >=0.4.2,<0.5.0")
+        if not MINIMUM <= version < (0,6,0):
+            raise RuntimeError("SDK requires Foundation >=0.4.2,<0.6.0")
         response = foundation_health(self.root)
         if not response["ready"]:
             raise RuntimeError("Foundation is not ready")
         return response
+
+    def check_dependency(self,doc,baseline):
+        version=tuple(map(int,baseline['packages']['foundation'].split('.')))
+        upper=(0,5,0) if doc.get('requires',{}).get('foundation')=='>=0.4.2,<0.5.0' else (0,6,0)
+        if not MINIMUM<=version<upper:raise RuntimeError('SDK tool Foundation dependency is not satisfied; repackage or uninstall it')
 
     def installed(self, tool, tx):
         marker = f"{namespace(tool)}/installed.json"
@@ -67,7 +72,7 @@ class SDKDevice:
             raise ValueError("SDK installation record differs")
         files = {f"{namespace(tool)}/{name}":current(tx.target(f"{namespace(tool)}/{name}"))
                  for name in NAMES}
-        if any(f is None for f in files.values()) or describe(tool,doc["version"],files) != doc:
+        if any(f is None for f in files.values()) or describe(tool,doc["version"],files,doc.get("requires",{}).get("foundation")) != doc:
             raise ValueError("SDK installed payload differs")
         return doc,{**files,marker:raw}
 
@@ -91,6 +96,7 @@ class SDKDevice:
             else:
                 doc, payload=load(archive)
                 if doc["id"]!=tool:raise ValueError("SDK tool ID does not match plan")
+                self.check_dependency(doc,before)
                 if prior and prior["version"]==doc["version"] and prior!=doc:
                     raise ValueError("change the version before replacing SDK contents")
                 planned={**payload,marker:File(json_bytes(doc),0o600)}
@@ -133,6 +139,7 @@ class SDKDevice:
                 raise RuntimeError("SDK transaction pending")
             doc,_=self.installed(tool,tx)
             if doc is None:raise ValueError("SDK tool is not installed")
+            self.check_dependency(doc,self.baseline())
             # No service start or implicit callback. Only an operator invocation runs an entry.
             output=subprocess.run([sys.executable,"-I","-B","-c",
                 "import sys,runpy; sys.path.insert(0,sys.argv[1]); sys.argv=sys.argv[2:]; runpy.run_path(sys.argv[0],run_name='__main__')",

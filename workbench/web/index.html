@@ -9,7 +9,7 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>1.0.0-rc.6</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
+  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>1.1.0-dev (SD3)</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
   <main class="wrap">
     <div class="intro"><h1>能力包</h1><button id="refresh" type="button">刷新状态</button></div>
     <p id="message" role="status" aria-live="polite" hidden></p>
@@ -33,6 +33,11 @@
       <section class="panel" aria-labelledby="packages-title">
         <header class="panel-head"><h2 id="packages-title">选择安装内容</h2></header>
         <div id="packages"></div>
+        <div id="native-section" hidden>
+          <header class="subhead"><h3>Native 能力包（离线 SDK）</h3><p>仅显示本机导入、验证和运行时状态；不代表真实相机管线能力。</p></header>
+          <div id="native-packages"></div>
+        </div>
+        <p id="selection-hint" class="selection-hint" hidden></p>
         <footer class="panel-foot actions">
           <button id="install" class="primary" type="button" disabled>检查安装方案</button>
           <button id="uninstall" type="button" disabled>检查卸载方案</button>

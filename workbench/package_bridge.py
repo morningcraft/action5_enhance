@@ -3,16 +3,22 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
 sys.path.insert(0, str(ROOT/'foundation/host'))
+sys.path.insert(0,str(ROOT/'foundation/sdk'))
+sys.path.insert(0,str(ROOT/'foundation/runtime'))
 from file_transaction import File, current, durable_write
 from lifecycle import FixtureDevice, check_dependencies, read_state
 from packages import LAYOUTS, PROFILE, json_bytes, load_archive
 from device_host import DeviceHost
+import capability_manifest as native
+from native_device import NativeDevice, pem_key, digest
+from capability_crypto import verify as native_verify
 
 DEFAULTS=('foundation','a5CLI')
 OPTIONAL=('photo-enhance','devtools-ui')
@@ -28,16 +34,19 @@ def metadata(path):
 
 
 class Workbench:
-    def __init__(self, bundles, imports, device):
+    def __init__(self, bundles, imports, device, *, trusted_keys=(), host_fixture=False, host_policy=None):
         self.bundles=bundles
         self.imports=imports
         self.device=device
+        self.trusted_keys=tuple(Path(k) for k in trusted_keys);self.host_fixture=host_fixture;self.host_policy=host_policy
         imports.mkdir(mode=0o700,parents=True,exist_ok=True)
 
     def import_archive(self, filename, trusted_sha, signature):
         if checksum(filename)!=trusted_sha:
             raise ValueError('Archive changed after signature verification')
-        info=metadata(filename)
+        try:info=metadata(filename)
+        except ValueError:
+            return self.import_native(filename,trusted_sha,signature)
         if info['id'] not in OPTIONAL:
             raise ValueError('Only optional capability packages are imported here')
         decoded=base64.b64decode(signature,validate=True)
@@ -49,6 +58,60 @@ class Workbench:
         durable_write(self.imports/(info['id']+'.json'),
                       File(json_bytes({**info,'sha256':trusted_sha}),0o600))
         return info
+
+    def native_device(self):
+        if not isinstance(self.device,FixtureDevice):raise ValueError('SD3 native operations are offline only; camera acceptance is gated')
+        return NativeDevice(self.device.root,host_fixture=self.host_fixture,host_policy=self.host_policy,
+                            crypto_library=os.environ.get('A5_CRYPTO_LIBRARY'))
+
+    def native_source(self,package):
+        native.identifier(package)
+        index=current(self.imports/('native-'+package+'.json'))
+        if index is None:raise ValueError('import the native capability first')
+        info=json.loads(index.data);sha=info['sha256']
+        if not isinstance(sha,str) or len(sha)!=64 or any(c not in 'abcdef0123456789' for c in sha):raise ValueError('invalid native import digest')
+        path=self.imports/(sha+'.tar.gz');signature=path.with_suffix('.gz.sig');key=path.with_suffix('.gz.pem')
+        if checksum(path)!=sha:raise ValueError('native import changed')
+        pem=pem_key(key.read_bytes())
+        if not any(pem_key(k.read_bytes())==pem for k in self.trusted_keys):raise ValueError('native signing key is no longer trusted by this Workbench')
+        entry,_=self.native_device().signed(path,signature,key)
+        if entry['manifest']['id']!=package:raise ValueError('native import identity differs')
+        return entry['manifest'],path,signature,key
+
+    def native_available(self):
+        output={}
+        for marker in sorted(self.imports.glob('native-*.json')):
+            package=marker.stem[len('native-'):]
+            output[package]=self.native_source(package)[0]
+        return output
+
+    def import_native(self,filename,sha,signature):
+        target=self.native_device();target.baseline()
+        raw=filename.read_bytes();sig=base64.b64decode(signature,validate=True)
+        approved=None
+        for candidate in self.trusted_keys:
+            pem=pem_key(candidate.read_bytes())
+            try:native_verify(raw,sig,pem,target.crypto);approved=pem;break
+            except ValueError:continue
+        if approved is None:raise ValueError('native signature is not approved by an operator trust anchor')
+        doc,_=native.archive_bytes(raw,self.host_fixture)
+        dest=self.imports/(sha+'.tar.gz')
+        for path,file in ((dest,File(raw,0o600)),(dest.with_suffix('.gz.sig'),File(sig,0o600)),(dest.with_suffix('.gz.pem'),File(approved,0o600))):
+            durable_write(path,file)
+        durable_write(self.imports/('native-'+doc['id']+'.json'),File(json_bytes({'id':doc['id'],'sha256':sha,'key_sha256':digest(approved)}),0o600))
+        return doc
+
+    def native_state(self):
+        if not isinstance(self.device,FixtureDevice):return {'supported':False,'installed':{},'available':{},'pending':False,'error':'SD3 native operations are offline only'}
+        target=self.native_device()
+        supported=False;error=None
+        try:target.baseline(recovery=True);supported=True
+        except (ValueError,RuntimeError) as exc:error=str(exc)
+        try:
+            state=target.status();available=self.native_available()
+        except (ValueError,RuntimeError,OSError) as exc:
+            state={'installed':{},'pending':target.pending.exists(),'runtime':{},'trust':[]};available={};error=str(exc);supported=False
+        return {**state,'supported':supported,'available':available,'error':error}
 
     def available(self):
         release=json.loads((self.bundles/'build.json').read_bytes())
@@ -90,6 +153,13 @@ class Workbench:
         return self.device.state()
 
     def plan(self, action, selected):
+        if isinstance(selected,list) and len(selected)==1 and isinstance(selected[0],str) and selected[0] not in LAYOUTS:
+            package=selected[0];target=self.native_device()
+            if action=='install':
+                _,path,signature,key=self.native_source(package)
+                detail,_=target.plan(action,package,path,signature,key)
+            else:detail,_=target.plan(action,package)
+            return detail,()
         if (not isinstance(selected,list) or not selected or len(selected)!=len(set(selected)) or
                 any(x not in LAYOUTS for x in selected)):
             raise ValueError('Select at least one known package')
@@ -104,15 +174,23 @@ class Workbench:
             if any(key not in available for key in selected):
                 raise ValueError('Import the selected package first')
             proposed.update({key:available[key][0]['version'] for key in selected})
-            foundation=tuple(map(int, proposed.get('foundation','0.0.0').split('.')))
-            if ((any(key!='foundation' for key in selected) and 'foundation' not in proposed) or
-                    ('devtools-ui' in proposed and foundation<(0,4,2))):
-                if 'foundation' not in selected: selected.insert(0,'foundation')
-                proposed['foundation']=available['foundation'][0]['version']
-            if 'devtools-ui' in proposed and 'photo-enhance' in proposed and tuple(map(int,proposed['photo-enhance'].split('.')))<(0,4,1):
-                if 'photo-enhance' not in available:
-                    raise ValueError('Import photo-enhance 0.4.1 or newer before adding devtools-ui to this camera')
-                if 'photo-enhance' not in selected: selected.append('photo-enhance')
+            def number(v):return tuple(map(int,v.split('.')))
+            foundation=number(proposed.get('foundation','0.0.0'))
+            needs05=any(key!='foundation' and number(proposed[key])>=(0,5,0) for key in selected)
+            minimum=(0,5,0) if needs05 else (0,4,2) if 'devtools-ui' in proposed else (0,4,1) if 'photo-enhance' in proposed else (0,4,0)
+            if foundation<minimum:
+                if 'foundation' not in selected:selected.insert(0,'foundation')
+                proposed['foundation']=available['foundation'][0]['version'];foundation=number(proposed['foundation'])
+            if (0,5,0)<=foundation<(0,6,0):
+                for key in tuple(proposed):
+                    if key=='foundation' or number(proposed[key])>=(0,5,0):continue
+                    if key not in available or number(available[key][0]['version'])<(0,5,0):
+                        raise ValueError('Import '+key+' 0.5.0 or newer before upgrading Foundation')
+                    if key not in selected:selected.append(key)
+                    proposed[key]=available[key][0]['version']
+            if 'devtools-ui' in proposed and 'photo-enhance' in proposed and number(proposed['photo-enhance'])<(0,4,1):
+                if 'photo-enhance' not in available:raise ValueError('Import photo-enhance 0.4.1 or newer before adding devtools-ui to this camera')
+                if 'photo-enhance' not in selected:selected.append('photo-enhance')
                 proposed['photo-enhance']=available['photo-enhance'][0]['version']
         elif action=='rollback':
             rollback = self.device.rollback_plan(selected)
@@ -141,6 +219,12 @@ class Workbench:
         plan,archives=self.plan(request['action'],request['packages'])
         if plan['token']!=request.get('token'):
             raise RuntimeError('Package plan changed; review and confirm again')
+        if plan.get('domain')=='native':
+            package=plan['packages'][0];target=self.native_device()
+            if plan['action']=='install':
+                _,path,signature,key=self.native_source(package)
+                return target.change('install',package,path,signature,key,token=request['token'])
+            return target.change(plan['action'],package,token=request['token'])
         if isinstance(self.device,FixtureDevice):
             return self.device.change(install=archives,
                 remove=plan['packages'] if plan['action']=='uninstall' else (),
@@ -155,11 +239,11 @@ def command(args):
         device=FixtureDevice(args.fixture)
     else:
         device=DeviceHost(args.camera)
-    app=Workbench(args.bundles,args.imports,device)
-    request=json.load(sys.stdin) if args.action in ('import','plan','apply','engineering') else {}
+    app=Workbench(args.bundles,args.imports,device,trusted_keys=args.trust_key,host_fixture=args.native_host_fixture,host_policy=args.native_policy)
+    request=json.load(sys.stdin) if args.action in ('import','plan','apply','engineering','native-log') else {}
     if args.action=='state':
         return {'protocol':2,'profile':PROFILE,'mode':'fixture' if args.fixture else 'camera',**app.state(),
-                'available':{k:v[0] for k,v in app.available().items()}}
+                'available':{k:v[0] for k,v in app.available().items()},'native':app.native_state()}
     if args.action=='import':
         return app.import_archive(Path(request['file']),request['sha256'],request['signature'])
     if args.action=='plan':
@@ -173,7 +257,10 @@ def command(args):
         if args.fixture:
             return {'enabled':device.engineering(enabled)}
         return device.operation('engineering',app.state()['installed'],enabled=enabled)
+    if args.action=='native-log':return app.native_device().log(request['id'])
+    if args.action=='native-stop':app.native_device().controller.shutdown();return {'stopped':True}
     if args.action=='recover':
+        if args.fixture and app.native_device().pending.exists():return app.native_device().recover()
         return device.recover() if args.fixture else device.operation('recover',app.state()['installed'])
     raise ValueError('Unknown bridge action')
 
@@ -185,6 +272,9 @@ def main():
     target.add_argument('--camera')
     parser.add_argument('--bundles',type=Path,required=True)
     parser.add_argument('--imports',type=Path,required=True)
+    parser.add_argument('--trust-key',type=Path,action='append',default=[])
+    parser.add_argument('--native-host-fixture',action='store_true')
+    parser.add_argument('--native-policy',type=Path)
     parser.add_argument('action')
     try:
         result={'ok':True,'result':command(parser.parse_args())}
