@@ -2,7 +2,7 @@
 
 ## 2026-11-22 SD4离线与新签名候选
 
-当前源码四包0.5.1、Workbench候选目标1.1.0-rc.1；适配器/页面模型/preview-marker离线基础已实现。长期项目Ed25519身份已创建，公开身份在release/keys，私钥仓外受限存储。候选将绑定完整源码快照与原M6四包回滚包；正式签名不代表目标运行已验。新基线release/native-sdk-baseline-0.5.1.json；旧0.5.0与日常0.4/rc.5/rc.6不变。
+当前源码四包0.5.1、Workbench候选目标1.1.0-rc.1；适配器/页面模型/preview-marker离线基础已实现。长期项目Ed25519身份已创建，公开身份在release/keys，私钥仓外受限存储。候选已绑定完整源码快照与原M6四包回滚包；正式签名不代表目标运行已验。新基线release/native-sdk-baseline-0.5.1.json；旧0.5.0与日常0.4/rc.5/rc.6不变。
 
 实验机不动，真实入口及adapter策略关闭；默认应用只进离线预览。完整边界见[SD4合同](foundation/sdk/SD4_OFFLINE.md)。候选最终签名/资源/Source重建与回滚回执以研究仓SD4证据为准，不能把旧阶段“待SD4接口”当最新代码状态。
 
@@ -66,3 +66,12 @@ M0–M1独立仓/默认组合、M2照片包、M3工程包/Workbench、M4知识�
 完整合同及限制见[SD2运行时](foundation/sdk/NATIVE_RUNTIME.md)；[实施进度](foundation/sdk/PLAN.md#12-sd2-当前进度2026-11-20)。SD3需制作新Foundation 0.5载荷并接安装事务/信任锚/Workbench、处理旧tool依赖。实际管线适配器/GUI页面桥、目标Linux策略/libcrypto/预算与取景示例待后续验收。源码快照没有重建，rc.5/rc.6不包含SD2。
 
 SD2验证：主244项发现/230通过/14便携条件跳过，CLI34通过；新增34项native用例，知识库24页/181链接；四包源码重建逐归档一致，70份冻结文件摘要未变。详见[回执](../action_reverse/action5/notes/evidence/2026-11-20_sdk_sd2/RESULT.md)。
+
+
+## SD4最终候选回执（2026-11-22）
+
+`dist/sd4/Action5-1.1.0-rc.1`已生成并以长期项目身份正式签名，key_id `a3c603a148bff6a7`。32件工件/685项递归内容扫描和独立公钥验签通过，15项负向拒绝通过（深度测试使用独立临时身份，未用项目私钥签篡改数据）。SourceZip冻结`4412b554e018aa42dda1ba895b1663c912e3ee5a`，另目录从源码重建四包逐归档相同。
+
+主298发现/284通过/14便携条件跳过、CLI34通过；签名成品Workbench默认包验签及native浏览器流程通过。从候选源码执行旧0.4→新0.5.1→真实宿主worker示例安装/按包回退/卸载→四包降级中断恢复→精确旧账本还原，模拟LUT/设置/媒体保持。
+
+未操作实验机、未公开发布；macOS DeveloperID/公证和所有目标环境/真实界面/影像预算仍未验，adapter gate/真机入口关闭。当前状态后补文档不改已签SourceZip冻结提交。[完整回执](../action_reverse/action5/notes/evidence/2026-11-22_sdk_sd4_offline/RESULT.md)。

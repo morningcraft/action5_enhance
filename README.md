@@ -1,6 +1,6 @@
 # Action 5 Enhance
 
-**新候选目标：Workbench1.1.0-rc.1 / 四包0.5.1。** SD4适配器、GUI数据模型与preview-marker已做离线验证，使用项目长期Ed25519身份签包/清单；真机适配开关保持关闭，应用默认离线预览。日常实验机与下方旧rc.5/rc.6保持原状，未公开发布。[SD4边界](foundation/sdk/SD4_OFFLINE.md) · [签名](release/SIGNING.md) · [回滚](release/ROLLBACK_PLAN.md)。
+**新本地候选：Workbench1.1.0-rc.1 / 四包0.5.1。** SD4适配器、GUI数据模型与preview-marker已做离线验证，使用项目长期Ed25519身份签包/清单；真机适配开关保持关闭，应用默认离线预览。日常实验机与下方旧rc.5/rc.6保持原状，未公开发布。[SD4边界](foundation/sdk/SD4_OFFLINE.md) · [签名](release/SIGNING.md) · [回滚](release/ROLLBACK_PLAN.md)。
 
 
 当前本地候选为 **Workbench 1.0.0-rc.6**（M0–M6 的安装生命周期基线 + 本机新增的设备准备/零依赖便携包装），尚未公开发布、尚未用 EDL 做过真机验收。详见[当前状态](CURRENT_STATE.md)和[候选使用说明](release/QUICKSTART.md)。
