@@ -23,6 +23,7 @@ import time
 from capability_manifest import (ABI, BASE, PROFILE, SLOTS, MAX_ARCHIVE, archive_bytes,
                                  canonical, decode, identifier, validate, REGISTRY, registry)
 from capability_crypto import verify
+from capability_gui import GuiPageBridge, SCHEMA as GUI_SCHEMA
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_PACKAGES = 8
@@ -110,7 +111,7 @@ class Executor:
             os.set_blocking(self.process.stdin.fileno(),False);os.set_blocking(self.process.stdout.fileno(),False)
             self.selector.register(self.process.stdout,selectors.EVENT_READ)
             response=self.exchange({'id':doc['id'],'version':doc['version'],'slots':doc['sdk']['slots'],
-                'libraries':libraries,'policy':str(policy),'parent_pid':os.getpid()},time.monotonic()+startup_seconds)
+                'libraries':libraries,'policy':str(policy),'parent_pid':os.getpid(),'gui_model':doc['sdk'].get('gui_model')},time.monotonic()+startup_seconds)
             if response.get('ready') is not True or response.get('slots')!=sorted(doc['sdk']['slots']):
                 raise WorkerError(response.get('error','native worker did not become ready'))
             self.policy=response['policy']
@@ -205,6 +206,7 @@ class SlotManager:
         if len(self.trusted_keys)>8:raise ValueError('too many native trust anchors')
         self.events=queue.Queue(maxsize=64);self.cleanup=queue.SimpleQueue()
         self.writer=None;self.stop_writer=threading.Event();self._last_log={};self._last_summary=0
+        self.gui=GuiPageBridge({})
         self._public={'schema':'a5-native-slots/v1','enabled':False,'packages':{}}
 
     def status(self):return copy.deepcopy(self._public)
@@ -333,7 +335,9 @@ class SlotManager:
                             'failures':0,'calls':0,'successes':0,'last_error':None}
                         self.records[package]=record
                         try:
-                            payload,digest=self._approved(package,doc,state['native'][package]);record['slots']=doc['sdk']['slots'];record['archive_sha256']=digest
+                            minimum=(0,5,1) if doc['requires']['foundation']=='>=0.5.1,<0.6.0' else (0,5,0)
+                            if tuple(map(int,state['packages']['foundation']['version'].split('.')))<minimum:raise ValueError('native extension requires Foundation >=0.5.1')
+                            payload,digest=self._approved(package,doc,state['native'][package]);record['gui_model']=doc['sdk'].get('gui_model');record['slots']=doc['sdk']['slots'];record['archive_sha256']=digest
                             old=self.previous.get(package,{})
                             if old.get('fused') and old.get('archive_sha256')==digest:
                                 record.update(fused=True,last_error='package remains fused in this boot');continue
@@ -343,6 +347,7 @@ class SlotManager:
                             record['last_error']=str(error)[:256]
                             if isinstance(error,(TimeoutError,WorkerError)):record['fused']=True
                         self._queue((package,'loaded' if record['loaded'] else 'load rejected: '+str(record['last_error'])))
+                    self.gui=GuiPageBridge({k:r['archive_sha256'] for k,r in self.records.items() if r.get('gui_model')})
                 except Exception as error:
                     self.global_error=str(error)[:256]
                 finally:
@@ -362,6 +367,7 @@ class SlotManager:
         record=self.records[package];record['failures']+=1;record['last_error']=str(error)[:256]
         if severe or record['failures']>=3:
             record.update(fused=True,loaded=False)
+            if package in self.gui.bindings:self.gui.remove(package)
             executor=self.executors.pop(package,None)
             if executor:
                 executor.abort();self.cleanup.put(executor)
@@ -382,11 +388,11 @@ class SlotManager:
         if slot not in SLOTS:return fallback('unknown slot')
         if self.closed or not self.ready.is_set() or not self.enabled:return fallback('native runtime not ready or disabled')
         if not self.gate.acquire(False):return fallback('native dispatch busy')
-        started=time.monotonic();deadline=started+SLOTS[slot][2]/1000
+        started=time.monotonic();deadline=started+(20 if slot=='gui-page' and isinstance(request.get('gui_model'),dict) and request['gui_model'].get('kind')=='event' else SLOTS[slot][2])/1000
         applied=[];current=original
         try:
-            packet={k:v for k,v in request.items() if k in {'width','height','mode','capacity','pixel_format','metadata','name','input','package_id'}};packet['slot']=slot
-            package_filter=packet.get('package_id') if slot=='gui-page' else None
+            packet={k:v for k,v in request.items() if k in {'width','height','mode','capacity','pixel_format','metadata','name','input','package_id','gui_model'}};packet['slot']=slot
+            package_filter=packet.get('package_id') if slot in ('gui-page','device-command') else None
             if package_filter is not None:identifier(package_filter)
             if slot in ('jpeg-return','preview-frame','photo-geometry'):
                 w,h=packet.get('width'),packet.get('height')
@@ -408,16 +414,28 @@ class SlotManager:
                 packet.pop('stock',None)
             elif slot=='device-command':
                 if not isinstance(packet.get('name'),str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}',packet['name']):return fallback('invalid device command')
-                packet['input']=json.dumps(packet.get('input',{}),separators=(',',':'))
+                packet['input']=json.dumps(packet.get('input',{}),separators=(',',':'),ensure_ascii=False,allow_nan=False)
                 if len(packet['input'].encode())>16384:return fallback('command input exceeds limit')
                 packet.pop('stock_result',None)
+            if slot=='gui-page' and 'gui_model' in packet:
+                model_request=packet['gui_model']
+                if not package_filter or not isinstance(model_request,dict) or model_request.get('schema')!=GUI_SCHEMA:return fallback('invalid GUI model request')
+                if not self.records.get(package_filter,{}).get('gui_model'):return fallback('GUI model extension is unavailable')
+                if model_request.get('kind')=='init':
+                    if set(model_request)!={'schema','kind'}:return fallback('invalid GUI initialization')
+                elif model_request.get('kind')=='event':
+                    required={'schema','kind','page_id','control_id','event','revision','generation'}
+                    if set(model_request)-{'value'}!=required or type(model_request['revision']) is not int or not isinstance(model_request['generation'],str):return fallback('invalid GUI event')
+                    packet['gui_model']=self.gui.event_request(package_filter,model_request['page_id'],model_request['control_id'],model_request['event'],model_request.get('value'),model_request['revision'],model_request['generation'])
+                else:return fallback('unknown GUI model action')
+            if len(canonical(packet))>MAX_CONTROL:return fallback('slot request exceeds control protocol budget')
             for package,record in sorted(self.records.items()):
                 if not record['loaded'] or record['fused'] or slot not in record['slots'] or (package_filter is not None and package!=package_filter):continue
                 if time.monotonic()>=deadline:return fallback('aggregate slot budget exhausted')
                 executor=self.executors[package];record['calls']+=1
                 if slot in ('jpeg-return','preview-frame'):
                     executor.input[:len(current)]=current;packet['size']=len(current)
-                if slot=='gui-page':packet={'slot':slot,'package_id':package}
+                if slot=='gui-page':packet={**({'gui_model':packet['gui_model']} if 'gui_model' in packet else {}),'slot':slot,'package_id':package}
                 try:
                     reply=executor.exchange(packet,deadline)
                     if type(reply.get('rc')) is not int:raise WorkerError('invalid native return code')
@@ -446,12 +464,18 @@ class SlotManager:
                         if not isinstance(current,dict):raise WorkerError('native command must return a JSON object')
                         applied.append(package)
                     else:
-                        current=result;applied.append(package)
+                        if 'gui_model' in packet:
+                            try:current=self.gui.mount(package,result['model'],packet['gui_model'].get('revision'),deadline=deadline)
+                            except (ValueError,KeyError,TypeError) as error:raise WorkerError('invalid GUI model reply: '+str(error)) from error
+                        else:current=result
+                        applied.append(package)
                     record.update(failures=0,last_error=None);record['successes']+=1
                 except Exception as error:
                     self._failure(package,error,severe=isinstance(error,(TimeoutError,WorkerError,BrokenPipeError)))
                     return fallback('native slot failed or timed out')
-            if time.monotonic()>deadline:return fallback('aggregate slot budget exceeded')
+            if time.monotonic()>deadline:
+                if slot=='gui-page' and applied and 'gui_model' in packet:self._failure(applied[0],TimeoutError('GUI reply missed its deadline'),severe=True)
+                return fallback('aggregate slot budget exceeded')
             if time.monotonic()-self._last_summary>=1:
                 self._last_summary=time.monotonic();self._queue()
             else:self._snapshot()
@@ -473,5 +497,6 @@ class SlotManager:
         with self.gate:
             for executor in self.executors.values():executor.close()
             self.executors.clear()
+            for package in self.gui.bindings:self.gui.remove(package)
             for record in self.records.values():record['loaded']=False
             if self.writer:self.flush();self.stop_writer.set();self.writer.join(2)

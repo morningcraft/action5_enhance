@@ -64,3 +64,8 @@ installed.json保存工具manifest与注册，mode0600；run会再次核对已�
 [SDK使用](../../foundation/sdk/README.md) · [打包schema](../../foundation/sdk/manifest.py) · [事务/运行](../../foundation/sdk/sdk_device.py) · [健康API](../../foundation/sdk/a5_sdk.py)
 
 [a5ext](../../tools/a5ext) · [示例](../../examples/example-health/README.md) · [native计划](../../foundation/sdk/PLAN.md) · [离线用例](../../tests/test_sdk.py) · [证据](../EVIDENCE/README.md)
+
+
+## SD4离线补充（2026-11-22）
+
+当前源码四包0.5.1，预备Workbench1.1.0-rc.1项目签名候选。已有JPEG/显示copy边界适配（默认OFF）、可选GUI JSON模型桥/20ms事件与generation隔离、typed a5CLI定向命令及preview-marker基础；原ABI1不变。尚未做目标Linux/原厂GUI renderer/实际角标与影像预算验收。见[SD4接口](../../foundation/sdk/SD4_OFFLINE.md)、[签名身份](../../release/SIGNING.md)、[回滚方案](../../release/ROLLBACK_PLAN.md)。本轮不升级实验机、不发布。

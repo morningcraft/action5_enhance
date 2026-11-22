@@ -23,7 +23,7 @@ RESERVED = {'foundation', 'photo-enhance', 'devtools-ui', 'a5CLI', 'c5', 'sdk'}
 
 
 def canonical(value):
-    return (json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False) + '\n').encode()
+    return (json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False) + '\n').encode()
 
 
 def _pairs(rows):
@@ -36,7 +36,7 @@ def _pairs(rows):
 
 
 def decode(data):
-    return json.loads(data, object_pairs_hook=_pairs)
+    return json.loads(data, object_pairs_hook=_pairs,parse_constant=lambda value: (_ for _ in ()).throw(ValueError('non-finite JSON number')))
 
 
 def identifier(value):
@@ -67,13 +67,15 @@ def validate(doc, fixture=False):
     if (type(doc['schema']) is not int or doc['schema'] != 2 or type(doc['protocol']) is not int or
             doc['protocol'] != 2 or doc['kind'] != 'capability' or doc['profile'] != PROFILE or doc['channel'] != channel):
         raise ValueError('unsupported native manifest schema/profile/channel')
-    if doc['requires'] != {'foundation': '>=0.5.0,<0.6.0'}:
+    if doc['requires'] not in ({'foundation':'>=0.5.0,<0.6.0'},{'foundation':'>=0.5.1,<0.6.0'}):
         raise ValueError('native capability requires Foundation >=0.5.0,<0.6.0')
     sdk = doc['sdk']
-    if not isinstance(sdk, dict) or set(sdk) != {'api', 'abi', 'profile', 'slots', 'libraries'}:
+    if not isinstance(sdk, dict) or set(sdk)-{'gui_model'} != {'api', 'abi', 'profile', 'slots', 'libraries'}:
         raise ValueError('native sdk fields differ')
     if sdk['api'] != API or type(sdk['abi']) is not int or sdk['abi'] != ABI or sdk['profile'] != PROFILE:
         raise ValueError('unsupported native SDK ABI/profile')
+    if 'gui_model' in sdk and (sdk['gui_model']!='a5-gui-model/v1' or 'gui-page' not in sdk['slots'] or doc['requires']!={'foundation':'>=0.5.1,<0.6.0'}):
+        raise ValueError('GUI model extension requires its declared slot and Foundation >=0.5.1')
     slots = sdk['slots']; libs = sdk['libraries']
     if (not isinstance(slots, list) or not slots or any(not isinstance(s, str) or s not in SLOTS for s in slots)
             or len(set(slots)) != len(slots)):
@@ -162,7 +164,7 @@ def archive_bytes(data, fixture=False):
 def pack(source, output, fixture=False):
     source = Path(source).resolve(strict=True)
     spec = decode((source / 'capability.json').read_bytes())
-    if set(spec) != {'id', 'version', 'kind', 'api', 'abi', 'slots', 'library', 'entry'}:
+    if set(spec)-{'gui_model'} != {'id', 'version', 'kind', 'api', 'abi', 'slots', 'library', 'entry'}:
         raise ValueError('unsupported native source descriptor')
     if spec['kind'] != 'native-capability' or spec['api'] != API or type(spec['abi']) is not int or spec['abi'] != ABI:
         raise ValueError('unsupported native source API')
@@ -177,6 +179,8 @@ def pack(source, output, fixture=False):
            'requires': {'foundation': '>=0.5.0,<0.6.0'},
            'sdk': {'api': API, 'abi': ABI, 'slots': spec['slots'], 'libraries': [name], 'profile': PROFILE},
            'files': [{'path': member, 'mode': 0o644, 'sha256': hashlib.sha256(payload).hexdigest()}]}
+    if 'gui_model' in spec:
+        doc['sdk']['gui_model']=spec['gui_model'];doc['requires']={'foundation':'>=0.5.1,<0.6.0'}
     validate(doc, fixture)
     with Path(output).open('xb') as raw, gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as zipped:
         with tarfile.open(fileobj=zipped, mode='w', format=tarfile.USTAR_FORMAT) as archive:

@@ -41,6 +41,7 @@ static int transfer(int fd,void *data,size_t size,int writing,uint64_t deadline)
 A5FoundationSession *a5_foundation_open(const char *path){
  struct stat st;if(!path||strlen(path)>=sizeof(((struct sockaddr_un*)0)->sun_path)||lstat(path,&st)||!S_ISSOCK(st.st_mode)||st.st_uid!=geteuid()||(st.st_mode&0777)!=0600)return NULL;
  int fd=socket(AF_UNIX,SOCK_STREAM,0);if(fd<0)return NULL;
+ if(fcntl(fd,F_SETFD,FD_CLOEXEC)){close(fd);return NULL;}
  struct sockaddr_un addr={0};addr.sun_family=AF_UNIX;strcpy(addr.sun_path,path);
  fcntl(fd,F_SETFL,fcntl(fd,F_GETFL)|O_NONBLOCK);
  if(connect(fd,(struct sockaddr*)&addr,sizeof(addr))){
@@ -91,12 +92,13 @@ int a5_foundation_preview(A5FoundationSession *s,A5PreviewRequest *r){
  struct Message m={.slot=2,.width=r->width,.height=r->height,.format=r->pixel_format,.size=(uint32_t)r->size,.capacity=(uint32_t)r->out_capacity};struct Reply out={0};
  int rc=invoke(s,&m,r->data,NULL,NULL,&out,r->out,8);if(!rc&&out.size)r->out_size=out.size;return rc;
 }
-int a5_foundation_jpeg(A5FoundationSession *s,A5JpegRequest *r){
+int a5_foundation_jpeg_budget(A5FoundationSession *s,A5JpegRequest *r,unsigned ms){
+ if(r)r->out_size=0;if(!ms||ms>80)return A5_EINVAL;
  if(!r||r->abi!=1)return A5_EINVAL;r->out_size=0;
  if(!r->data||r->size>LIMIT||r->out_capacity>LIMIT||(!r->out&&r->out_capacity)||overlap(r->data,r->size,r->out,r->out_capacity))return A5_EINVAL;
  size_t meta=r->metadata_json?strnlen(r->metadata_json,16385):0;if(meta>16384)return A5_ESIZE;
  struct Message m={.slot=1,.width=r->width,.height=r->height,.size=(uint32_t)r->size,.capacity=(uint32_t)r->out_capacity,.meta_size=(uint32_t)meta};struct Reply out={0};
- int rc=invoke(s,&m,r->data,NULL,r->metadata_json,&out,r->out,80);if(!rc&&out.size)r->out_size=out.size;return rc;
+ int rc=invoke(s,&m,r->data,NULL,r->metadata_json,&out,r->out,ms);if(!rc&&out.size)r->out_size=out.size;return rc;
 }
 int a5_foundation_geometry(A5FoundationSession *s,const A5GeometryRequest *r,A5GeometryResult *result){
  if(!r||!result||r->abi!=1||result->abi!=1)return A5_EINVAL;
@@ -117,4 +119,12 @@ int a5_foundation_gui(A5FoundationSession *s,const A5GuiContext *context){
  size_t count=strnlen(context->package_id,49);if(!count||count>48)return A5_EINVAL;
  struct Message m={.slot=4,.name_size=(uint32_t)count};struct Reply out={0};
  return invoke(s,&m,NULL,context->package_id,NULL,&out,NULL,100);
+}
+
+int a5_foundation_jpeg(A5FoundationSession *s,A5JpegRequest *r){return a5_foundation_jpeg_budget(s,r,80);}
+int a5_foundation_gui_model(A5FoundationSession *s,const char *package,const char *input,char *output,size_t capacity,int event){
+ if(!package||!input||!output||!capacity||capacity>32768||(event!=0&&event!=1))return A5_EINVAL;
+ size_t n=strnlen(package,49),meta=strnlen(input,16385);if(!n||n>48||meta>16384)return A5_ESIZE;
+ struct Message m={.slot=4,.mode=event?2:1,.capacity=(uint32_t)(capacity-1),.name_size=(uint32_t)n,.meta_size=(uint32_t)meta};struct Reply out={0};
+ int rc=invoke(s,&m,NULL,package,input,&out,output,event?20:100);if(!rc)output[out.size]=0;return rc;
 }

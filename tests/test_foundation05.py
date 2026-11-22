@@ -73,7 +73,7 @@ class Foundation05Tests(unittest.TestCase):
         payload = {name: File(('fixture:' + name).encode(), mode) for name, mode in FOUNDATION.items()}
         with tempfile.TemporaryDirectory(prefix='a5-foundation05-') as folder:
             archive = Path(folder) / 'foundation.tar.gz'
-            manifest = build_archive(archive, 'foundation', '0.5.0', payload)
+            manifest = build_archive(archive, 'foundation', '0.5.1', payload)
             loaded, files = load_archive(archive)
         self.assertEqual(loaded, manifest)
         self.assertEqual(set(files), set(FOUNDATION))

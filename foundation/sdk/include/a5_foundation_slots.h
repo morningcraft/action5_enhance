@@ -16,8 +16,10 @@ int a5_foundation_preview(A5FoundationSession *, A5PreviewRequest *);
 int a5_foundation_geometry(A5FoundationSession *, const A5GeometryRequest *, A5GeometryResult *);
 int a5_foundation_command(A5FoundationSession *, const char *, const char *, char *, size_t);
 int a5_foundation_gui(A5FoundationSession *, const A5GuiContext *);
-/* GUI registration still needs an owned-page transport, not foreign pointers.
- * No opaque GUI address is sent to a worker. */
+int a5_foundation_jpeg_budget(A5FoundationSession *, A5JpegRequest *, unsigned milliseconds);
+int a5_foundation_gui_model(A5FoundationSession *, const char *package_id, const char *input_json,
+                            char *output_json, size_t output_capacity, int is_event);
+/* GUI models are bounded data only. No opaque GUI address reaches a worker. */
 #ifdef __cplusplus
 }
 #endif

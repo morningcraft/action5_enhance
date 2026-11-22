@@ -25,7 +25,7 @@ mkdir -p "$out"
 "$zig" cc ${A5_STRIP_DEBUG:+-g0} ${A5_STRIP_DEBUG:+-Wl,--strip-debug} -target aarch64-linux-gnu -shared -fPIC -O2 -Wall -Wextra -mbranch-protection=standard \
   -I"$base" "$here/native_jpeg_probe.c" "$here/photo_features.c" "$here/lut_catalog.c" "$here/roi_copy.c" "$base/nv12_frame.c" -ldl -pthread -o "$out/liba5_2x_native.so"
 "$zig" cc ${A5_STRIP_DEBUG:+-g0} ${A5_STRIP_DEBUG:+-Wl,--strip-debug} -target aarch64-linux-gnu -shared -fPIC -O2 -Wall -Wextra -mbranch-protection=standard \
-  -I"$base" "$here/camera_hook.c" "$here/preview_hook.c" "$here/metadata_hook.c" "$here/dng_preview_metadata.c" "$here/photo_lut_metadata.c" "$here/jpeg_return.c" "$here/encoder.c" "$here/photo_features.c" \
+  -I"$base" -I"$common/../sdk/include" "$here/sdk_bridge.c" "$here/camera_hook.c" "$here/preview_hook.c" "$here/metadata_hook.c" "$here/dng_preview_metadata.c" "$here/photo_lut_metadata.c" "$here/jpeg_return.c" "$here/encoder.c" "$here/photo_features.c" \
   "$base/jpeg_packet.c" "$base/nv12_frame.c" "$here/lut_catalog.c" \
   -DA5_LIVEVIEW_PERSISTENT "$here/../liveview_lut/lv_hook.c" "$here/../liveview_lut/preview_processor.c" \
   ${a5_preview_trial_flags[@]+"${a5_preview_trial_flags[@]}"} \

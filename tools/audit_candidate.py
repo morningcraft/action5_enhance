@@ -73,6 +73,9 @@ def known_elf(packages):
                 if data.startswith(b'\x7fELF'):
                     sha=hashlib.sha256(data).hexdigest()
                     output[sha]={'package':archive.name,'member':file.name,**inventory(data)}
-    if len(output)!=8:
-        raise ValueError('expected eight built ARM64 binaries in the four-package baseline')
+    metadata=json.loads((Path(packages)/'build.json').read_bytes())
+    sdk=any(name.startswith('a5-foundation-0.5.') for name in metadata.get('artifacts',{}))
+    expected=10 if sdk else 8
+    if len(output)!=expected:
+        raise ValueError(f'expected {expected} built ARM64 binaries in the four-package baseline')
     return output

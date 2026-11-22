@@ -58,7 +58,7 @@ def check_dependencies(packages):
     for capability, minimum in (('a5CLI', (0, 4, 0)), ('photo-enhance', (0, 4, 1)), ('devtools-ui', (0, 4, 2))):
         if capability not in packages:continue
         generation=tuple(map(int,packages[capability]['version'].split('.')))
-        lower,upper=((0,5,0),(0,6,0)) if generation>=(0,5,0) else (minimum,(0,5,0))
+        lower,upper=((0,5,1),(0,6,0)) if generation>=(0,5,1) else ((0,5,0),(0,6,0)) if generation>=(0,5,0) else (minimum,(0,5,0))
         if not lower <= version < upper:
             raise ValueError(f'{capability} requires Foundation >={".".join(map(str,lower))},<{".".join(map(str,upper))}')
 

@@ -39,6 +39,15 @@ def create(package,slot,output):
         unused={'jpeg-return':['request','error','error_size'],'preview-frame':['request','error','error_size'],
                 'gui-page':['request','error','error_size'],'device-command':['name','input','output','capacity','error','error_size']}[slot]
         source+=''.join('(void)'+n+';\n' for n in unused)+'return A5_ENOSYS;\n}\n'
+    if slot=='gui-page':
+        descriptor['gui_model']='a5-gui-model/v1'
+        (output/'capability.json').write_bytes(canonical(descriptor))
+        shutil.copyfile(ROOT/'foundation/sdk/include/a5_gui_model.h',output/'include/a5_gui_model.h')
+        model=canonical({'schema':'a5-gui-model/v1','pages':[{'id':'hello','title':package,'controls':[{'id':'message','kind':'label','label':'SDK','value':'Own page model'}]}]}).decode().strip()
+        source='#include "a5_gui_model.h"\n#include <string.h>\n'
+        source+=f'static const A5CapabilityInfo info={{1,4,"{package}","0.1.0"}};\nconst A5CapabilityInfo *a5_capability_info(void){{return &info;}}\n'
+        source+='int a5_slot_gui_register(const A5GuiContext *r,char *e,size_t n){(void)e;(void)n;return r->user?A5_EINVAL:0;}\n'
+        source+='int a5_slot_gui_model(const char *q,char *out,size_t cap,char *e,size_t n){(void)q;(void)e;(void)n;const char *model='+json.dumps(model)+';if(strlen(model)>=cap)return A5_ESIZE;strcpy(out,model);return 0;}\n'
     (output/'src/example_slot.c').write_text(source)
     (output/'README.md').write_text('# Native capability source\n\nBuild and pack with a5ext. The generated stub is not an installed camera capability.\n')
     return descriptor

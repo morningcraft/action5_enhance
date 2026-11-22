@@ -1,4 +1,6 @@
-# Native slots：SD2/SD3 运行时与安装合同
+# Native slots：运行时与安装合同
+
+SD4新增真实边界适配器、GUI模型桥/20ms事件与preview-marker离线基础，见[SD4_OFFLINE.md](SD4_OFFLINE.md)。新四包0.5.1，旧0.5.0/0.4仍保留版本化读取。真实adapter激活仍OFF，原厂GUI renderer/目标性能未验。
 
 2026-11-22。SD3 已交付四包0.5.0、新安装事务和Workbench 1.1.0-dev的离线闭环。实验机四包0.4及rc.5/rc.6冻结候选不变。目标为Foundation `>=0.5.0,<0.6.0`、固定AC204 profile。真实相机传输入口、管线适配/GUI页面桥与目标性能仍待SD4前验收；当前native CLI/Workbench仅允许明确的离线fixture。
 
@@ -61,7 +63,7 @@ python3 tools/build-capability-runtime.py --zig /path/to/zig --client --output /
 
 [a5-native-slots.service](../runtime/a5-native-slots.service) 已登记到新0.5闭集布局，运行[capability_service.py](../runtime/capability_service.py)，管理broker与worker。旧0.4归档仍由版本化布局读取；本轮不执行真实systemd enable/start。fixture使用受控独立常驻进程，Workbench退出后停止；不会用已过期的loaded回执冒充当前进程。C 接口见 [a5_foundation_slots.h](include/a5_foundation_slots.h)：open/close 在控制路径调用，close 前先停止并等待所有本会话调用；忙碌直接返回 EBUSY。数据经共享映射传递；失联/超时会废弃会话，不能把迟到响应配给下一帧。出错时 out_size=0，原始数据/几何输出不变。
 
-本阶段 C→broker→worker 已离线调用，**尚未从原厂 JPEG/preview/GUI/a5CLI 回调接入**。GUI 仅验证注册函数生命周期，传 package ID 和 NULL opaque；SD1 ABI 没有页面描述返回结构，尚不支持真正新增页面或 20 ms 页面回调。实际 GUI 必须先补 Foundation 自有页面模型桥，不能传原厂指针到 worker。现有四包继续走原实现。
+SD4已把JPEG返回与owned RGBA显示副本边界接入自有桥（默认OFF），a5CLI有显式定向命令；GUI模型/事件走可选纯JSON扩展，旧NULL opaque注册保持兼容。未将模型渲染接入原厂GUI工具包，也未在目标机启用适配器。现有日常四包与候选不改写。
 
 [native_device.py](native_device.py) 在Foundation ready、profile/文件哈希正常、无四包/native/tool挂起事务和idle维护边界下操作。先验签并生成可审查计划；暂停新调用、关闭会话/worker；持久化写入并回读；按新的独立账本重新加载，目标及原先健康的其余包均须健康，才提交。已知同归档的熔断包保持回退状态，不自动解除。任何新降级拒绝提交；失败恢复文件，即使某worker无法恢复也会显式报错并允许卸载故障包。四包变更也保存native服务上下文，恢复在stop后和resume后发生的进程中断。
 

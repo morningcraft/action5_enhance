@@ -242,3 +242,27 @@ tests/test_foundation05.py,SD3 native installation and Foundation0.5,GPL-3.0-or-
 tests/test_native_install.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 tests/workbench_native_browser.mjs,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 release/native-sdk-baseline.json,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+foundation/runtime/capability_adapters.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+foundation/runtime/capability_command.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+foundation/runtime/capability_gui.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+foundation/runtime/native-adapters.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+foundation/sdk/include/a5_adapters.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+foundation/sdk/include/a5_gui_model.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/sdk_bridge.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/sdk_bridge.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+examples/example-preview-marker/capability.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+examples/example-preview-marker/src/preview_marker.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+examples/example-preview-marker/README.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+tools/signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_sd4_bridge.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_native_adapters.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_gui_model.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_candidate_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+release/native-sdk-baseline-0.5.1.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+release/SIGNING.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/ROLLBACK_PLAN.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/keys/action5-release-ed25519-v1.json,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/keys/action5-release-ed25519-v1.pub.pem,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+tools/test-sdk-rollback.py,SD4 signed candidate source rollback rehearsal,GPL-3.0-or-later,local-review
+foundation/sdk/SD4_OFFLINE.md,SD4 offline adapter and GUI model contract,CC-BY-SA-4.0,local-review

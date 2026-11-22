@@ -16,7 +16,7 @@ from file_transaction import File
 RUNTIME = ROOT / 'foundation/runtime'
 CLI_SOURCE = ROOT / 'capabilities/a5CLI'
 PHOTO_SOURCE = ROOT / 'capabilities/photo-enhance'
-VERSIONS = {'foundation': '0.5.0', 'a5CLI': '0.5.0', 'photo-enhance': '0.5.0', 'devtools-ui': '0.5.0'}
+VERSIONS = {'foundation': '0.5.1', 'a5CLI': '0.5.1', 'photo-enhance': '0.5.1', 'devtools-ui': '0.5.1'}
 FOUNDATION_DROPINS = {'qmmf-server': 'qmmf', 'dji_camera3': 'camera', 'gui': 'gui', 'sub_gui': 'subgui'}
 
 
@@ -27,7 +27,7 @@ def payload(layout, sources):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--zig', default='zig')
-    parser.add_argument('--output', type=Path, default=ROOT / 'dist/sdk-sd3')
+    parser.add_argument('--output', type=Path, default=ROOT / 'dist/sdk-sd4')
     args = parser.parse_args()
     zig_version = subprocess.check_output([args.zig, 'version'], text=True).strip()
     if zig_version != '0.16.0':
@@ -48,8 +48,9 @@ def main():
                                (RUNTIME / 'capability_client.c', slots)):
             subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',
                             '-O2', '-g0', '-Wl,--strip-debug', '-mbranch-protection=standard',
-                            '-Wall', '-Wextra', '-Werror', '-fvisibility=hidden',
+                            '-Wall', '-Wextra', '-Werror',
                             '-I', str(ROOT / 'foundation/sdk/include'), str(source),
+                            *([str(RUNTIME/'capability_adapters.c')] if target==slots else []),
                             '-ldl', '-pthread', '-o', str(target)], check=True)
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-musl', '-O2', '-static', '-s',
                         '-Wall', '-Wextra', '-Werror', str(CLI_SOURCE / 'c5_screen_capture.c'),

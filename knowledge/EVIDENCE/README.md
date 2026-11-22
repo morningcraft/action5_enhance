@@ -8,7 +8,7 @@
 
 最后设备证据仍是2026-11-19，不声称11月20日重新读过设备。四包基线为Foundation0.4.2、a5CLI0.4.0、photo-enhance0.4.1、devtools-ui0.4.0。
 
-rc.5是11月19日安装生命周期实机基线。11月20日rc.6新增EDL准备/页面与便携包装，只有源码和离线验证；native slot SDK已有SD1–SD3离线源码/安装闭环，尚未部署真机。Git已提交或候选可启动，不会自动提升为真机证据。
+rc.5是11月19日安装生命周期实机基线。11月20日rc.6新增EDL准备/页面与便携包装，只有源码和离线验证；native slot SDK已有SD1–SD4离线源码/安装与适配模型闭环，尚未部署真机。Git已提交或候选可启动，不会自动提升为真机证据。
 
 ## 2. E01–E10：保留已有证据范围
 
@@ -33,7 +33,7 @@ rc.5是11月19日安装生命周期实机基线。11月20日rc.6新增EDL准备/
 | --- | --- | --- |
 | E11 EDL，源码＋离线 | 既有记录147项虚拟Firehose/GPT/材料/备份/回滚/桥接测试 | rc.6没有真实9008 unlock/restore；[准备实现](../../foundation/prep/README.md)、[虚拟会话](../../tests/test_prep_edl.py)、[恢复用例](../../tests/test_prep_restore.py) |
 | E12 Portable，源码＋离线 | 内置运行时构建、sanitized PATH及fixture/依赖探测冒烟；既有rc.6记录206项总测试含环境相关项 | 不等于实机EDL/跨平台通过；[构建器](../../tools/build-portable.py)、[条件化集成测试](../../tests/test_portable_build.py) |
-| E13 Native SDK，源码/离线 | SD1/SD2运行时；SD3四包0.5、独立账本/信任锚/事务/Workbench离线闭环 | 日常四包未升级；真实camera入口/GUI/管线和SD4目标性能仍待验。[运行时合同](../../foundation/sdk/NATIVE_RUNTIME.md)、[测试](../../tests/test_native_runtime.py) |
+| E13 Native SDK，源码/离线 | SD1/SD2运行时；SD3四包0.5、独立账本/信任锚/事务/Workbench离线闭环 | SD4离线新增边界适配、GUI模型与preview-marker；日常未升级、真实入口仍关闭，目标GUI/管线/性能待验。[运行时合同](../../foundation/sdk/NATIVE_RUNTIME.md)、[测试](../../tests/test_native_runtime.py) |
 
 初始Root的历史母项目操作者实验，不等于rc.6新的准备后端已在设备复验。标准macOS与arm64便携包装、当前profile与其他固件也不互相外推。
 

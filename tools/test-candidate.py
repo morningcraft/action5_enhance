@@ -16,6 +16,8 @@ from audit_candidate import scan
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('candidate',type=Path)
+parser.add_argument('--public-key',type=Path,required=True,
+                    help='independently trusted candidate signing key; never inferred from the candidate')
 args=parser.parse_args()
 candidate=args.candidate.resolve(strict=True)
 verify=[sys.executable,'-B',str(ROOT/'tools/verify-candidate.py')]
@@ -23,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='a5-release-rejections-') as folder:
     temporary=Path(folder)
     copy=temporary/'candidate'
     shutil.copytree(candidate,copy)
-    good_key=candidate/'release-public.pem'
+    good_key=args.public_key.resolve(strict=True)
     def rejected(arguments,fragment):
         outcome=subprocess.run(arguments,capture_output=True,text=True,timeout=12)
         if outcome.returncode==0 or fragment not in outcome.stdout+outcome.stderr:

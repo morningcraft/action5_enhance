@@ -107,6 +107,15 @@ cmd_sample() {
   exec /usr/bin/python3 -B "$C5_DIR/c5_diagnostics.py" sample "$1"
 }
 
+# --- SDK: explicitly named approved package, JSON stdin, no shell fallback ---
+cmd_sdk() {
+  if [ "$#" -ne 2 ]; then echo '用法: a5CLI sdk PACKAGE COMMAND（JSON 从标准输入读取）' >&2; return 2; fi
+  sdk_python=/usr/bin/python3
+  if [ "${A5_SDK_FIXTURE_ROOT:-/}" != / ]; then sdk_python=${A5_SDK_FIXTURE_PYTHON:-/usr/bin/python3}; fi
+  exec "$sdk_python" -I -B "$C5_DIR/../foundation/capability_command.py" \
+    --root "${A5_SDK_FIXTURE_ROOT:-/}" --package "$1" --command "$2"
+}
+
 # --- help ---
 cmd_help() {
   cat <<'EOF'
@@ -124,11 +133,13 @@ a5CLI — Action 5 CLI
   record start|stop  普通 Video 录像启停
   power-off [--check]  正常 Linux 关机或只检查待机条件
   sample <1-60>    短时采样电源、温区、CPU 和取景计数
+  sdk PKG CMD      显式调用已批准 SDK 命令（JSON stdin；目标适配器默认关闭）
   help             本帮助
 EOF
 }
 
 case "${1:-help}" in
+  sdk)        shift; cmd_sdk "$@" ;;
   get_status) cmd_status ;;
   info)       cmd_info ;;
   set_charge) cmd_set_charge "${2:-}" ;;

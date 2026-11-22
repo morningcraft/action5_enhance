@@ -177,7 +177,7 @@ class Workbench:
             def number(v):return tuple(map(int,v.split('.')))
             foundation=number(proposed.get('foundation','0.0.0'))
             needs05=any(key!='foundation' and number(proposed[key])>=(0,5,0) for key in selected)
-            minimum=(0,5,0) if needs05 else (0,4,2) if 'devtools-ui' in proposed else (0,4,1) if 'photo-enhance' in proposed else (0,4,0)
+            minimum=(0,5,1) if any(key!='foundation' and number(proposed[key])>=(0,5,1) for key in selected) else (0,5,0) if needs05 else (0,4,2) if 'devtools-ui' in proposed else (0,4,1) if 'photo-enhance' in proposed else (0,4,0)
             if foundation<minimum:
                 if 'foundation' not in selected:selected.insert(0,'foundation')
                 proposed['foundation']=available['foundation'][0]['version'];foundation=number(proposed['foundation'])

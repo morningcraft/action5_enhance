@@ -212,6 +212,9 @@ class NativeDevice:
         if action=='install':
             target,payload=self.signed(archive,signature,key)
             if target['manifest']['id']!=package:raise ValueError('native package identity differs')
+            minimum=(0,5,1) if target['manifest']['requires']['foundation']=='>=0.5.1,<0.6.0' else (0,5,0)
+            actual=tuple(map(int,baseline['health']['packages']['foundation'].split('.')))
+            if actual<minimum:raise RuntimeError('native extension requires Foundation >=0.5.1')
             if before and before['manifest']['version']==target['manifest']['version'] and before!=target:raise ValueError('change native version before replacing contents')
             writes={name:None for name in previous if name.startswith(f'{BASE}/{package}/')};writes.update(payload)
             after[package]=target

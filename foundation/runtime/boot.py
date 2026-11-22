@@ -104,6 +104,12 @@ def verify(root, profile):
         missing = FOUNDATION_05_RUNTIME.difference(paths)
         if missing:
             raise ValueError('Foundation native runtime is not registered: ' + str(sorted(map(str, missing))[0]))
+    if foundation_version >= (0,5,1):
+        required={BASE/'foundation'/name for name in ('capability_gui.py','capability_command.py','native-adapters.json')}
+        if not required<=paths:raise ValueError('Foundation adapter runtime is not registered')
+        policy=json.loads((root/BASE/'foundation/native-adapters.json').read_bytes())
+        if policy!={'schema':1,'profile':profile['id'],'enabled':False,'policy':'offline-only'}:
+            raise ValueError('adapter target activation requires a separately accepted policy')
     return packages
 
 
@@ -122,6 +128,10 @@ def prepare(root, profile):
                  'camera-status.json','liveview-status.json'):
         (run / name).unlink(missing_ok=True)
     packages = verify(root, profile)
+    # Clear any old activation hint; this candidate never enables target adapters.
+    gate=root/RUN/'sdk/adapters.enabled'
+    if os.path.lexists(gate):
+        regular(root,RUN/'sdk/adapters.enabled');gate.unlink()
     if 'a5CLI' in packages or 'photo-enhance' in packages:
         # Preserve the mapped inode on repeated starts in the same boot.
         note = root / NOTIFY

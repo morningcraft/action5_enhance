@@ -1,12 +1,7 @@
-# Action 5 Enhance 本地候选
+# Action 5 Workbench 1.1.0-rc.1 离线候选
 
-本地候选 Workbench 1.0.0-rc.6 面向已具备 Root ADB 的受支持 Action 5 Pro，host 为 macOS。四包基线为 Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.1 和 devtools-ui 0.4.0，安装载荷与实机验收版本逐字节比对。
+配套四包0.5.1与example-preview-marker。该候选完成离线适配/模型/安装/回退验证，项目包/清单使用长期Ed25519身份；未公开发布。日常实验机未升级。
 
-- Action5-Workbench-1.0.0-rc.6-macOS.zip 内置 Foundation 与 a5CLI（标准宿主版，需要本机 Node/Python/ADB）。
-- Action5-Workbench-1.0.0-rc.6-macOS-Portable.zip / .dmg 为零依赖便携版（另附），内置 Node/Python/adb/libusb/pyusb/edlclient。
-- Optional-capabilities-1.0.0-rc.6.zip 提供照片包与工程包，归档和签名单独配对。
-- action5-enhance-source-1.0.0-rc.6.zip 是这批候选的完整自有源码、构建工具、测试、知识库与 SDK。
-- release.json 和 release.json.sig 关联全部工件，release-public.pem 是这批本地候选公钥。SHA256SUMS 与签名配合用于独立核验。
-- macOS.dmg 包含同一工作台 App 和使用说明，运行依赖来自用户本机。
+默认打开离线预览，不枚举/操作真实USB/ADB。真实相机启动入口和native适配启用策略均关闭，目标Linux/界面/时延/影像尚待验收。macOS Developer ID签名/公证未做，不能与包签名混称。
 
-先读取 REPRODUCE.md 和 THIRD_PARTY.md。候选使用本地临时签名身份。公开发行另需完成 RIGHTS_REVIEW.md 中的 ABI 组合许可与正式发布身份确认。源码、二进制和依赖记录跟随同一候选交付。
+完整开发与复建指引位于源码包的README、REPRODUCE、foundation/sdk/SD4_OFFLINE.md及release/SIGNING.md。回滚ZIP保留原M6四包及旧签名，并由新候选签名绑定；回滚计划不刷机、不恢复出厂、保留Root/LUT/设置/媒体。先独立验签再使用，不把离线结果视为真机已验。

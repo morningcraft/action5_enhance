@@ -1,6 +1,7 @@
 /* Diagnostic and production processing boundary: replace only display samples.
  * Original camera/record buffers are never written; no Gst elements are added. */
 #define _GNU_SOURCE
+#include "../standalone_2x/sdk_bridge.h"
 #include <dlfcn.h>
 #include <errno.h>
 #include <pthread.h>
@@ -498,6 +499,9 @@ void *a5_lv_process(void *input) {
   resource_pending=0;blocked_resource=0;resource_retry_at=0;resource_error[0]=0;resource_status("restored",setting.id,"");
  }
  if(render)goto fail;
+ /* Only newly allocated LCD copies enter the SDK; input/recording stays untouched. */
+ a5_sdk_display_copy(map.data,bytes,(unsigned)width,(unsigned)height,0);
+ if(front_mapped)a5_sdk_display_copy(front_map.data,bytes,(unsigned)width,(unsigned)height,1);
  if(access(DIAG "/capture-output",F_OK)==0){
   char name[256];snprintf(name,sizeof(name),DIAG "/output-%d-%u-%u.rgba",mode,setting.id,setting.strength);
   int fd=open(name,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);

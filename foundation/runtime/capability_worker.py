@@ -70,6 +70,12 @@ def execute(fn, slot, packet, source, output):
         rc=fn(packet['name'].encode(),packet['input'].encode(),reply,len(reply),error,len(error))
         result={'json':reply.raw.split(b'\0',1)[0].decode('utf-8','strict')}
     elif slot=='gui-page':
+        if 'gui_model' in packet:
+            reply=C.create_string_buffer(16384)
+            fn.argtypes=[C.c_char_p,C.c_void_p,C.c_size_t,C.c_void_p,C.c_size_t]
+            request=json.dumps(packet['gui_model'],separators=(',',':')).encode()
+            rc=fn(request,reply,len(reply),error,len(error))
+            return {'rc':int(rc),'value':{'model':json.loads(reply.value) if rc==0 else None},'error':error.value.decode('utf-8','replace')[:256]}
         context=Gui(ABI,packet['package_id'].encode(),None)
         fn.argtypes=[C.POINTER(Gui),C.c_void_p,C.c_size_t]
         rc=fn(C.byref(context),error,len(error));result={'registration_callback':rc==0}
@@ -91,7 +97,7 @@ def main():
     if os.getppid()!=config['parent_pid']:raise RuntimeError('native worker owner ended before restriction')
     if policy.a5_capability_enter_policy()!=0:raise RuntimeError('native worker side-effect policy unavailable')
     if os.getppid()!=config['parent_pid']:raise RuntimeError('native worker owner ended during restriction')
-    functions={};handles=[];declared=set(config['slots'])
+    functions={};models={};handles=[];declared=set(config['slots'])
     for path in config['libraries']:
         lib=C.CDLL(path,mode=os.RTLD_LOCAL|os.RTLD_NOW);handles.append(lib)
         infofn=lib.a5_capability_info;infofn.restype=C.POINTER(Info)
@@ -112,6 +118,10 @@ def main():
             fn=getattr(lib,symbol,None)
             if bool(fn)!=(name in implemented):raise ValueError('native exports differ from slot bitmap')
             if fn:fn.restype=C.c_int;functions[name]=fn
+        model=getattr(lib,'a5_slot_gui_model',None)
+        expected=config.get('gui_model')=='a5-gui-model/v1' and 'gui-page' in implemented
+        if bool(model)!=expected:raise ValueError('GUI model export differs from negotiated extension')
+        if model:models['gui-page']=model
     if set(functions)!=declared:raise ValueError('native libraries do not cover declared slots')
     emit({'ready':True,'slots':sorted(functions),'policy':'linux-seccomp' if sys.platform.startswith('linux') else 'macos-seatbelt'})
     while True:
@@ -120,7 +130,9 @@ def main():
         if len(line)>MAX_CONTROL:raise ValueError('worker request too large')
         packet=json.loads(line);slot=packet['slot']
         if slot not in functions:raise ValueError('slot was not approved')
-        emit(execute(functions[slot],slot,packet,source,output))
+        fn=models.get(slot) if 'gui_model' in packet else functions[slot]
+        if fn is None:raise ValueError('GUI model extension was not approved')
+        emit(execute(fn,slot,packet,source,output))
 
 
 if __name__=='__main__':

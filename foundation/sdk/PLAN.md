@@ -299,3 +299,12 @@ native改用独立`native-capabilities.json`（schema1/protocol2/root0600），�
 验收：主271项发现/257通过/14便携环境跳过，CLI34通过；原四包浏览器、新SDK源码/独立Workbench成品浏览器通过。签名/ABI/profile/slot/路径/权限/依赖/维护/并发/旧0.4拒绝，以及安装/卸载/四包中断恢复、双包survivor故障、公钥回退均有覆盖。具体回执由研究仓SD3证据目录维护。
 
 **仍未验**：真实camera native入口被明确阻止；无实际JPEG/preview/GUI/a5CLI适配器、GUI页面协议、取景角标；目标Linux策略/libcrypto/时延/功耗待SD4前验证。没有访问/升级实验机或改写已签rc.5/rc.6；Lead在知识库/SDK稳定后统一重建新候选/源码快照，本轮只提供本地开发构建，不做正式签名/发布。完整操作与限制见[NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)。
+
+
+## 14. SD4 离线部分与新候选（2026-11-22）
+
+新增可信Foundation C适配器、已有JPEG/显示copy边界接线（默认OFF）、typed a5CLI命令、严格自有GUI页面模型桥/20ms事件及generation+revision防旧事件、example-preview-marker基础。旧ABI1保持，新gui_model扩展须明确声明且依赖F>=0.5.1。三JPEGpacket原子回退/metadata/weak生命周期/gap尾部保护与软deadline已有离线测试；不把可信调用耗时当硬实时承诺。完整合同见[SD4_OFFLINE.md](SD4_OFFLINE.md)。
+
+新候选目标Workbench1.1.0-rc.1、四包0.5.1，以新长期项目Ed25519身份正式签包/清单/回滚方案；默认启动离线预览，真机入口与adapter gate关闭。完整SourceZip按源码白名单生成，不含私钥/LUT/个人媒体/固件。旧rc.5/rc.6与0.5.0工件及基线冻结。
+
+回滚按原M6四包整组恢复，保留原签名并独立验证旧key、旧release、包manifest身份/哈希/签名；先移除native，演练中断恢复与用户LUT/设置/媒体保持。macOSDeveloperID/公证、Linux策略/libcrypto、真机renderer/角标/影像/预算与开关机充电仍未验。本轮不操作实验机、不发布；SD4真机阶段不能标完成。

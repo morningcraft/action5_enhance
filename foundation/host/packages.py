@@ -27,7 +27,7 @@ FOUNDATION_LEGACY.update({
     f'{UNITS}/{name}': 0o644 for name in ('a5-foundation.service', 'a5-photo-watch.service',
         *(f'{role}.service.d/91-a5-foundation.conf' for role in ('qmmf-server', 'dji_camera3', 'gui', 'sub_gui')))
 })
-FOUNDATION = {
+FOUNDATION_050 = {
     **FOUNDATION_LEGACY,
     **{f'{BASE}/foundation/{name}': 0o644 for name in (
         'capability_manifest.py', 'capability_crypto.py', 'capability_worker.py',
@@ -36,6 +36,9 @@ FOUNDATION = {
     )},
     f'{UNITS}/a5-native-slots.service': 0o644,
 }
+FOUNDATION = {**FOUNDATION_050, **{f'{BASE}/foundation/{name}':0o644 for name in (
+    'capability_gui.py','capability_command.py','native-adapters.json')}}
+
 CLI = {
     f'{BASE}/a5CLI/{name}': mode for name, mode in {
         'a5CLI': 0o755, 'c5_status.sh': 0o755,
@@ -70,9 +73,9 @@ ALL_LAYOUTS = {
     'photo-enhance': PHOTO,
     'devtools-ui': DEVTOOLS,
 }
-REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.5.0,<0.6.0'},
-            'photo-enhance': {'foundation': '>=0.5.0,<0.6.0'},
-            'devtools-ui': {'foundation': '>=0.5.0,<0.6.0'}}
+REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.5.1,<0.6.0'},
+            'photo-enhance': {'foundation': '>=0.5.1,<0.6.0'},
+            'devtools-ui': {'foundation': '>=0.5.1,<0.6.0'}}
 LEGACY_REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.4.0,<0.5.0'},
                    'photo-enhance': {'foundation': '>=0.4.1,<0.5.0'},
                    'devtools-ui': {'foundation': '>=0.4.2,<0.5.0'}}
@@ -92,6 +95,8 @@ def layout_for(package, version):
         return LAYOUTS[package]
     if version < (0, 5, 0):
         return FOUNDATION_LEGACY
+    if version == (0,5,0):
+        return FOUNDATION_050
     if version < (0, 6, 0):
         return FOUNDATION
     raise ValueError('unsupported Foundation layout version')
@@ -103,6 +108,8 @@ def requires_for(package, version):
         raise ValueError('invalid package identity')
     if version < (0, 5, 0):
         return LEGACY_REQUIRES[package]
+    if version == (0,5,0):
+        return {} if package=='foundation' else {'foundation':'>=0.5.0,<0.6.0'}
     if version < (0, 6, 0):
         return REQUIRES[package]
     raise ValueError('unsupported package dependency version')

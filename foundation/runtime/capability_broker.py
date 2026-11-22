@@ -106,17 +106,30 @@ class SlotBroker:
                 metadata=maps[0][size+names:size+names+meta].decode('utf-8','strict')
                 slot=NAMES[bit]
                 if bit in (1,2):request={'data':source,'width':w,'height':h,'capacity':capacity}
-                elif bit==4:request={'package_id':name}
+                elif bit==4:
+                    request={'package_id':name}
+                    if mode in (1,2):
+                        request['gui_model']=decode(metadata)
+                        if not isinstance(request['gui_model'],dict) or request['gui_model'].get('kind')!=('init' if mode==1 else 'event'):return
+                    elif mode!=0:return
                 elif bit==16:request={'width':w,'height':h,'mode':mode}
-                else:request={'name':name,'input':decode(metadata)}
+                else:
+                    value=decode(metadata)
+                    if mode==1:
+                        if set(value)!={'package_id','input'}:return
+                        request={'name':name,'input':value['input'],'package_id':value['package_id']}
+                    elif mode==0:request={'name':name,'input':value}
+                    else:return
                 if bit==1:request['metadata']=metadata or None
                 if bit==2:request['pixel_format']=fmt
                 result=self.manager.dispatch(slot,request)
-                code=0 if result['applied'] else -4
+                code=0 if result['applied'] or (bit in (1,2) and not result['fallback']) else -4
+                if code!=0 and result.get('reason') in ('aggregate slot budget exhausted','aggregate slot budget exceeded'):code=-5
+                if code!=0 and result.get('reason')=='native dispatch busy':code=-2
                 rectangle=(0,0,0,0,0);output=b''
                 if result['applied']:
                     if bit in (1,2):output=result['value']
-                    elif bit==8:output=canonical(result['value']).rstrip(b'\n')
+                    elif bit==8 or (bit==4 and mode in (1,2)):output=canonical(result['value']).rstrip(b'\n')
                     elif bit==16:
                         value=result['value'];rectangle=tuple(value[k] for k in ('abi','x','y','width','height'))
                     if len(output)>capacity:code=-3;output=b''
