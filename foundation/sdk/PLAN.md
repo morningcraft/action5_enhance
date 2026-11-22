@@ -310,3 +310,7 @@ native改用独立`native-capabilities.json`（schema1/protocol2/root0600），�
 回滚按原M6四包整组恢复，保留原签名并独立验证旧key、旧release、包manifest身份/哈希/签名；先移除native，演练中断恢复与用户LUT/设置/媒体保持。macOSDeveloperID/公证、Linux策略/libcrypto、真机renderer/角标/影像/预算与开关机充电仍未验。本轮不操作实验机、不发布；SD4真机阶段不能标完成。
 
 SD4离线/候选最终验证：主298发现/284通过/14条件跳过、CLI34；签名成品32工件/685项内容、8普通+7深度负向拒绝；SourceZip冻结4412b55且四包复建相同；候选源码执行升级/示例/按包回退/卸载/降级中断恢复与原数据保持。正式项目key_id a3c603a148bff6a7；目标/公证/公开仍未验，开关OFF。
+
+## 15. SD4 目标测试（2026-11-22）
+
+真机第一轮不直接打开 native adapters；先按 [SD4_TARGET_TEST.md](SD4_TARGET_TEST.md) 生成 test-only 候选，完成 0.5.1 四包迁移和 0.4 回滚，再另批启用 preview/jpeg/GUI adapter。target-test 候选不可公开发布，hardware_acceptance 保持未验。

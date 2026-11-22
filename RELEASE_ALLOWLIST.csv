@@ -80,6 +80,8 @@ capabilities/photo-enhance/standalone_2x/preview_hook.c,action_reverse/action5/s
 capabilities/photo-enhance/standalone_2x/roi_copy.c,action_reverse/action5/standalone_2x/roi_copy.c,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/roi_copy.h,action_reverse/action5/standalone_2x/roi_copy.h,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/runtime.h,action_reverse/action5/standalone_2x/runtime.h,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/sdk_bridge.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/sdk_bridge.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/startup_gate.py,action_reverse/action5/standalone_2x/startup_gate.py,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/startup_power_state.py,action_reverse/action5/standalone_2x/startup_power_state.py,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/startup_ready/build.sh,action_reverse/action5/standalone_2x/startup_ready/build.sh,GPL-3.0-or-later,local-review
@@ -97,6 +99,9 @@ capabilities/photo-enhance/yuv_photo_runtime/nv12_frame.h,action_reverse/action5
 examples/example-health/README.md,M4 local implementation,CC-BY-SA-4.0,local-review
 examples/example-health/capability.json,M4 local implementation,GPL-3.0-or-later,local-review
 examples/example-health/main.py,M4 local implementation,GPL-3.0-or-later,local-review
+examples/example-preview-marker/README.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+examples/example-preview-marker/capability.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+examples/example-preview-marker/src/preview_marker.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/host/camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/host/device_services.py,"action_reverse/action5/{open_tool/lifecycle_device.py,video_lut/trial_service_cycle.py}",GPL-3.0-or-later,local-review
 foundation/host/file_transaction.py,action_reverse/action5/open_tool/file_transaction.py,GPL-3.0-or-later,local-review
@@ -115,17 +120,22 @@ foundation/runtime/a5-foundation.service,action5_enhance local implementation,GP
 foundation/runtime/a5-native-slots.service,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 foundation/runtime/a5-photo-watch.service,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/boot.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_adapters.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/runtime/capability_broker.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 foundation/runtime/capability_client.c,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_command.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/runtime/capability_crypto.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_gui.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/runtime/capability_manifest.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 foundation/runtime/capability_policy.c,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/runtime/capability_service.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 foundation/runtime/capability_slots.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 foundation/runtime/capability_worker.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 foundation/runtime/engineering_gate.c,action_reverse/action5/standalone_2x/gui_hook.c and local extraction,GPL-3.0-or-later,local-review
 foundation/runtime/engineering_gate.h,action5_enhance local implementation,GPL-3.0-or-later,local-review
 foundation/runtime/gui_scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
 foundation/runtime/launch.sh,local protocol 2 implementation,GPL-3.0-or-later,local-review
+foundation/runtime/native-adapters.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/runtime/profile.json,action_reverse/action5/open_tool/profile.json (selected fingerprints),GPL-3.0-or-later,local-review
 foundation/runtime/scene.c,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
 foundation/runtime/scene.h,"action_reverse/action5/standalone_2x/{ui_probe,gui_hook}.c and local implementation",GPL-3.0-or-later,local-review
@@ -137,10 +147,15 @@ foundation/sdk/NATIVE_RUNTIME.md,SD2 isolated native slot implementation,CC-BY-S
 foundation/sdk/PLAN.md,SDK native capability plan,CC-BY-SA-4.0,local-review
 foundation/sdk/README.md,M4 local implementation,CC-BY-SA-4.0,local-review
 foundation/sdk/SD3_TASK.md,SD3 native installation and Workbench contract,CC-BY-SA-4.0,local-review
+foundation/sdk/SD4_OFFLINE.md,SD4 offline adapter and GUI model contract,CC-BY-SA-4.0,local-review
+foundation/sdk/SD4_TARGET_TEST.md,SD4 target-test candidate and device migration contract,CC-BY-SA-4.0,local-review
 foundation/sdk/a5_sdk.py,M4 local implementation,GPL-3.0-or-later,local-review
+foundation/sdk/include/a5_adapters.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/sdk/include/a5_capability.h,native capability SDK public ABI,GPL-3.0-or-later,local-review
 foundation/sdk/include/a5_foundation_slots.h,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
+foundation/sdk/include/a5_gui_model.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 foundation/sdk/manifest.py,M4 local implementation,GPL-3.0-or-later,local-review
+foundation/sdk/native_device.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 foundation/sdk/native_project.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 foundation/sdk/on_camera.py,M4 local implementation,GPL-3.0-or-later,local-review
 foundation/sdk/sdk_device.py,M4 local implementation,GPL-3.0-or-later,local-review
@@ -173,14 +188,25 @@ knowledge/SAFETY.md,Sanitized Action 5 project architectural and acceptance fact
 knowledge/assets/topology.svg,Reviewed facts from action5 internal architecture graph,CC-BY-SA-4.0,local-review
 release/QUICKSTART.md,M5 local implementation,CC-BY-SA-4.0,local-review
 release/README.md,M5 local implementation,CC-BY-SA-4.0,local-review
+release/ROLLBACK_PLAN.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/SIGNING.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/keys/action5-release-ed25519-v1.json,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/keys/action5-release-ed25519-v1.pub.pem,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/native-sdk-baseline-0.5.1.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+release/native-sdk-baseline.json,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 release/verified-baseline.json,M5 local implementation,GPL-3.0-or-later,local-review
 tests/engineering_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/prep_support.py,EDL preparation offline tests,GPL-3.0-or-later,local-review
 tests/scene_fixture.c,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/test_camera_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_candidate_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 tests/test_capability_sdk.py,SD1 native capability host tests,GPL-3.0-or-later,local-review
 tests/test_devtools.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_foundation05.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
+tests/test_gui_model.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 tests/test_lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/test_native_adapters.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_native_install.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 tests/test_native_runtime.py,SD2 isolated native slot implementation,GPL-3.0-or-later,local-review
 tests/test_package_rollback.py,M5 local implementation,GPL-3.0-or-later,local-review
 tests/test_photo_package.py,local protocol 2 implementation,GPL-3.0-or-later,local-review
@@ -193,10 +219,13 @@ tests/test_prep_restore.py,EDL preparation offline tests,GPL-3.0-or-later,local-
 tests/test_prep_session.py,EDL preparation offline tests,GPL-3.0-or-later,local-review
 tests/test_prep_usb.py,EDL preparation offline tests,GPL-3.0-or-later,local-review
 tests/test_release_audit.py,M5 local implementation,GPL-3.0-or-later,local-review
+tests/test_sd4_bridge.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 tests/test_sdk.py,M4 local implementation,GPL-3.0-or-later,local-review
+tests/test_signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 tests/test_warm_reload.py,M6 warm-reload implementation,GPL-3.0-or-later,local-review
 tests/test_workbench_bridge.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/workbench_browser.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tests/workbench_native_browser.mjs,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
 third_party/MUSL-COPYRIGHT.txt,Zig 0.16.0 bundled musl COPYRIGHT,LicenseRef-Musl-Bundled,local-review
 third_party/ZIG-LICENSE.txt,Zig 0.16.0 distribution LICENSE,MIT,local-review
 third_party/portable/ANDROID-PLATFORM-TOOLS-NOTICE.txt,bundled runtime license/source notice,Apache-2.0,local-review
@@ -221,7 +250,9 @@ tools/compare-baseline.py,M5 local implementation,GPL-3.0-or-later,local-review
 tools/elf_inventory.py,M5 local implementation,GPL-3.0-or-later,local-review
 tools/lifecycle.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/sign-capability.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 tools/test-candidate.py,M5 local implementation,GPL-3.0-or-later,local-review
+tools/test-sdk-rollback.py,SD4 signed candidate source rollback rehearsal,GPL-3.0-or-later,local-review
 tools/verify-candidate.py,M5 local implementation,GPL-3.0-or-later,local-review
 tools/verify-capability.mjs,M4 local implementation,GPL-3.0-or-later,local-review
 tools/verify-release.mjs,M5 local implementation,GPL-3.0-or-later,local-review
@@ -236,33 +267,3 @@ workbench/runtime/warm_launch.py,M6 warm-reload implementation,GPL-3.0-or-later,
 workbench/web/app.js,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/index.html,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/style.css,action_reverse/action5/open_tool/web/style.css and local implementation,GPL-3.0-or-later,local-review
-foundation/runtime/capability_service.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
-foundation/sdk/native_device.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
-tests/test_foundation05.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
-tests/test_native_install.py,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
-tests/workbench_native_browser.mjs,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
-release/native-sdk-baseline.json,SD3 native installation and Foundation0.5,GPL-3.0-or-later,local-review
-foundation/runtime/capability_adapters.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-foundation/runtime/capability_command.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-foundation/runtime/capability_gui.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-foundation/runtime/native-adapters.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-foundation/sdk/include/a5_adapters.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-foundation/sdk/include/a5_gui_model.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-capabilities/photo-enhance/standalone_2x/sdk_bridge.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-capabilities/photo-enhance/standalone_2x/sdk_bridge.h,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-examples/example-preview-marker/capability.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-examples/example-preview-marker/src/preview_marker.c,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-examples/example-preview-marker/README.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
-tools/signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-tests/test_signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-tests/test_sd4_bridge.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-tests/test_native_adapters.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-tests/test_gui_model.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-tests/test_candidate_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-release/native-sdk-baseline-0.5.1.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
-release/SIGNING.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
-release/ROLLBACK_PLAN.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
-release/keys/action5-release-ed25519-v1.json,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
-release/keys/action5-release-ed25519-v1.pub.pem,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
-tools/test-sdk-rollback.py,SD4 signed candidate source rollback rehearsal,GPL-3.0-or-later,local-review
-foundation/sdk/SD4_OFFLINE.md,SD4 offline adapter and GUI model contract,CC-BY-SA-4.0,local-review
