@@ -74,3 +74,10 @@ python3 tools/build.py --zig /path/to/zig --output /tmp/a5-foundation-05
 - 代码/测试/安装事务一个 commit；Workbench UI 可另 commit；PLAN/NATIVE_RUNTIME 更新一个 docs commit。
 - 交付回执写：新 Foundation 版本、四包新版本/依赖、native 安装 API、拒绝矩阵、测试计数、未验项。
 - 不修改已签 rc.5/rc.6；新候选由 Lead 在知识库/SDK 稳定后统一重建。
+
+
+## 9. SD3 交付记录（2026-11-22）
+
+本文§1–8为本次执行合同；已按离线范围完成。四包0.5.0、独立native账本、持久生命周期服务、签名/公钥事务、Workbench开发界面及负向/恢复矩阵已落地。主271发现/257通过/14条件跳过，CLI34；原四包/新native源码和独立Workbench浏览器通过。[当前实现合同](NATIVE_RUNTIME.md) · [实施状态](PLAN.md#13-sd3-当前进度2026-11-22)。
+
+新基线`release/native-sdk-baseline.json`供源码复建比对，旧`verified-baseline.json`与rc.5/rc.6保持原字节。真实相机native传输与unit启用策略、目标依赖/策略/性能和所有原厂回调仍待后续验收；不要把本页离线交付当成日常机已经升级。按§8由Lead统一生成正式新候选/源码快照；本次不自动进行该操作。

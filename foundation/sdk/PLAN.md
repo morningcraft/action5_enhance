@@ -286,3 +286,16 @@ tools/a5ext validate /tmp/demo.tar.gz
 ## 13. SD3 交接合同（2026-11-20）
 
 SD3 的安装交易/Workbench/新 Foundation 0.5 具体要求见 [SD3_TASK.md](SD3_TASK.md)。核心是：native 能力包独立账本、新 0.5 载荷与依赖升级、签名/信任锚/归档登记、安装/回退/卸载事务、Workbench 计划与 SDK 面板。SD3 未完成前 `a5ext native install/import-test` 继续拒绝，不能只开放导入按钮。
+
+
+## 13. SD3 当前进度（2026-11-22）
+
+**离线交付**：四包统一0.5.0，版本化布局仍可读取0.4历史归档；新Foundation含19个精确登记文件（native Python运行时、策略/转发两库和service），启动校验覆盖全部自有载荷。新的重建摘要为`release/native-sdk-baseline.json`，旧日常/候选摘要不改。
+
+native改用独立`native-capabilities.json`（schema1/protocol2/root0600），四包active清单不含native。原签名归档、操作者公钥、库、账本经持久CAS事务写入，停止会话/worker后修改，再启动并校验目标与原先健康的其他包；失败/中断可回滚。既有熔断不会被自动解除，新降级拒绝提交。按包回退精确撤回无人引用的新公钥；正常卸载保留审计锚，另有显式未引用公钥删除事务。四包恢复保存/恢复native服务上下文。
+
+`a5ext`提供fixture native install/import-test/plan/status/rollback/uninstall/recover及公钥删除、服务停止；Workbench 1.1.0-dev支持原导入/计划/应用界面与只读SDK状态/日志。新tool v1声明`>=0.4.2,<0.6.0`，example-health0.2.0；旧工具`<0.5.0`上界仍执行，四包升级不能遗留不兼容工具。
+
+验收：主271项发现/257通过/14便携环境跳过，CLI34通过；原四包浏览器、新SDK源码/独立Workbench成品浏览器通过。签名/ABI/profile/slot/路径/权限/依赖/维护/并发/旧0.4拒绝，以及安装/卸载/四包中断恢复、双包survivor故障、公钥回退均有覆盖。具体回执由研究仓SD3证据目录维护。
+
+**仍未验**：真实camera native入口被明确阻止；无实际JPEG/preview/GUI/a5CLI适配器、GUI页面协议、取景角标；目标Linux策略/libcrypto/时延/功耗待SD4前验证。没有访问/升级实验机或改写已签rc.5/rc.6；Lead在知识库/SDK稳定后统一重建新候选/源码快照，本轮只提供本地开发构建，不做正式签名/发布。完整操作与限制见[NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)。

@@ -4,22 +4,28 @@
 
 四包基线为Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.1、devtools-ui 0.4.0。本地评审版本包含 Foundation、a5CLI、可选的 photo-enhance 和 devtools-ui。固件 profile 为 Action 5 Pro `ac204-b4deabe-5.15.123-ab602`。包为 Linux ARM64，开发与离线验收可在 macOS 运行。
 
+## SD3 开发源码（2026-11-22）
+
+当前源码构建四包 **0.5.0**，Workbench 界面为 **1.1.0-dev (SD3)**。native 独立账本、签名/信任锚、安装/启动/更新/回退/卸载/恢复及 SDK 面板已有离线验证；日常实验机和 rc.5/rc.6 仍保持上述旧基线。新源码不等同于旧已签候选；真实相机适配/目标运行时与 SD4 示例尚未验收。[SDK运行合同](foundation/sdk/NATIVE_RUNTIME.md)。
+
 ## 构建与离线验收
 
 需要 Python 3.10+ 和 Zig 0.16.0。命令中的 `zig` 可换成该版本编译器的绝对路径。构建仅使用此目录的源码、Python 标准库和 Zig 工具链。
 
 ```sh
-python3 tools/build.py --zig zig --output dist/workbench-acceptance
+python3 tools/build.py --zig zig --output dist/sdk-sd3
 A5_ZIG=zig python3 -B -m unittest discover -s tests -v
 python3 -B -m unittest discover -s capabilities/a5CLI -v
 ```
 
-`dist/workbench-acceptance/build.json` 记录 profile、协议、编译器版本及四个归档的 SHA-256。出厂文件在 fixture 中用合成内容和指纹代替。
+全仓历史回归仍使用既有0.4验收归档（默认`dist/workbench-acceptance`，可用`A5_ARTIFACTS`指向独立旧归档目录）；它不是新0.5构建输出，不要覆盖。新SD3测试会从源码构建自己的0.5夹具。
+
+`dist/sdk-sd3/build.json` 记录 profile、协议、编译器版本及四个归档的 SHA-256。出厂文件在 fixture 中用合成内容和指纹代替。
 
 ```sh
 test_area=$(mktemp -d)
 python3 tools/lifecycle.py --fixture "$test_area/device" init
-python3 tools/lifecycle.py --fixture "$test_area/device" install dist/workbench-acceptance/a5-foundation-*.tar.gz dist/workbench-acceptance/a5CLI-*.tar.gz
+python3 tools/lifecycle.py --fixture "$test_area/device" install dist/sdk-sd3/a5-foundation-*.tar.gz dist/sdk-sd3/a5CLI-*.tar.gz
 python3 tools/lifecycle.py --fixture "$test_area/device" boot
 python3 tools/lifecycle.py --fixture "$test_area/device" status
 python3 tools/lifecycle.py --fixture "$test_area/device" uninstall a5CLI foundation
@@ -56,7 +62,7 @@ python3 tools/build-portable.py \
 当前使用签名候选的 `workbench/Start-Camera.command`，输入受支持相机的八位机身标识。相机需已有Root ADB，并停在普通取景、退出弹窗。默认安装Foundation+a5CLI，可选能力包与其签名一起导入；回退、卸载和中断恢复均先查看计划与回执。
 
 ```sh
-python3 tools/build-candidate.py --zig zig --packages dist/workbench-acceptance --output /tmp/action5-local-candidate
+python3 tools/build-candidate.py --zig zig --packages dist/sdk-sd3 --output /tmp/action5-local-candidate
 ```
 
 输出目录必须全新。构建器会编译安装器短时启动适配库并生成本批候选签名。若开发者直接运行源码工作台，先用 `python3 tools/build-warm-runtime.py --zig zig` 生成默认运行库；日常用户使用候选内配套归档与公钥。[复建与核验](REPRODUCE.md)。

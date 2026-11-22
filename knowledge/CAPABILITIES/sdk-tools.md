@@ -2,13 +2,13 @@
 
 <!-- REVIEWED-BY-CODEX: 2026-11-20 -->
 
-**结论与证据等级**　`源码/离线/同机`：当前已实现`a5-sdk-tool/v1`和example-health闭环。它不是原生进程内插件框架；`a5-capability-sdk/v1`已完成SD1 ABI和SD2隔离运行时的离线实现；尚未成为可安装的日常相机接口。
+**结论与证据等级**　`源码/离线/同机`：当前已实现`a5-sdk-tool/v1`和example-health闭环。它不是原生进程内插件框架；`a5-capability-sdk/v1`已完成SD1/SD2及SD3独立账本/事务/Workbench的离线实现；真实相机入口和原厂管线仍未验。
 
 ## 1. 源码与包schema
 
 开发目录的capability.json只接受id、version、api、entry四个字段；api固定`a5-sdk-tool/v1`，entry固定`main.py`。id为保留的example-health或合法`sdk-`名称，最多48字符。
 
-pack生成的安装manifest为schema1、protocol2、kind=sdk-tool，另含api/id/version/profile/entry/requires/files；依赖Foundation >=0.4.2,<0.5.0。它与四包schema2清单不同，不能混作第五个常驻能力包。
+pack生成的安装manifest为schema1、protocol2、kind=sdk-tool，另含api/id/version/profile/entry/requires/files；新归档显式依赖Foundation >=0.4.2,<0.6.0，example-health源示例升0.2.0；旧归档仍按自己的<0.5.0上界拒绝0.5，四包升级前须卸载/重打包。它与四包schema2清单不同，不能混作第五个常驻能力包。
 
 当前包只装`main.py`与构建工具带入的规范`a5_sdk.py`，每件为普通文件、mode0644、非空且不超过256KiB。加载时校验归档成员、大小、精确manifest/摘要与Python语法，不在validate/install时执行入口。
 
@@ -53,7 +53,7 @@ installed.json保存工具manifest与注册，mode0600；run会再次核对已�
 
 ## 5. 与native slots计划的关系
 
-五类受控插槽已有SD1 ABI与SD2签名加载/隔离worker、manifest校验、状态/日志、预算/熔断和C转发的离线实现。native打包工具可验证签名；安装被明确阻止至SD3。新Foundation 0.5载荷与Workbench安装校验、实际管线适配器、GUI页面模型和SD4取景示例尚待；目标Linux策略和实帧性能没有实机证据。详见[运行时合同](../../foundation/sdk/NATIVE_RUNTIME.md)。
+五类受控插槽已有SD1 ABI与SD2签名加载/隔离worker、manifest校验、状态/日志、预算/熔断和C转发的离线实现。SD3已提供新四包0.5.0、独立native账本、公钥/签名事务与Workbench安装/回退/卸载/恢复和状态/日志；fixture可运行真实宿主worker。0.4和真实camera native入口仍拒绝。实际管线适配器、GUI页面模型和SD4取景示例尚待；目标Linux策略/libcrypto和实帧性能没有实机证据。详见[运行时合同](../../foundation/sdk/NATIVE_RUNTIME.md)。
 
 现有四包内部的LD_PRELOAD、原厂偏移和JPEG packet不作为社区稳定SDK开放。工具包不能通过增加manifest字段取得任意hook或自定义systemd入口；Workbench图形化SDK导入亦未由本版本工具CLI验收覆盖。
 

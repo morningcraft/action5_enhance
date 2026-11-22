@@ -1,3 +1,5 @@
+> **2026-11-22 SD3 源码版本提示**：当前 `tools/build.py` 生成四包0.5.0，重建输出请用新目录（默认 `dist/sdk-sd3`）；对应摘要在 [native-sdk-baseline.json](release/native-sdk-baseline.json)。执行 `python3 tools/compare-baseline.py release/native-sdk-baseline.json <新构建目录>`。下方 M5/rc.5/rc.6 流程属于历史候选；复刻旧0.4字节须使用其已冻结源码快照/对应提交，不能拿当前SDK源码与旧 `verified-baseline.json` 比较。SDK稳定后由Lead统一生成新候选源码包，本轮没有重签旧候选。
+
 # 候选复建与独立核对
 
 候选宿主为 macOS，需本机 Node.js 22、Python 3.10 及以上和 ADB。构建机额外准备 Zig 0.16.0。签名验证需要 Node.js 的标准 crypto 模块，构建和运行均使用 Python/Node 标准库。浏览器验证另使用开发者本地 Chrome 与 Playwright，可通过 A5_PLAYWRIGHT 和 A5_CHROME 指定位置。

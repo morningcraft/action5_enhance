@@ -21,4 +21,4 @@
 
 ## SD2 native runtime 外部依赖（未打入现有候选）
 
-新增源码通过系统 `libcrypto` 的 EVP API 验证 Ed25519，未复制或捆绑 OpenSSL 源码/二进制。宿主测试使用本机 OpenSSL 3；目标系统的库版本、算法可用性及分发许可需在新 Foundation 0.5 组包时核对。库/算法不可用时加载器拒绝 native 包。Mac Seatbelt 仅用于本机测试；目标 Linux 使用系统 seccomp/prctl API。此说明不改变 rc.5/rc.6 的冻结依赖清单。
+新增源码通过系统 `libcrypto` 的 EVP API 验证 Ed25519，未复制或捆绑 OpenSSL 源码/二进制。宿主测试使用本机 OpenSSL 3；新Foundation0.5只组入自有策略/转发库；目标系统的libcrypto版本、算法可用性及分发许可仍需在SD4目标环境验收时核对。库/算法不可用时加载器拒绝 native 包。Mac Seatbelt 仅用于本机测试；目标 Linux 使用系统 seccomp/prctl API。此说明不改变 rc.5/rc.6 的冻结依赖清单。

@@ -1,8 +1,8 @@
 # Action 5 二次开发 SDK
 
-当前已实现的稳定接入面是 `a5-sdk-tool/v1`（显式运行的 Python 工具）。目标 profile 为 `ac204-b4deabe-5.15.123-ab602`，工具依赖 Foundation 0.4.2 至 0.5.0 之前版本。
+当前已实现的稳定接入面是 `a5-sdk-tool/v1`（显式运行的 Python 工具）。目标 profile 为 `ac204-b4deabe-5.15.123-ab602`，新打包工具显式声明 Foundation `>=0.4.2,<0.6.0`；旧归档 `<0.5.0` 上界仍严格执行，升级前须卸载或重打包。example-health 源示例已升为 0.2.0。
 
-`a5-capability-sdk/v1` 是后续的受控 native slot 接口。SD1 已提供 ABI/模板；SD2 已提供签名加载、隔离 worker、manifest 校验、状态/日志、预算/熔断及 C 转发的离线实现。见 [运行时与接续约定](NATIVE_RUNTIME.md)。新 Foundation 0.5 部署/安装器与 Workbench 属于 SD3，实际管线/取景示例验收属于 SD4；当前不是可安装到日常四包的功能。
+`a5-capability-sdk/v1` 是后续的受控 native slot 接口。SD1 已提供 ABI/模板；SD2 已提供签名加载、隔离 worker、manifest 校验、状态/日志、预算/熔断及 C 转发的离线实现。见 [运行时与接续约定](NATIVE_RUNTIME.md)。SD3 已提供新四包0.5.0、独立native账本、签名/信任锚事务和Workbench离线流程；真实相机入口仍受控，实际管线/取景示例验收属于SD4。现有日常0.4四包与冻结候选未升级。
 
 ## 开发一个工具
 
@@ -45,6 +45,6 @@ tools/a5ext import-test example-health.tar.gz --public-key developer-public.pem 
 
 工具安装与卸载沿用逐文件所有权、读回和事务日志。工具入口只在 `run` 时执行，正常安装不会停启相机服务，也不会写四包清单。卸载移除主动安装的代码和注册，最近运行回执是易失的。
 
-原生日常模块的加载和次序由 Foundation 已登记的实现控制。原厂私有回调、硬编码偏移、拍摄状态 IPC 和媒体缓存内部格式视为实现细节。受控 native slot 的 ABI 在 [include/a5_capability.h](include/a5_capability.h)，模板在 [templates/native-capability](templates/native-capability/README.md)，完整实施顺序见 [PLAN.md](PLAN.md)。任意新 hook、任意 `LD_PRELOAD` 及 Workbench 图形化 SDK 导入仍是独立设计项。开发者签名表示操作者信任该代码，签名校验本身不提供进程隔离。通过本地已授权连接显式执行的工具拥有相应用户权限。
+原生日常模块的加载和次序由 Foundation 已登记的实现控制。原厂私有回调、硬编码偏移、拍摄状态 IPC 和媒体缓存内部格式视为实现细节。受控 native slot 的 ABI 在 [include/a5_capability.h](include/a5_capability.h)，模板在 [templates/native-capability](templates/native-capability/README.md)，完整实施顺序见 [PLAN.md](PLAN.md)。Workbench 已支持 native 签名导入、计划、应用和只读 SDK 状态/日志。任意新 hook、任意 `LD_PRELOAD` 均不开放。开发者签名表示操作者信任该代码，签名校验本身不提供进程隔离。通过本地已授权连接显式执行的工具拥有相应用户权限。
 
 [SDK 入口](../../tools/a5ext) · [设备保护](../../knowledge/SAFETY.md) · [示例](../../examples/example-health/README.md)
