@@ -1,5 +1,12 @@
 # Action 5 Enhance 当前状态
 
+## Target-test模式（2026-11-22，仅准备）
+
+新增独立`--target-test`，目标1.1.0-target.1/local-target-test/publishable:false；adapters保持disabled/hardware未验。入口先离线预览，实验机/备份/四包0.5.1写入范围确认→ID→只读展示→复核ID，才进入计划页，不自动应用。PhaseA禁native/EDL/工程与局部卸载，仅整组0.5.1迁移或M6回退。签名策略绑定根清单/Workbench配置/默认包marker三处，缺配置不得降级成普通入口。
+
+本地模式310发现/296通过/14便携条件跳过，CLI34；无设备连接。新target候选成品签名、Source/回滚回执另见研究仓target-test证据。rc.1/旧包及0.5.1载荷保持原字节，PhaseA真机仍由用户后续授权操作者/DSH执行。
+
+
 ## 2026-11-22 SD4离线与新签名候选
 
 当前源码四包0.5.1、Workbench候选目标1.1.0-rc.1；适配器/页面模型/preview-marker离线基础已实现。长期项目Ed25519身份已创建，公开身份在release/keys，私钥仓外受限存储。候选已绑定完整源码快照与原M6四包回滚包；正式签名不代表目标运行已验。新基线release/native-sdk-baseline-0.5.1.json；旧0.5.0与日常0.4/rc.5/rc.6不变。

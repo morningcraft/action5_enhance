@@ -314,3 +314,8 @@ SD4离线/候选最终验证：主298发现/284通过/14条件跳过、CLI34；�
 ## 15. SD4 目标测试（2026-11-22）
 
 真机第一轮不直接打开 native adapters；先按 [SD4_TARGET_TEST.md](SD4_TARGET_TEST.md) 生成 test-only 候选，完成 0.5.1 四包迁移和 0.4 回滚，再另批启用 preview/jpeg/GUI adapter。target-test 候选不可公开发布，hardware_acceptance 保持未验。
+
+
+## 15. Target-test Phase A准备（2026-11-22）
+
+按[SD4_TARGET_TEST.md](SD4_TARGET_TEST.md)新增独立test-only候选/确认入口，版本1.1.0-target.1，渠道local-target-test、publishable:false。四包0.5.1/adaptersOFF不变；默认离线优先，不自动安装，仅在操作者明确确认后进入受限计划页。签名配置三处绑定，PhaseA禁止native/EDL/工程与局部操作；真机验收仍未做，不能标PhaseA通过。[计划](../../release/TARGET_TEST_PLAN.md)。

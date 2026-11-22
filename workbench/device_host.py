@@ -70,6 +70,35 @@ print(json.dumps({"installed":{k:v["version"] for k,v in data.get("packages",{})
             raise RuntimeError('Unsupported camera firmware profile')
         return result
 
+    def target_test_info(self):
+        """Read only the explicitly matched experiment target after operator consent."""
+        state=self.state();transport=self.transport()
+        value=shell(transport,'/usr/bin/python3','-B','-c',
+            """import json,os,sys,hashlib
+from pathlib import Path
+base=Path(sys.argv[1]);active=base/'active-packages.json';run=Path('/run/a5-2x')
+if active.is_symlink() or active.stat().st_uid!=0 or (active.stat().st_mode&0o777)!=0o600:raise RuntimeError('unowned package state')
+ledger=json.loads(active.read_bytes());packages=ledger.get('packages',{})
+health=run/'foundation-status.json'
+if health.is_symlink() or not health.is_file():raise RuntimeError('Foundation health snapshot is missing')
+boot=json.loads(health.read_bytes());versions={k:v['version'] for k,v in packages.items()}
+if boot!={'protocol':2,'ready':True,'packages':versions}:raise RuntimeError('Foundation is not healthy')
+for package in packages.values():
+ for row in package['files']:
+  name=Path(row['path'])
+  if name.is_absolute() or '..' in name.parts or not (name.is_relative_to('data/local/a5-2x') or name.is_relative_to('usr/lib/systemd/system')):raise RuntimeError('invalid package ownership')
+  file=Path('/')/name
+  if file.resolve()!=file or not file.is_file() or file.stat().st_uid!=0 or (file.stat().st_mode&0o777)!=row['mode']:raise RuntimeError('installed file metadata differs')
+  if hashlib.sha256(file.read_bytes()).hexdigest()!=row['sha256']:raise RuntimeError('installed file checksum differs')
+native=base/'native-capabilities.json';registered=0
+if native.exists():
+ if native.is_symlink() or (native.stat().st_mode&0o777)!=0o600:raise RuntimeError('unsafe native ledger')
+ registered=len(json.loads(native.read_bytes()).get('packages',{}))
+print(json.dumps({'native_registered':registered,'native_service_present':(run/'sdk/control.sock').exists() or (run/'sdk/native.sock').exists(),'adapters_enabled':(run/'sdk/adapters.enabled').exists()}))""",'/'+BASE,timeout=25)
+        return {**state,**json.loads(value),'camera_id':self.camera,'profile':self.profile['id'],
+                'model':self.profile['model'],'kernel':self.profile['kernel'],
+                'architecture':self.profile['architecture'],'root_adb':True}
+
     def rollback_plan(self, packages):
         return self.operation('rollback-plan', self.state()['installed'], packages=packages)
 

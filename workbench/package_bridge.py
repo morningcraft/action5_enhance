@@ -20,6 +20,7 @@ import capability_manifest as native
 from native_device import NativeDevice, pem_key, digest
 from capability_crypto import verify as native_verify
 
+
 DEFAULTS=('foundation','a5CLI')
 OPTIONAL=('photo-enhance','devtools-ui')
 
@@ -33,17 +34,29 @@ def metadata(path):
     return {k:manifest[k] for k in ('id','version','requires','profile')}
 
 
+def target_policy():
+    marker=ROOT/'dist/workbench-acceptance/build.json'
+    mode=(ROOT/'workbench/target-test.json').exists() or (marker.is_file() and json.loads(marker.read_bytes()).get('target_test_policy') is not None)
+    if not mode:return None
+    from target_gate import read_config
+    return read_config(ROOT)
+
+
 class Workbench:
     def __init__(self, bundles, imports, device, *, trusted_keys=(), host_fixture=False, host_policy=None):
         self.bundles=bundles
         self.imports=imports
         self.device=device
+        self.target=target_policy()
         self.trusted_keys=tuple(Path(k) for k in trusted_keys);self.host_fixture=host_fixture;self.host_policy=host_policy
         imports.mkdir(mode=0o700,parents=True,exist_ok=True)
 
     def import_archive(self, filename, trusted_sha, signature):
         if checksum(filename)!=trusted_sha:
             raise ValueError('Archive changed after signature verification')
+        if self.target:
+            info=metadata(filename)
+            if info['id'] not in OPTIONAL or info['version']!='0.5.1':raise ValueError('Phase A imports only the two signed optional 0.5.1 four-package members')
         try:info=metadata(filename)
         except ValueError:
             return self.import_native(filename,trusted_sha,signature)
@@ -60,6 +73,7 @@ class Workbench:
         return info
 
     def native_device(self):
+        if self.target:raise ValueError('TARGET TEST Phase A forbids native/SDK execution and installation')
         if not isinstance(self.device,FixtureDevice):raise ValueError('SD3 native operations are offline only; camera acceptance is gated')
         return NativeDevice(self.device.root,host_fixture=self.host_fixture,host_policy=self.host_policy,
                             crypto_library=os.environ.get('A5_CRYPTO_LIBRARY'))
@@ -102,6 +116,7 @@ class Workbench:
         return doc
 
     def native_state(self):
+        if self.target:return {'supported':False,'installed':{},'available':{},'pending':False,'runtime':{},'error':'TARGET TEST Phase A: native/SDK disabled'}
         if not isinstance(self.device,FixtureDevice):return {'supported':False,'installed':{},'available':{},'pending':False,'error':'SD3 native operations are offline only'}
         target=self.native_device()
         supported=False;error=None
@@ -153,6 +168,9 @@ class Workbench:
         return self.device.state()
 
     def plan(self, action, selected):
+        if self.target:
+            from target_gate import phase_a_request
+            phase_a_request('plan',{'action':action,'packages':selected})
         if isinstance(selected,list) and len(selected)==1 and isinstance(selected[0],str) and selected[0] not in LAYOUTS:
             package=selected[0];target=self.native_device()
             if action=='install':
@@ -211,11 +229,18 @@ class Workbench:
         details={'action':action,'packages':selected,'before':baseline,'after':proposed,'fingerprints':fingerprints}
         if action=='rollback':
             details['history']=rollback['history']
+        if self.target:
+            from target_gate import COHORT,LEGACY
+            expected=COHORT if action=='install' else LEGACY
+            if proposed!=expected:raise ValueError('Phase A plan must produce the exact new 0.5.1 or M6 rollback cohort')
         token=hashlib.sha256(json_bytes(details)).hexdigest()
         archives=tuple(available[key][1] for key in selected) if action=='install' else ()
         return {**details,'token':token},archives
 
     def apply(self, request):
+        if self.target and not isinstance(self.device,FixtureDevice):
+            from target_gate import validate_device_info
+            validate_device_info(self.device.target_test_info(),self.device.camera)
         plan,archives=self.plan(request['action'],request['packages'])
         if plan['token']!=request.get('token'):
             raise RuntimeError('Package plan changed; review and confirm again')
@@ -235,10 +260,22 @@ class Workbench:
 
 
 def command(args):
+    policy=target_policy()
+    if policy and args.camera:
+        from target_gate import validate_receipt
+        if args.operator_confirmation is None:raise ValueError('TARGET TEST requires explicit operator confirmation')
+        # The bridge must be a child of the confirmed Node session, whose
+        # parent is the interactive launcher; no bare CLI camera shortcut.
+        import subprocess
+        launcher=int(subprocess.check_output(['ps','-o','ppid=','-p',str(os.getppid())],text=True).strip())
+        if args.confirmation_parent!=launcher:raise ValueError('invalid target-test launcher process chain')
+        validate_receipt(args.operator_confirmation,policy[1],args.camera.upper(),launcher,max_age=7200)
     if args.fixture:
         device=FixtureDevice(args.fixture)
     else:
         device=DeviceHost(args.camera)
+    policy=target_policy()
+    if policy and args.action not in ('state','plan','apply','import','recover'):raise ValueError('Phase A action is disabled')
     app=Workbench(args.bundles,args.imports,device,trusted_keys=args.trust_key,host_fixture=args.native_host_fixture,host_policy=args.native_policy)
     request=json.load(sys.stdin) if args.action in ('import','plan','apply','engineering','native-log') else {}
     if args.action=='state':
@@ -260,7 +297,7 @@ def command(args):
     if args.action=='native-log':return app.native_device().log(request['id'])
     if args.action=='native-stop':app.native_device().controller.shutdown();return {'stopped':True}
     if args.action=='recover':
-        if args.fixture and app.native_device().pending.exists():return app.native_device().recover()
+        if args.fixture and not app.target and app.native_device().pending.exists():return app.native_device().recover()
         return device.recover() if args.fixture else device.operation('recover',app.state()['installed'])
     raise ValueError('Unknown bridge action')
 
@@ -272,6 +309,8 @@ def main():
     target.add_argument('--camera')
     parser.add_argument('--bundles',type=Path,required=True)
     parser.add_argument('--imports',type=Path,required=True)
+    parser.add_argument('--operator-confirmation',type=Path)
+    parser.add_argument('--confirmation-parent',type=int)
     parser.add_argument('--trust-key',type=Path,action='append',default=[])
     parser.add_argument('--native-host-fixture',action='store_true')
     parser.add_argument('--native-policy',type=Path)

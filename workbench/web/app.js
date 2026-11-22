@@ -126,10 +126,12 @@ function render() {
     list.append(row);
   }
   renderNative();
+  const targetBanner=$("target-test-banner");
+  if (targetBanner) {targetBanner.hidden=!state?.targetTest;targetBanner.textContent="TARGET TEST / NOT FOR PUBLICATION · Phase A · ADAPTERS DISABLED";}
   const connection = $("connection");
   connection.textContent = state?.mode === "fixture" ? "模拟设备" : state ? "相机已连接" : "等待设备";
   connection.dataset.tone = state?.mode === "fixture" ? "demo" : state ? "connected" : "";
-  $("engineering").hidden = !state?.installed?.["devtools-ui"];
+  $("engineering").hidden = !!state?.targetTest || !state?.installed?.["devtools-ui"];
   $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
   renderPrepare();
@@ -171,7 +173,7 @@ function controls() {
   const native = nativeState(), mixed = selectedKinds().size > 1;
   const blocked = busy || !state || state.pending || native.pending || !selected.size || mixed;
   $("install").disabled = blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.available : !state.available[id]);
-  $("uninstall").disabled = blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.installed : !state.installed[id]);
+  $("uninstall").disabled = !!state?.targetTest || blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.installed : !state.installed[id]);
   $("rollback").disabled = blocked;
   $("recover").hidden = !(state?.pending || native.pending);
   $("recover").disabled = busy;

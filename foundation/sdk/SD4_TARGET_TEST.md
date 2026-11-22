@@ -110,3 +110,8 @@ python3 tools/verify-candidate.py <target-test-output> --public-key release/keys
 ```
 
 真机 Phase A 需要用户明确授权后另行执行；通过目标候选/测试/回滚验收后，才讨论 Phase B。
+
+
+## 9. 实施状态（2026-11-22）
+
+已实现独立target-test构建模式、根/Workbench配置/默认包marker三处签名绑定、离线优先操作确认入口及PhaseA服务端限制。目标版本1.1.0-target.1；四包仍为0.5.1原字节，adapters disabled、hardware_validated:false、publishable:false，不修改rc.1。入口/HTTP用stub和fixture测试，无真实设备操作。[操作者计划](../../release/TARGET_TEST_PLAN.md)。成品签名/源码快照/回滚与最终测试计数以研究仓target-test回执为准，不能据此开始真机PhaseA。

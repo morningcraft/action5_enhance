@@ -267,3 +267,9 @@ workbench/runtime/warm_launch.py,M6 warm-reload implementation,GPL-3.0-or-later,
 workbench/web/app.js,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/index.html,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/style.css,action_reverse/action5/open_tool/web/style.css and local implementation,GPL-3.0-or-later,local-review
+tools/candidate_policy.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+workbench/target_test.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+workbench/target_gate.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+tests/test_target_candidate.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+tests/test_target_launch.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+release/TARGET_TEST_PLAN.md,SD4 explicit Phase A target-test mode,CC-BY-SA-4.0,local-review

@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { parseArgs } from "node:util";
+import { parseArgs, isDeepStrictEqual } from "node:util";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { values } = parseArgs({ options: {
@@ -13,6 +13,7 @@ const { values } = parseArgs({ options: {
   bundles: { type: "string", default: join(root, "dist/workbench-acceptance") },
   "trust-key": { type: "string", multiple: true, default: [] },
   "release-key": { type: "string" },
+  "operator-confirmation": { type: "string" },
   "prep-python": { type: "string" },
   "prep-state": { type: "string" },
   images: { type: "string" },
@@ -51,6 +52,7 @@ const keys = await Promise.all(values["trust-key"].map(async file => {
 }));
 if (releaseKey) keys.push(releaseKey);
 
+let signedTargetPolicy = null;
 async function verifyDefaults(selected = null) {
   if (!releaseKey) return;
   const [raw, signature] = await Promise.all([
@@ -59,6 +61,7 @@ async function verifyDefaults(selected = null) {
   if (signature.length !== 64 || !verify(null, raw, releaseKey, signature))
     throw new Error("Default package manifest signature differs");
   const build = JSON.parse(raw);
+  signedTargetPolicy = build.target_test_policy ?? null;
   for (const [name, digest] of Object.entries(build.artifacts)) {
     if (!/^(a5-foundation|a5CLI)-[A-Za-z0-9.-]+[.]tar[.]gz$/.test(name))
       throw new Error("Unexpected default package filename");
@@ -72,6 +75,27 @@ async function verifyDefaults(selected = null) {
   }
 }
 await verifyDefaults();
+let targetTest = null;
+try { await access(join(scriptsPath(), "target-test.json")); targetTest = true; } catch {}
+function scriptsPath() { return join(root, "workbench"); }
+if (signedTargetPolicy && !targetTest) throw new Error("Signed TARGET TEST policy exists but its config is missing");
+if (targetTest && !signedTargetPolicy) throw new Error("Target-test config is not bound to the signed default packages");
+if (targetTest) {
+  const gateArgs = ["-I", "-B", join(root,"workbench/target_gate.py"), "--root", root];
+  if (values.camera) {
+    if (!values["operator-confirmation"]) throw new Error("TARGET TEST requires explicit operator confirmation; use Start-Camera.command");
+    gateArgs.push("--camera",values.camera.toUpperCase(),"--receipt",resolve(values["operator-confirmation"]),"--parent-pid",String(process.ppid));
+  }
+  if (values["native-host-fixture"] || values["native-policy"]) throw new Error("Phase A forbids native adapters and SDK installation");
+  const validated = await new Promise((resolveGate,rejectGate)=> {
+    const child=spawn(process.env.A5_PYTHON ?? "python3",gateArgs,{stdio:["ignore","pipe","pipe"]});let out="",err="";
+    child.stdout.on("data",v=>out+=v);child.stderr.on("data",v=>err+=v);
+    child.on("error",rejectGate);child.on("close",code=>code?rejectGate(new Error(err||"Invalid target-test confirmation")):resolveGate(JSON.parse(out)));
+  });
+  if (!isDeepStrictEqual(validated.policy,signedTargetPolicy)) throw new Error("Target-test signed policies differ");
+  targetTest=validated.policy;
+}
+
 
 const token = randomBytes(24).toString("hex");
 const scripts = join(root, "workbench");
@@ -90,6 +114,7 @@ function bridge(action, request) {
     const processHandle = spawn(process.env.A5_PYTHON ?? "python3",
       ["-B", join(scripts, "package_bridge.py"), ...target,
        "--imports", imports, "--bundles", resolve(values.bundles),
+       ...(targetTest && values.camera ? ["--operator-confirmation",resolve(values["operator-confirmation"]),"--confirmation-parent",String(process.ppid)] : []),
        ...[...values["trust-key"], ...(releasePem ? [releasePem] : [])].flatMap(file => ["--trust-key",resolve(file)]),
        ...(values["native-host-fixture"] ? ["--native-host-fixture"] : []),
        ...(values["native-policy"] ? ["--native-policy",resolve(values["native-policy"])] : []), action],
@@ -115,7 +140,7 @@ function bridge(action, request) {
 
 function prepBridge(action, payload = {}) {
   // Offline Workbench must never enumerate or command physical USB/ADB devices.
-  if (values.fixture) {
+  if (values.fixture || targetTest) {
     if (action !== "status") return Promise.reject(new Error("模拟设备不访问物理 USB；设备准备请使用相机模式。"));
     return Promise.resolve({ ok: true, inventory: { mode: "fixture" },
       state: { phase: "offline", next: "离线验证" }, materials: { ready: false },
@@ -151,6 +176,7 @@ function prepBridge(action, payload = {}) {
 }
 
 async function prepareAction(action, values) {
+  if (targetTest) throw new Error("Phase A forbids USB preparation/EDL actions");
   if (action === "identify" || action === "reset") return prepBridge(action);
   if (action === "unlock") {
     const snapshot = await prepBridge("status");
@@ -267,12 +293,13 @@ const server = createServer(async (req, res) => {
   if (writing && mutating) return respond(409, { error: "另一个操作尚未完成。" });
   if (mutating) writing = true;
   try {
+    if (targetTest && ["engineering","native-log"].includes(action)) throw new Error("Phase A permits only four-package migration/rollback");
     const result = action === "import" ? await importPackage(req) :
       action === "apply" ? await applyPlan(await readJson(req)) :
       action === "prepare" ? await prepBridge("status") :
       prepareRoute ? await prepareAction(prepareName, await readJson(req)) :
       await bridge(action, ["plan", "apply", "engineering", "native-log"].includes(action) ? await readJson(req) : undefined);
-    return respond(200, result);
+    return respond(200, action === "state" && targetTest ? {...result,targetTest} : result);
   } catch (error) {
     return respond(400, { error: error.message });
   } finally {
@@ -288,6 +315,6 @@ server.listen(port, "127.0.0.1", () => {
 // Fixture worker ownership ends with this Workbench instance; no camera side effects.
 for (const signal of ["SIGTERM","SIGINT"]) process.on(signal, async () => {
   server.close();
-  if (values.fixture) await bridge("native-stop").catch(() => {});
+  if (values.fixture && !targetTest) await bridge("native-stop").catch(() => {});
   process.exit(0);
 });

@@ -4,6 +4,7 @@ import argparse, hashlib, json, plistlib, re, subprocess, sys, zipfile, tempfile
 from pathlib import Path
 from audit_candidate import scan
 from signing_identity import validate_descriptor,strict_json
+from candidate_policy import TARGET_CHANNEL, make_target_config, validate_release_policy, validate_target_version
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'foundation/host'))
 from packages import load_archive
 
@@ -22,7 +23,15 @@ def top(name):
 
 subprocess.run(['node',str(ROOT/'tools/verify-release.mjs'),str(base/'release.json'),str(key),str(base/'release.json.sig')],check=True)
 release=strict_json((base/'release.json').read_bytes())
-if release.get('channel')!='local-candidate' or release.get('schema')!=1: raise SystemExit('Unsupported release manifest')
+target_test=release.get('channel')==TARGET_CHANNEL
+if release.get('channel') not in {'local-candidate',TARGET_CHANNEL} or release.get('schema')!=1: raise SystemExit('Unsupported release manifest')
+if target_test:
+    if release.get('signing')!='project-release-ed25519':raise SystemExit('Target-test requires the project long-term release signing identity')
+    try: validate_release_policy(release)
+    except ValueError as error: raise SystemExit(str(error))
+    try: validate_target_version(release.get('workbench'))
+    except ValueError as error: raise SystemExit(str(error))
+elif 'target_test' in release or 'publishable' in release or '-target.' in str(release.get('workbench','')): raise SystemExit('Ordinary release must not contain target-test policy')
 key_hash=hashlib.sha256(der(key)).hexdigest()
 if release.get('public_key_spki_sha256') and release['public_key_spki_sha256']!=key_hash: raise SystemExit('Explicit public key does not match candidate signing key')
 # Legacy rc.5/rc.6 candidates omit identity. New formal candidates bind the separately supplied key to immutable metadata.
@@ -33,7 +42,8 @@ if release.get('signing')=='project-release-ed25519':
     if meta!='release-identity.json' or not isinstance(expected,str) or digest(top(meta))!=expected: raise SystemExit('Release identity metadata differs')
     validate_descriptor(top(meta).read_bytes())
     if strict_json(top(meta).read_bytes())!= {k:v for k,v in identity.items() if k not in {'metadata_file','metadata_sha256'}}: raise SystemExit('Release identity metadata is inconsistent')
-    if release.get('activation_policy')!={'target_adapters':'disabled','hardware_acceptance':'not-performed','default_launcher':'offline-preview'}:raise SystemExit('Missing explicit target activation policy')
+    expected_policy=make_target_config(release['workbench'],release['profile'])['activation_policy'] if target_test else {'target_adapters':'disabled','hardware_acceptance':'not-performed','default_launcher':'offline-preview'}
+    if release.get('activation_policy')!=expected_policy:raise SystemExit('Missing explicit target activation policy')
     if release.get('macos_signing')!={'developer_id':'not-performed','notarization':'not-performed'}: raise SystemExit('Missing explicit macOS signing status')
 members=release['artifacts']
 if any(p.is_symlink() or not p.is_file() for p in base.iterdir()):raise SystemExit('Unexpected non-file candidate top-level entry')
@@ -56,6 +66,36 @@ if release.get('native_package'):
     native=release['native_package'];file=top(native['archive']);archive_bytes(file.read_bytes(),False);archives.add(file.name)
     if digest(file)!=native.get('sha256') or digest(top(native['signature']))!=native.get('signature_sha256'):raise SystemExit('Native candidate package differs')
 if {name for name in members if name.endswith('.tar.gz')}!=archives:raise SystemExit('Unexpected candidate capability archive')
+workbench_zips=[top(name) for name in members if re.fullmatch(r'Action5-Workbench-[A-Za-z0-9_.-]+-macOS\.zip',name)]
+if len(workbench_zips)!=1: raise SystemExit('Expected exactly one Workbench ZIP')
+with zipfile.ZipFile(workbench_zips[0]) as bundle:
+    prefix='Action5-Workbench/workbench/'
+    names={item.filename for item in bundle.infolist() if not item.is_dir()}
+    config_name=prefix+'target-test.json'; signature_name=config_name+'.sig'
+    build_name='Action5-Workbench/dist/workbench-acceptance/build.json'
+    build_signature_name=build_name+'.sig'
+    if build_name not in names or build_signature_name not in names: raise SystemExit('Workbench default build declaration is missing')
+    default_build=strict_json(bundle.read(build_name))
+    with tempfile.TemporaryDirectory(prefix='a5-verify-default-build-') as folder:
+        build=Path(folder)/'build.json'; signature=Path(folder)/'build.json.sig'
+        build.write_bytes(bundle.read(build_name)); signature.write_bytes(bundle.read(build_signature_name))
+        subprocess.run(['node',str(ROOT/'tools/verify-release.mjs'),str(build),str(key),str(signature)],check=True)
+    if target_test:
+        if config_name not in names or signature_name not in names: raise SystemExit('Target-test Workbench config is missing')
+        config=strict_json(bundle.read(config_name))
+        try: validate_release_policy(config)
+        except ValueError as error: raise SystemExit(str(error))
+        expected=make_target_config(release['workbench'],release['profile'])
+        if config!=expected: raise SystemExit('Target-test Workbench config differs from release policy')
+        if default_build.get('target_test_policy')!=expected: raise SystemExit('Target-test default build policy differs from release policy')
+        with tempfile.TemporaryDirectory(prefix='a5-verify-target-config-') as folder:
+            policy=Path(folder)/'target-test.json'; signature=Path(folder)/'target-test.json.sig'
+            policy.write_bytes(bundle.read(config_name)); signature.write_bytes(bundle.read(signature_name))
+            subprocess.run(['node',str(ROOT/'tools/verify-release.mjs'),str(policy),str(key),str(signature)],check=True)
+        launch=bundle.read(prefix+'Start-Camera.command').decode('utf-8')
+        if launch!='#!/bin/sh\nset -eu\ncd "$(dirname "$0")/.."\nexec python3 -I -B workbench/target_test.py\n': raise SystemExit('Target-test camera launcher differs')
+        if b'TARGET TEST / NOT FOR PUBLICATION' not in bundle.read(prefix+'web/index.html'): raise SystemExit('Target-test Workbench banner is missing')
+    elif config_name in names or signature_name in names or 'target_test_policy' in default_build: raise SystemExit('Ordinary Workbench must not contain target-test config')
 allowed=strict_json(top('component-inventory.json').read_bytes());entries=len(scan(base/'release.json',set(allowed)))
 for name in members:
     if not name.endswith(('.dmg','.zip','.tar.gz')):entries+=len(scan(top(name),set(allowed)))
