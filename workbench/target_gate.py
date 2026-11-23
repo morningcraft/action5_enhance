@@ -15,9 +15,9 @@ sys.path.insert(0,str(ROOT/'tools'))
 from candidate_policy import validate_release_policy,validate_phase_b_policy,TARGET_PHASE
 
 BANNER='TARGET TEST / NOT FOR PUBLICATION'
-CONFIRMATION='TEST-0.5.1-OFF'
 LEGACY={'foundation':'0.4.2','a5CLI':'0.4.0','photo-enhance':'0.4.1','devtools-ui':'0.4.0'}
-COHORT={key:'0.5.1' for key in LEGACY}
+# Explicit compatibility mapping for signed target.1 policies only.
+TARGET1_COHORT={key:'0.5.1' for key in LEGACY}
 
 
 def decode(raw):
@@ -61,25 +61,40 @@ def read_config(root=ROOT):
     return doc,hashlib.sha256(raw).hexdigest()
 
 
-def cohort_for(config):return dict(config.get('cohort',COHORT))
+def cohort_for(policy):
+    """Resolve a validated policy, never a missing-cohort version fallback."""
+    config=validate_release_policy(policy)
+    if config['version'].endswith('-target.1'):
+        return dict(TARGET1_COHORT)
+    return dict(config['cohort'])
 
 
-def validate_device_info(info,camera,cohort=None):
+def confirmation_for(cohort):
+    if (not isinstance(cohort,dict) or set(cohort)!=set(LEGACY) or
+        any(type(value) is not str for value in cohort.values()) or
+        len(set(cohort.values()))!=1 or cohort['foundation'] not in ('0.5.1','0.5.2')):
+        raise ValueError('explicit complete target-test cohort is required')
+    return 'TEST-'+cohort['foundation']+'-OFF'
+
+
+def validate_device_info(info,camera,cohort):
+    confirmation_for(cohort)
     if info.get('camera_id')!=camera or info.get('root_adb') is not True or info.get('profile')!='ac204-b4deabe-5.15.123-ab602':raise ValueError('experimental camera identity/profile/Root differs')
-    if info.get('installed') not in (LEGACY,cohort or COHORT):raise ValueError('camera does not have the complete expected 0.4 or 0.5.1 cohort')
+    if info.get('installed') not in (LEGACY,cohort):raise ValueError('camera must have the complete M6 rollback or candidate cohort: '+json.dumps(cohort,sort_keys=True))
     if info.get('pending') is not False:raise ValueError('pending transaction: inspect receipts before retrying migration')
     if info.get('native_registered')!=0 or info.get('native_service_present') is not False or info.get('adapters_enabled') is not False:raise ValueError('Phase A requires all native/SDK execution and adapters disabled')
     return info
 
 
-def validate_receipt(file,config_sha,camera,parent_pid,now=None,max_age=120,cohort=None):
+def validate_receipt(file,config_sha,camera,parent_pid,*,cohort,now=None,max_age=120):
+    confirmation=confirmation_for(cohort)
     file=Path(file).absolute()
     info=file.lstat()
     if file.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)!=0o600 or info.st_nlink!=1 or info.st_size>16384:
         raise ValueError('operator confirmation must be a private regular file')
     doc=decode(file.read_bytes());fields={'schema','phase','camera_id','config_sha256','confirmation','backup_confirmed','launcher_pid','created_at','nonce','device'}
     if set(doc)!=fields or type(doc.get('schema')) is not int or doc['schema']!=1:raise ValueError('invalid operator confirmation schema')
-    if doc['phase']!=TARGET_PHASE or doc['camera_id']!=camera or doc['config_sha256']!=config_sha or doc['confirmation']!='TEST-'+(cohort or COHORT)['foundation']+'-OFF' or doc['backup_confirmed'] is not True:raise ValueError('operator confirmation does not match this target-test session')
+    if doc['phase']!=TARGET_PHASE or doc['camera_id']!=camera or doc['config_sha256']!=config_sha or doc['confirmation']!=confirmation or doc['backup_confirmed'] is not True:raise ValueError('operator confirmation does not match this target-test session')
     if type(doc['launcher_pid']) is not int or doc['launcher_pid']!=parent_pid:raise ValueError('target-test must be launched by the confirmed operator entry')
     age=(time.time() if now is None else now)-doc['created_at'] if type(doc['created_at']) is int else -1
     if not 0<=age<=max_age:raise ValueError('operator confirmation expired')
@@ -88,11 +103,12 @@ def validate_receipt(file,config_sha,camera,parent_pid,now=None,max_age=120,coho
     return doc
 
 
-def phase_a_request(action,request):
+def phase_a_request(action,request,cohort):
+    confirmation_for(cohort)
     if action=='state' or action=='recover':return
     if action=='import':return  # Actual archive id/version verified before cache writes.
     if action not in ('plan','apply'):raise ValueError('Phase A permits only four-package migration/rollback; native, engineering and preparation are disabled')
-    if request.get('action') not in ('install','rollback') or not isinstance(request.get('packages'),list) or len(request['packages'])!=4 or set(request['packages'])!=set(COHORT):
+    if request.get('action') not in ('install','rollback') or not isinstance(request.get('packages'),list) or len(request['packages'])!=4 or set(request['packages'])!=set(cohort):
         raise ValueError('Phase A requires the complete four-package cohort; no native, partial install or uninstall')
 
 
@@ -102,7 +118,7 @@ def main():
     if loaded is None:raise ValueError('signed target-test policy is missing')
     if args.camera:
         if not re.fullmatch('[A-F0-9]{8}',args.camera) or args.receipt is None or args.parent_pid is None:raise ValueError('explicit operator confirmation is required for target camera mode')
-        validate_receipt(args.receipt,loaded[1],args.camera,args.parent_pid,cohort=loaded[0].get('cohort'))
+        validate_receipt(args.receipt,loaded[1],args.camera,args.parent_pid,cohort=cohort_for(loaded[0]))
     phase_b=args.root/'workbench/phase-b-preview.json'
     print(json.dumps({'ok':True,'policy':loaded[0],'sha256':loaded[1],'preview_policy':decode(phase_b.read_bytes()) if phase_b.is_file() else None},sort_keys=True))
 

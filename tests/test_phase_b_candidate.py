@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 import unittest
+import subprocess
+import tempfile
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -67,11 +69,23 @@ class PhaseBPolicyTests(unittest.TestCase):
         release["phase_b_policy"] = self.policy()
         self.assertEqual(validate_release_policy(release)["target_test"]["phase"], "A-four-package-migration")
 
-    def test_target_two_candidate_assembly_requires_phase_b_preview_flag(self):
-        # Candidate assembly, rather than the pure Phase A config, owns this
-        # requirement so target-gate callers can still read the Phase A plan.
-        source = (REPO / "tools" / "build-candidate.py").read_text()
-        self.assertIn("1.1.0-target.2 requires --phase-b-preview", source)
-        verifier = (REPO / "tools" / "verify-candidate.py").read_text()
-        self.assertIn("1.1.0-target.2 requires the signed Phase B preview policy", verifier)
+    def test_target_two_and_three_candidate_assembly_require_phase_b_preview_flag(self):
+        for version in ('1.1.0-target.2','1.1.0-target.3'):
+            with self.subTest(version=version),tempfile.TemporaryDirectory() as work:
+                output=Path(work)/'unused'
+                result=subprocess.run([sys.executable,str(REPO/'tools/build-candidate.py'),'--target-test','--version',version,
+                    '--packages',str(Path(work)/'missing-packages'),'--output',str(output),
+                    '--signing-private-key',str(Path(work)/'missing-key'),
+                    '--signing-public-key',str(Path(work)/'missing-public'),
+                    '--signing-identity',str(Path(work)/'missing-identity')],capture_output=True,text=True)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn(version+' requires --phase-b-preview',result.stderr)
+                self.assertFalse(output.exists())
 
+    def test_target_three_policy_has_distinct_version_but_same_off_contract(self):
+        two=self.policy();three=make_phase_b_policy('1.1.0-target.3',TARGET_PROFILE,DIGEST)
+        self.assertEqual(validate_phase_b_policy(three),three)
+        self.assertEqual({**two,'version':'1.1.0-target.3'},three)
+        for version in ('1.1.0-target.1','1.1.0-target.4','1.1.0-rc.1'):
+            with self.subTest(version=version),self.assertRaises(ValueError):
+                make_phase_b_policy(version,TARGET_PROFILE,DIGEST)

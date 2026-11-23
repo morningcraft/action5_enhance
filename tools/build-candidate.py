@@ -9,7 +9,7 @@ from candidate_policy import make_phase_b_policy, make_target_config, validate_p
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'foundation/host'))
 from packages import PROFILE, load_archive
 
-EXCLUDE={'foundation/sdk/OFFLINE_CLOSEOUT.md','CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
+EXCLUDE={'foundation/sdk/OFFLINE_CLOSEOUT.md','foundation/sdk/OFFLINE_CLOSEOUT_FIXES.md','CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
 DOCUMENTS=('LICENSE','NOTICE.md','THIRD_PARTY.md','RIGHTS_REVIEW.md','REPRODUCE.md','LICENSES/GPL-3.0-or-later.txt','LICENSES/CC-BY-SA-4.0.txt','REUSE.toml','third_party/ZIG-LICENSE.txt','third_party/MUSL-COPYRIGHT.txt','release/SIGNING.md','release/ROLLBACK_PLAN.md')
 CORE_HOST=('workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/storage_gate.py','workbench/web/app.js','workbench/web/index.html','workbench/web/style.css','workbench/Start-Offline.command','workbench/Start.command','foundation/host/camera_lifecycle.py','foundation/host/device_services.py','foundation/host/warm_reload.py','workbench/runtime/warm_launch.py','foundation/host/file_transaction.py','foundation/host/lifecycle.py','foundation/host/packages.py','foundation/host/workbench_device.py','foundation/runtime/profile.json','foundation/prep/bridge.py','foundation/prep/edl.py','foundation/prep/images.py','foundation/prep/prepare.py','foundation/prep/restore.py','foundation/prep/usb_devices.py','foundation/prep/README.md','tools/lifecycle.py','tools/adb_transport.py')
 TARGET_HOST=('workbench/target_test.py','workbench/target_gate.py','tools/candidate_policy.py')
@@ -118,7 +118,7 @@ def main():
     if a.allow_dirty_review and not a.ephemeral_review: raise ValueError('--allow-dirty-review requires --ephemeral-review')
     if a.native_signature and not a.native_package: raise ValueError('--native-signature requires --native-package')
     if a.phase_b_preview:
-        if not a.target_test or a.version != '1.1.0-target.2': raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2')
+        if not a.target_test or a.version not in ('1.1.0-target.2','1.1.0-target.3'): raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2 or 1.1.0-target.3')
         if not a.native_package: raise ValueError('--phase-b-preview requires --native-package')
         native_input=a.native_package.resolve(strict=True)
         if native_input.suffixes[-2:]!=['.tar','.gz']: raise ValueError('native package must be a .tar.gz archive')
@@ -131,9 +131,9 @@ def main():
         validate_phase_b_policy(phase_b_policy)
     else:
         phase_b_policy=None
-    if a.target_test and a.version == '1.1.0-target.2' and phase_b_policy is None:
-        raise ValueError('1.1.0-target.2 requires --phase-b-preview and its native preview package')
     target_two_or_later=a.target_test and int(a.version.rsplit('.',1)[1]) >= 2
+    if target_two_or_later and phase_b_policy is None:
+        raise ValueError(a.version+' requires --phase-b-preview and its native preview package')
     if a.baseline is None:
         a.baseline=ROOT/('release/native-sdk-baseline-0.5.2.json' if target_two_or_later else 'release/native-sdk-baseline-0.5.1.json')
     if bool(a.rollback_baseline)!=bool(a.rollback_public_key): raise ValueError('--rollback-baseline and --rollback-public-key must be supplied together')

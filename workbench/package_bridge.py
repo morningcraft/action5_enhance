@@ -171,8 +171,8 @@ class Workbench:
 
     def plan(self, action, selected):
         if self.target:
-            from target_gate import phase_a_request
-            phase_a_request('plan',{'action':action,'packages':selected})
+            from target_gate import phase_a_request,cohort_for
+            phase_a_request('plan',{'action':action,'packages':selected},cohort_for(self.target[0]))
         if isinstance(selected,list) and len(selected)==1 and isinstance(selected[0],str) and selected[0] not in LAYOUTS:
             package=selected[0];target=self.native_device()
             if action=='install':
@@ -239,7 +239,7 @@ class Workbench:
         if self.target:
             from target_gate import cohort_for,LEGACY
             expected=cohort_for(self.target[0]) if action=='install' else LEGACY
-            if proposed!=expected:raise ValueError('Phase A plan must produce the exact new 0.5.1 or M6 rollback cohort')
+            if proposed!=expected:raise ValueError('Phase A '+action+' plan must produce the exact cohort: '+json.dumps(expected,sort_keys=True))
         archives=tuple(available[key][1] for key in selected) if action=='install' else ()
         if not isinstance(self.device,FixtureDevice):
             storage=self.device.storage_plan(action,archives,selected,before=live['installed'])
@@ -253,8 +253,8 @@ class Workbench:
 
     def apply(self, request):
         if self.target and not isinstance(self.device,FixtureDevice):
-            from target_gate import validate_device_info
-            validate_device_info(self.device.target_test_info(),self.device.camera,cohort=self.target[0].get('cohort'))
+            from target_gate import validate_device_info,cohort_for
+            validate_device_info(self.device.target_test_info(),self.device.camera,cohort=cohort_for(self.target[0]))
         plan,archives=self.plan(request['action'],request['packages'])
         if plan['token']!=request.get('token'):
             raise RuntimeError('Package plan changed; review and confirm again')
@@ -276,14 +276,14 @@ class Workbench:
 def command(args):
     policy=target_policy()
     if policy and args.camera:
-        from target_gate import validate_receipt
+        from target_gate import validate_receipt,cohort_for
         if args.operator_confirmation is None:raise ValueError('TARGET TEST requires explicit operator confirmation')
         # The bridge must be a child of the confirmed Node session, whose
         # parent is the interactive launcher; no bare CLI camera shortcut.
         import subprocess
         launcher=int(subprocess.check_output(['ps','-o','ppid=','-p',str(os.getppid())],text=True).strip())
         if args.confirmation_parent!=launcher:raise ValueError('invalid target-test launcher process chain')
-        validate_receipt(args.operator_confirmation,policy[1],args.camera.upper(),launcher,max_age=7200,cohort=policy[0].get('cohort'))
+        validate_receipt(args.operator_confirmation,policy[1],args.camera.upper(),launcher,max_age=7200,cohort=cohort_for(policy[0]))
     if args.fixture:
         device=FixtureDevice(args.fixture)
     else:

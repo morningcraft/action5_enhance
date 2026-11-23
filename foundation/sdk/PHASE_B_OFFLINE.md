@@ -4,7 +4,7 @@
 
 ## WP1：空间守卫
 
-`workbench/storage_gate.py`使用实际support/request/归档大小、有界tar member统计、已安装数据、journal前后备份和临时写入估算；常量集中，最低保留16MiB及64个inode。空staging 15MiB失败、16MiB通过；任何不可用/负数/非整数状态fail closed，pending优先报恢复。
+`workbench/storage_gate.py`使用实际support/request/归档大小、有界tar member统计、已安装数据、journal前后备份和临时写入估算；常量集中，最低保留16MiB及64个inode是硬下限，不是实际apply门限。纯evaluate_storage在staging估算为0时15MiB失败、16MiB通过；实际required_bytes = 16MiB + estimate_transaction.estimated_staging_bytes，后者包含2MiB durable margin、support/request、archive/unpacked、journal和临时恢复写入。因此16MiB不能保证apply；目标验收必须比较storage_plan返回的实际required_bytes/required_inodes与free。任何不可用/负数/非整数状态fail closed，pending优先报恢复。
 
 DeviceHost通过Root只读`statvfs('/data')`返回total/free/inodes，并只读统计登记文件/恢复快照大小。plan显示安全需求；apply再次估算且在创建任何run-*前拒绝不足。当前空闲字节变化不改变授权的包计划，但最低需求固定并在真正staging前重查。恢复使用已有journal，只计support与最大临时恢复文件，不重复收取新journal预算。
 
@@ -12,13 +12,19 @@ DeviceHost通过Root只读`statvfs('/data')`返回total/free/inodes，并只读�
 
 ## WP2：独立preview-only签名策略
 
-新test-only候选目标1.1.0-target.2，主渠道local-target-test/publishable:false。Phase A默认仍adapters disabled，迁移cohort更新为0.5.2。另含独立`phase-b-preview.json`及Ed25519签名、独立default build marker和root release绑定，子渠道local-target-test-adapter/phase B-adapter-acceptance；default_state=off、hardware=false/not-performed。仅允许preview-frame和sdk-example-preview-marker0.1.0精确归档SHA，不能打开JPEG/GUI/command/geometry。
+本轮小修test-only候选目标1.1.0-target.3（已签target.2保留原字节），主渠道local-target-test/publishable:false。Phase A默认仍adapters disabled，迁移cohort更新为0.5.2。另含独立`phase-b-preview.json`及Ed25519签名、独立default build marker和root release绑定，子渠道local-target-test-adapter/phase B-adapter-acceptance；default_state=off、hardware=false/not-performed。仅允许preview-frame和sdk-example-preview-marker0.1.0精确归档SHA，不能打开JPEG/GUI/command/geometry。
 
 `preview_session.py`在Foundation pin住的公开项目key下验证root、B policy和default marker三套签名/一致性、marker原签名、0.5.2健康cohort、生产policy仍OFF，以及新鲜operator/设备ID/boot/policySHA/nonce/过期记录。没有裸CLI激活入口；环境变量或旧`1\n`hint不被新production bridge接受。可信控制面必须先形成已确认测试会话；最高300秒，boot不符/过期拒绝，自动清除自己的hint/socket/worker。
 
 会话不写regular native安装账本，只有精确marker在独立preview broker里运行；manager和broker双层拒绝其他slot。C bridge只消费受信会话产生的typed boot/lease hint，构造/控制面预开；JPEG生产路径保持原buffer。测试用的all-slot编译宏只存在于宿主回归构建，不进入任何目标包。它不是对恶意Root管理员的完整沙箱：能任意改程序/Root文件的管理员不属于此授权边界。
 
 会话与四包事务共用lifecycle flock，Phase A信息也识别preview hint/socket；会话未关时不能迁移或回滚。普通生产native-adapters.json始终enabled:false/offline-only；session不能把它改为true。目标Linux策略/libcrypto/实际hint与生产者控制面重绑定仍需单独真机验收。
+
+## Phase B目标控制面缺口（F3）
+
+**B policy存在，但目标B入口未实现。** target.2以及本轮target.3的Start-Camera.command仍进入Phase A；PreviewTestSession只是Foundation侧API。候选尚无目标操作者入口/控制器来生成签名approval、启停300秒会话和回传收据。
+
+必须另立Phase B控制面合同并完成审核/目标集成，且Lead的PHASE_B_TEST_PLAN获准后才能开始Phase B。本小修不实现控制器；只能用fixture/模拟验证B接口，不能当目标证据。禁止手写preview hint、改native-adapters.json、裸CLI/环境变量，或直接把target.2/target.3当正式Phase B候选。
 
 ## GUI renderer边界
 
@@ -31,13 +37,13 @@ DeviceHost通过Root只读`statvfs('/data')`返回total/free/inodes，并只读�
 ```sh
 python3 tools/build.py --zig /path/to/zig --output dist/closeout-packages
 python3 tools/compare-baseline.py release/native-sdk-baseline-0.5.2.json dist/closeout-packages
-python3 tools/build-candidate.py --target-test --phase-b-preview --version 1.1.0-target.2 \
+python3 tools/build-candidate.py --target-test --phase-b-preview --version 1.1.0-target.3 \
   --packages dist/closeout-packages --baseline release/native-sdk-baseline-0.5.2.json \
-  --output dist/target-test/Action5-1.1.0-target.2 --zig /path/to/zig \
+  --output dist/target-test/Action5-1.1.0-target.3 --zig /path/to/zig \
   --signing-private-key /outside-repo/release-private.pem --signing-public-key /outside-repo/release-public.pem \
   --signing-identity /outside-repo/identity.json --native-package /new-dir/sdk-example-preview-marker-0.1.0.tar.gz \
   --rollback-baseline dist/m6/Action5-1.0.0-rc.5 --rollback-public-key dist/m6/Action5-1.0.0-rc.5/release-public.pem
-python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.2 --public-key release/keys/action5-release-ed25519-v1.pub.pem
+python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.3 --public-key release/keys/action5-release-ed25519-v1.pub.pem
 ```
 
 ## 离线/目标矩阵
@@ -58,3 +64,10 @@ python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.2 --publ
 已生成test-only `dist/target-test/Action5-1.1.0-target.2`，项目长期Ed25519身份签名；Source冻结aa36333f4c88b8cc92a59f2d4b6c3347bc101f48。新cohort0.5.2、Bpolicy只preview/defaultOFF，生产policy仍false。32件/766项递归验签资源扫描通过，8基础+8B策略负向拒绝；SourceZip另目录四包复建相同，签名成品取消/banner/关闭策略展示与源码级完整回滚fixture通过，通用native browser回归通过。
 
 主333发现/319通过/14既有便携runtime条件跳过，CLI34通过。132个历史工件/基线摘要不变。本轮仅离线，无任何相机连接/唤醒/写入，Phase B目标Linux、实际renderer、角标/预算/功耗尚未验。0.5.2不能继承0.5.1的Phase A硬件结果。后补实现说明不改已签Source冻结提交；Codex回执/HANDOFF放研究仓evidence，交DSH/Lead复核/合并发布材料。
+
+
+## OFFLINE_CLOSEOUT_FIXES（2026-11-23）
+
+F1：正式路径唯一由cohort_for(policy)校验并派生cohort；确认词由confirmation_for(cohort)派生。device/receipt/operator_flow/phase_a_request都要求显式cohort，无0.5.1兜底。target.1兼容映射仅用于明确的旧target.1策略，保持0.5.1；target.2/target.3使用显式0.5.2。新增两代确认/收据和三代HTTP迁移/回退fixture。
+
+F2：真实小型support/request/archive测试覆盖实际估算、2MiB margin、恰好required成功/少1字节失败；fail-closed/pending优先/无自动清理不变。F3缺口如上，不在本轮填入控制器。代码变化生成新target.3/新Source冻结；四包载荷不变仍0.5.2。成品验签/Source复建结果见Codex独立回执，target.2不改写、不重签、不重新打开其SourceZip。

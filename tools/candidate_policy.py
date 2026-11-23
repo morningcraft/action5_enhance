@@ -63,10 +63,10 @@ def make_phase_b_policy(version, profile, archive_sha256, cohort=None):
 
     This is deliberately not an activation request: it records an OFF default
     and the single signed example archive that a later confirmed session may
-    consider.  It is valid only for the target.2 cohort.
+    consider.  It is valid only for the explicitly supported target.2/target.3 cohort.
     """
-    if version != "1.1.0-target.2":
-        raise ValueError("Phase B preview policy requires version 1.1.0-target.2")
+    if version not in ("1.1.0-target.2", "1.1.0-target.3"):
+        raise ValueError("Phase B preview policy requires version 1.1.0-target.2 or 1.1.0-target.3")
     if profile != TARGET_PROFILE:
         raise ValueError("invalid Phase B profile")
     selected = _cohort(version, cohort)

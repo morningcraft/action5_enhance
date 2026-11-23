@@ -34,8 +34,8 @@ if target_test:
 elif 'target_test' in release or 'publishable' in release or '-target.' in str(release.get('workbench','')): raise SystemExit('Ordinary release must not contain target-test policy')
 phase_b_present='phase_b_policy' in release
 phase_b=release.get('phase_b_policy')
-if target_test and release.get('workbench') == '1.1.0-target.2' and not phase_b_present:
-    raise SystemExit('1.1.0-target.2 requires the signed Phase B preview policy')
+if target_test and int(release['workbench'].rsplit('.',1)[1]) >= 2 and not phase_b_present:
+    raise SystemExit(release['workbench']+' requires the signed Phase B preview policy')
 if phase_b_present:
     if not target_test: raise SystemExit('Ordinary release must not contain Phase B policy')
     if phase_b is None: raise SystemExit('Phase B policy must be an object')

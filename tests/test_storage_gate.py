@@ -7,7 +7,8 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 for folder in ('workbench','foundation/host','tools'):sys.path.insert(0,str(ROOT/folder))
-from storage_gate import MIN_FREE_BYTES, MIN_FREE_INODES, estimate_transaction, evaluate_storage
+from storage_gate import MIN_FREE_BYTES, MIN_FREE_INODES, DURABLE_WRITE_MARGIN_BYTES, estimate_transaction, evaluate_storage
+from file_transaction import File
 from device_host import DeviceHost
 
 
@@ -15,6 +16,28 @@ class StorageGateTests(unittest.TestCase):
     def test_exact_empty_stage_boundary(self):
         self.assertFalse(evaluate_storage({'data_free_bytes':15*1024*1024,'data_free_inodes':MIN_FREE_INODES},0,False)['ok'])
         self.assertTrue(evaluate_storage({'data_free_bytes':MIN_FREE_BYTES,'data_free_inodes':MIN_FREE_INODES},0,False)['ok'])
+
+    def test_real_nonempty_stage_requires_reserve_plus_transaction_and_margin(self):
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work);support=root/'support.py';support.write_bytes(b'print("support")\n')
+            payload=root/'payload';payload.write_bytes(b'payload'*11)
+            archive=root/'package.tar.gz'
+            with tarfile.open(archive,'w:gz') as out:out.add(payload,arcname='data/local/a5-2x/payload')
+            request=File(b'{"action":"install"}')
+            estimate=estimate_transaction({'support.py':support,'request.json':request,'package-0.tar.gz':archive},[archive],installed_bytes=123)
+            self.assertEqual(estimate['staged_support_bytes'],support.stat().st_size)
+            self.assertEqual(estimate['request_bytes'],len(request.data))
+            self.assertEqual(estimate['archive_bytes'],archive.stat().st_size)
+            self.assertEqual(estimate['unpacked_archive_bytes'],payload.stat().st_size)
+            self.assertEqual(estimate['margin_bytes'],DURABLE_WRITE_MARGIN_BYTES)
+            expected=MIN_FREE_BYTES+support.stat().st_size+len(request.data)+archive.stat().st_size+estimate['unpacked_archive_bytes']+estimate['durable_journal_bytes']+estimate['temporary_write_bytes']+DURABLE_WRITE_MARGIN_BYTES
+            storage={'data_free_bytes':expected,'data_free_inodes':MIN_FREE_INODES+estimate['estimated_staging_files']}
+            decision=evaluate_storage(storage,estimate['estimated_staging_bytes'],False,estimate['estimated_staging_files'])
+            self.assertGreater(expected,MIN_FREE_BYTES+DURABLE_WRITE_MARGIN_BYTES)
+            self.assertEqual(decision['required_bytes'],expected);self.assertTrue(decision['ok'])
+            short=evaluate_storage({**storage,'data_free_bytes':expected-1},estimate['estimated_staging_bytes'],False,estimate['estimated_staging_files'])
+            self.assertEqual(short['required_bytes'],expected)
+            self.assertEqual(short['reason'],'insufficient-bytes');self.assertFalse(short['ok'])
 
     def test_inode_pending_and_unavailable_are_fail_closed(self):
         storage={'data_free_bytes':MIN_FREE_BYTES+1,'data_free_inodes':MIN_FREE_INODES}
