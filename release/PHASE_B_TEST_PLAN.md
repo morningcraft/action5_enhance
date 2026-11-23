@@ -1,13 +1,15 @@
 # PHASE B TEST PLAN / NOT FOR PUBLICATION
 
-> 状态：**草案，未授权执行**。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。当前先做 `1.1.0-target.2` 的 Phase A（0.4→0.5.2→0.4）；Phase B 必须等可信控制面和本计划批准后再单独授权。
+> 状态：**草案，未授权执行**。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。当前先做 `1.1.0-target.3` 的 Phase A（0.4→0.5.2→0.4）；Phase B 必须等可信控制面和本计划批准后再单独授权。
+>
+> 候选已由 `1.1.0-target.2` 更新为 `1.1.0-target.3`（0.5.2 载荷不变，Workbench 修复 policy-derived cohort/容量说明）；target.2 封存不再作为下一步。target.3 已签产物内嵌的旧计划文本不随本文件改动，操作者以本仓 `release/PHASE_B_TEST_PLAN.md` 为准；如需一致发行物，另建新版本，不改写 target.3。
 > 目标：只验证 preview-frame + `sdk-example-preview-marker 0.1.0` 的受限会话、默认 OFF、失败回退和清理；不验证 OEM 页面、JPEG/GUI/command 或正式发布。
 
 ## 1. 前置条件
 
 ### 候选
 
-- `dist/target-test/Action5-1.1.0-target.2`，四包 `0.5.2`，`publishable:false`，`local-target-test`。
+- `dist/target-test/Action5-1.1.0-target.3`，四包 `0.5.2`，`publishable:false`，`local-target-test`。
 - 独立 B policy：`local-target-test-adapter` / `B-adapter-acceptance`，仅 `preview-frame`，default OFF，hardware false/not-performed。
 - 用独立可信公钥验签；不信任候选自带的拷贝。
 - 记录候选 root release/Source 冻结版本/全部工件 SHA。
@@ -29,7 +31,7 @@
 - 不能在目标上用裸 CLI、环境变量、手写 hint、改 `native-adapters.json` 绕过；
 - 控制面本身须由 DSH/Codex 审核，不能由测试操作者临时手写脚本冒充。
 
-**在控制面完成前，Phase B 不得开始。** target.2 当前 `Start-Camera.command` 只进入 Phase A；B policy 的存在不是 B 入口。
+**在控制面完成前，Phase B 不得开始。** target.3 当前 `Start-Camera.command` 只进入 Phase A；B policy 的存在不是 B 入口。
 
 ## 2. Phase A 门（先过 0.5.2，不继承 0.5.1）
 
@@ -123,7 +125,7 @@
 
 ## 6. 明确不做/不宣称
 
-- 不把 target.2 当正式候选；
+- 不把 target.3 当正式候选；
 - 不启用 JPEG/GUI/command/geometry；
 - 不把 Foundation display list 当 OEM 页面；
 - 不做 8ms/功耗/热/充电结论；
