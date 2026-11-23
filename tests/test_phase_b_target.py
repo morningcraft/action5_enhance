@@ -43,11 +43,15 @@ class Manager:
 class Session:
     def __init__(self, *_args): self.manager = Manager(); self.closed = False
     def start(self): return {"preview_only": True}
-    def close(self): self.closed = True
+    def adopt_lock(self,fd):self.lock_fd=fd
+    def close(self):
+        self.closed=True
+        if getattr(self,'lock_fd',None) is not None:os.close(self.lock_fd);self.lock_fd=None
 
 
 class TargetHelperTests(unittest.TestCase):
     def stage(self, root, *, command="stop\n", extra=False):
+        (root/".transactions").mkdir(mode=0o700,exist_ok=True)
         nonce = "a" * 32
         stage = root / "run/a5-2x" / (target.STAGE_PREFIX + nonce)
         stage.mkdir(parents=True, mode=0o700)
@@ -55,7 +59,7 @@ class TargetHelperTests(unittest.TestCase):
                     "camera_id": "A1B2C3D4", "policy_sha256": "", "boot": "fixture-boot", "nonce": nonce,
                     "issued_at": int(time.time()), "expires_at": int(time.time()) + 10, "operator_confirmed": True}
         docs = {"target.py": b"x", "release.json": json.dumps({"version": target.VERSION, "workbench": target.VERSION}).encode(),
-                "release.json.sig": b"s" * 64, "phase-b-preview.json": json.dumps({"version": target.VERSION, "cohort": {"foundation":"0.5.2","a5CLI":"0.5.2","photo-enhance":"0.5.2","devtools-ui":"0.5.2"}}).encode(),
+                "release.json.sig": b"s" * 64, "phase-b-preview.json": json.dumps({"version": target.VERSION, "cohort": {"foundation":"0.5.3","a5CLI":"0.5.2","photo-enhance":"0.5.2","devtools-ui":"0.5.2"}}).encode(),
                 "phase-b-preview.json.sig": b"s" * 64, "build.json": json.dumps({"target_test_policy":{"version":target.VERSION},"phase_b_policy":{"version":target.VERSION}}).encode(), "build.json.sig": b"s" * 64,
                 "sdk-example-preview-marker-0.1.0.tar.gz": b"m", "sdk-example-preview-marker-0.1.0.tar.gz.sig": b"s" * 64}
         operator["policy_sha256"] = target.hashlib.sha256(docs["phase-b-preview.json"]).hexdigest()
@@ -68,7 +72,7 @@ class TargetHelperTests(unittest.TestCase):
         return stage, io.StringIO(command)
 
     def probe(self, root, preview=False):
-        return {"architecture":"aarch64", "data_free_bytes":1024**3,"data_free_inodes":10000,"run_free_bytes":1024**3,"run_free_inodes":10000,"camera_id":"A1B2C3D4", "boot":"fixture-boot", "installed":{"foundation":"0.5.2","a5CLI":"0.5.2","photo-enhance":"0.5.2","devtools-ui":"0.5.2"}, "ready":True, "pending":False, "native_registered":False, "preview_present":preview, "native_service_present":False, "production_policy_sha256":"d" * 64, "native_ledger_sha256":None}
+        return {"architecture":"aarch64", "data_free_bytes":1024**3,"data_free_inodes":10000,"run_free_bytes":1024**3,"run_free_inodes":10000,"camera_id":"A1B2C3D4", "boot":"fixture-boot", "installed":{"foundation":"0.5.3","a5CLI":"0.5.2","photo-enhance":"0.5.2","devtools-ui":"0.5.2"}, "ready":True, "pending":False, "native_registered":False, "preview_present":preview, "native_service_present":False, "production_policy_sha256":"d" * 64, "native_ledger_sha256":None}
 
     def test_stop_emits_strict_start_status_end(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -93,6 +97,14 @@ class TargetHelperTests(unittest.TestCase):
         scope = {}; exec(target.PROBE_SOURCE, scope)
         with tempfile.TemporaryDirectory() as temp, self.assertRaises(ValueError):
             scope["inspect_device"](temp, True)
+
+
+    def test_monotonic_deadline_caps_session_after_device_wall_clock_rollback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();stage,source=self.stage(root);out=io.StringIO();ticks=iter([100,111])
+            with patch.object(target,'_probe',side_effect=lambda r,f:self.probe(r)),patch.object(target,'_production_is_off',return_value=True),patch.object(target,'_runtime_import',return_value=(lambda *a,**k:Approval(),Session)):
+                result=target.serve(stage,source,out,root=root,fixture=True,session_factory=Session,clock=lambda:time.time()-1000,monotonic=lambda:next(ticks),poll_seconds=0)
+            self.assertEqual(result['reason'],'expired');self.assertEqual(result['status'],'closed');self.assertFalse(stage.exists())
 
 
 class TargetBoundaryRegressionTests(unittest.TestCase):
@@ -238,7 +250,7 @@ class SignedTargetHelperTests(unittest.TestCase):
         process=self.child(stage)
         with tempfile.TemporaryFile(mode='w+') as commands:
             commands.write('status\nstop\n');commands.seek(0)
-            events=host.monitor(process,operator,policy,commands=commands,show=lambda _:None)
+            events=host.monitor(process,operator,policy,deadline_monotonic=time.monotonic()+max(0,operator["expires_at"]-time.time()),commands=commands,show=lambda _:None)
         self.assertEqual(events[0]['event'],'START');self.assertEqual(events[-1]['reason'],'stop');self.assertTrue(events[-1]['clean']);self.assertFalse(stage.exists())
 
     def test_sigterm_closes_real_isolated_worker_and_staging(self):
@@ -261,9 +273,74 @@ class SignedTargetHelperTests(unittest.TestCase):
         process=self.child(stage);client=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
         def ready(message):client.connect(str(self.root/'run/a5-2x/sdk/preview-session.sock'))
         try:
-            events=host.monitor(process,operator,policy,show=ready)
+            events=host.monitor(process,operator,policy,deadline_monotonic=time.monotonic()+max(0,operator["expires_at"]-time.time()),show=ready)
             self.assertEqual(events[-1]['reason'],'expired');self.assertEqual(events[-1]['status'],'closed');self.assertFalse(stage.exists())
         finally:client.close()
+
+    def test_real_worker_crash_is_reaped_and_cleanup_has_no_thread_exception(self):
+        from preview_session import PreviewTestSession
+        stage,source=self._stage();out=io.StringIO();reported=[];stderr=io.StringIO()
+        class CrashedSession(PreviewTestSession):
+            def start(self):
+                state=super().start()
+                process=next(iter(self.manager.executors.values())).process
+                process.kill()
+                time.sleep(.03)  # Intentionally leave this own child unreaped.
+                return state
+        import contextlib,threading
+        with patch.object(threading,'excepthook',side_effect=lambda args:reported.append(args.exc_value)),contextlib.redirect_stderr(stderr):
+            result=target.serve(stage,source,out,root=self.root,fixture=True,crypto_library=CRYPTO,poll_seconds=0,session_factory=lambda root,approval:CrashedSession(root,approval,crypto_library=CRYPTO))
+        self.assertEqual(result['status'],'failed');self.assertEqual(result['reason'],'worker-unhealthy');self.assertTrue(result['clean'])
+        self.assertFalse(reported,reported);self.assertNotIn('PermissionError',stderr.getvalue());self.assertFalse(stage.exists())
+
+    def test_host_clock_skew_both_directions_uses_real_device_authority(self):
+        import phase_b_controller as host
+        owner=self
+        for offset,nonce in ((14,'8'*32),(-14,'9'*32)):
+            with self.subTest(host_offset=offset):
+                original,_=self._stage(nonce=nonce)
+                files={name:(original/name).read_bytes() for name in target.FIXED if name not in ('operator.json','request.json')}
+                policy=decode(files['phase-b-preview.json']);verified=host.Candidate(target.VERSION,policy,target.hashlib.sha256(files['phase-b-preview.json']).hexdigest(),files)
+                import shutil
+                shutil.rmtree(original)
+                class Link:
+                    def probe(self):return target._probe(owner.root,True)
+                    def stage(self,n,rows):
+                        self.path=owner.root/'run/a5-2x'/(target.STAGE_PREFIX+n);self.path.mkdir(mode=0o700)
+                        for name,body in rows.items():put(self.path/name,body,0o600)
+                        return str(self.path)
+                    def complete(self,stage,rows):
+                        for name,body in rows.items():put(Path(stage)/name,body,0o600)
+                    def start(self,stage):return owner.child(Path(stage))
+                    def stage_absent(self,stage):return not self.path.exists()
+                with tempfile.TemporaryFile(mode='w+') as commands:
+                    commands.write('stop\n');commands.seek(0)
+                    def monitored(process,operator,selected,**kw):return host.monitor(process,operator,selected,commands=commands,**kw)
+                    answers=iter(['A1B2C3D4',host.CONFIRMATION,'A1B2C3D4',host.BACKUP_CONFIRMATION,'10'])
+                    with patch.object(host,'verify_candidate',return_value=verified):
+                        receipt=host.run_controller('fixture','fixture',prompt=lambda _:next(answers),show=lambda _:None,link_factory=lambda _:Link(),clock=lambda:time.time()+offset,nonce_factory=lambda:nonce,monitor_fn=monitored)
+                self.assertEqual(receipt['status'],'closed',receipt);self.assertTrue(receipt['clean'])
+                self.assertAlmostEqual(receipt['clock_offset_seconds'],-offset,delta=1)
+                self.assertEqual(receipt['device_expires_at']-receipt['device_issued_at'],10)
+
+    def test_helper_holds_maintenance_lock_before_probe_and_runtime_import(self):
+        import fcntl
+        stage,source=self._stage();realprobe=target._probe;realimport=target._runtime_import;counts={'probe':0,'import':0}
+        def locked():
+            fd=os.open(self.root/'.transactions/.lifecycle.lock',os.O_RDWR)
+            try:
+                with self.assertRaises(BlockingIOError):fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            finally:os.close(fd)
+        def checked_probe(root,fixture):
+            if counts['probe']==0:locked()
+            counts['probe']+=1;return realprobe(root,fixture)
+        def checked_import(root):locked();counts['import']+=1;return realimport(root)
+        with patch.object(target,'_probe',side_effect=checked_probe),patch.object(target,'_runtime_import',side_effect=checked_import):
+            result=target.serve(stage,source,io.StringIO(),root=self.root,fixture=True,crypto_library=CRYPTO,poll_seconds=0)
+        self.assertEqual(result['status'],'closed',result);self.assertEqual(counts['import'],1)
+        fd=os.open(self.root/'.transactions/.lifecycle.lock',os.O_RDWR)
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        finally:os.close(fd)
 
 
 if __name__ == "__main__": unittest.main()

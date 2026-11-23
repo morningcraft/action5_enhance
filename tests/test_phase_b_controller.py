@@ -41,12 +41,13 @@ def device_info(**changes):
     value = {
         "camera_id": "A1B2C3D4", "profile": TARGET_PROFILE, "architecture": "aarch64",
         "installed": {name: "0.5.2" for name in ("foundation", "a5CLI", "photo-enhance", "devtools-ui")},
-        "ready": True, "boot": "boot-1", "pending": False, "native_registered": 0,
+        "device_unix_time":1000,"device_monotonic":1000,"ready": True, "boot": "boot-1", "pending": False, "native_registered": 0,
         "native_service_present": False, "preview_present": False,
         "production_policy_sha256": "a" * 64, "native_ledger_sha256": "b" * 64,
         "data_free_bytes": 96 * 1024 * 1024, "data_free_inodes": 1000,
         "run_free_bytes": 1024 * 1024 * 1024, "run_free_inodes": 1000,
     }
+    value["installed"]["foundation"]="0.5.3"
     value.update(changes)
     return value
 
@@ -94,7 +95,7 @@ class SignedCandidate(unittest.TestCase):
             workbench = output.getvalue()
         files = {"release-public.pem": public, controller.MARKER: marker,
                  controller.MARKER + ".sig": self.sign(marker),
-                 "Action5-Workbench-1.1.0-target.4-macOS.zip": workbench}
+                 f"Action5-Workbench-{controller.VERSION}-macOS.zip": workbench}
         release = {**target, "workbench": controller.VERSION, "signing": "project-release-ed25519",
                    "phase_b_policy": policy, "public_key_spki_sha256": key_sha,
                    "native_package": {"sha256": sha(marker)},
@@ -136,7 +137,11 @@ class ControllerStateMachineTests(SignedCandidate):
         def __init__(self, readings, on_stage=None):
             self.readings, self.staged, self.completed, self.started = iter(readings), [], [], 0
             self.on_stage = on_stage
-        def probe(self): return copy.deepcopy(next(self.readings))
+        def probe(self):
+            value=copy.deepcopy(next(self.readings))
+            elapsed=self.clock()-self.started_at if hasattr(self,'clock') else 0
+            value['device_unix_time']+=elapsed;value['device_monotonic']+=elapsed
+            return value
         def stage(self, nonce, files):
             self.staged.append((nonce, files))
             if self.on_stage: self.on_stage()
@@ -147,10 +152,11 @@ class ControllerStateMachineTests(SignedCandidate):
 
     def exercise(self, answers, readings=None, clock=lambda: 1000, monitor=None, on_stage=None):
         self.link = self.Link(readings or [device_info(), device_info(), device_info(), device_info()], on_stage)
+        self.link.clock=clock;self.link.started_at=clock()
         values = iter(answers)
         with patch.object(controller, "verify_candidate", return_value=self.verified):
             return controller.run_controller("unused", "unused", prompt=lambda _: next(values), show=lambda _: None,
-                link_factory=lambda _: self.link, clock=clock, nonce_factory=lambda: "1" * 32,
+                link_factory=lambda _: self.link, clock=clock, monotonic=clock, nonce_factory=lambda: "1" * 32,
                 monitor_fn=monitor or (lambda *args, **kwargs: [{"event": "END"}]))
 
     def test_start_is_preceded_by_fresh_checks_and_postcheck_is_clean(self):
@@ -235,11 +241,11 @@ class MonitorProtocolTests(unittest.TestCase):
 
     def test_start_status_end_and_stop_are_accepted(self):
         end = {"event": "END", "session": "1" * 32, "reason": "stop", "status": "closed", "clean": True}
-        events = controller.monitor(self.process([self.start(), {"event":"STATUS","session":"1" * 32,"expires_at":self.operator["expires_at"],"status":"running"}, end]), self.operator, self.policy, show=lambda _: None)
+        events = controller.monitor(self.process([self.start(), {"event":"STATUS","session":"1" * 32,"expires_at":self.operator["expires_at"],"status":"running"}, end]), self.operator, self.policy, deadline_monotonic=time.monotonic()+15, show=lambda _: None)
         self.assertEqual(events[-1], end)
         read_fd, write_fd = os.pipe(); controls = os.fdopen(read_fd, "r"); os.write(write_fd, b"stop\n"); os.close(write_fd)
         try:
-            events = controller.monitor(self.process([self.start()], True), self.operator, self.policy, show=lambda _: None, commands=controls)
+            events = controller.monitor(self.process([self.start()], True), self.operator, self.policy, deadline_monotonic=time.monotonic()+15, show=lambda _: None, commands=controls)
             self.assertEqual(events[-1]["reason"], "stop")
         finally: controls.close()
 
@@ -248,7 +254,7 @@ class MonitorProtocolTests(unittest.TestCase):
             process = self.process(lines)
             try:
                 with self.subTest(lines=lines), self.assertRaises(error):
-                    controller.monitor(process, self.operator, self.policy, show=lambda _: None)
+                    controller.monitor(process, self.operator, self.policy, deadline_monotonic=time.monotonic()+15, show=lambda _: None)
             finally:
                 if process.stdin and not process.stdin.closed:
                     try: process.stdin.close()
@@ -257,7 +263,7 @@ class MonitorProtocolTests(unittest.TestCase):
     def test_broken_pipe_on_fail_closed_still_closes_controller_stdin(self):
         process = self.process([{"event": "SHELL", "session": "1" * 32}])
         with self.assertRaises(ValueError):
-            controller.monitor(process, self.operator, self.policy, show=lambda _: None)
+            controller.monitor(process, self.operator, self.policy, deadline_monotonic=time.monotonic()+15, show=lambda _: None)
         self.assertTrue(process.stdin.closed)
 
     def test_expiry_is_a_timeout_and_does_not_become_a_successful_end(self):
@@ -265,7 +271,7 @@ class MonitorProtocolTests(unittest.TestCase):
         expired = dict(self.operator, expires_at=0)
         try:
             with self.assertRaises(TimeoutError):
-                controller.monitor(process, expired, self.policy, show=lambda _: None, clock=lambda: 6)
+                controller.monitor(process, expired, self.policy, deadline_monotonic=0, show=lambda _: None, monotonic=lambda: controller.CLEANUP_GRACE_SECONDS+1)
         finally:
             if process.stdin and not process.stdin.closed:
                 try: process.stdin.close()

@@ -292,3 +292,6 @@ workbench/Start-PhaseB.command,Phase B controller local implementation,GPL-3.0-o
 tests/test_phase_b_controller.py,Phase B controller local implementation,GPL-3.0-or-later,local-review
 tests/test_phase_b_target.py,Phase B controller local implementation,GPL-3.0-or-later,local-review
 release/PHASE_B_CONTROL_TEST_PLAN.md,Phase B controller local implementation,CC-BY-SA-4.0,local-review
+tests/test_executor_cleanup.py,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
+tests/test_phase_b_clock.py,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
+release/native-sdk-baseline-0.5.3.json,Phase B review fixes local implementation,GPL-3.0-or-later,local-review

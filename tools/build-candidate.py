@@ -119,7 +119,7 @@ def main():
     if a.allow_dirty_review and not a.ephemeral_review: raise ValueError('--allow-dirty-review requires --ephemeral-review')
     if a.native_signature and not a.native_package: raise ValueError('--native-signature requires --native-package')
     if a.phase_b_preview:
-        if not a.target_test or a.version not in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4'): raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2, 1.1.0-target.3 or 1.1.0-target.4')
+        if not a.target_test or a.version not in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4','1.1.0-target.5'): raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2, 1.1.0-target.3 or 1.1.0-target.4/target.5')
         if not a.native_package: raise ValueError('--phase-b-preview requires --native-package')
         native_input=a.native_package.resolve(strict=True)
         if native_input.suffixes[-2:]!=['.tar','.gz']: raise ValueError('native package must be a .tar.gz archive')
@@ -136,7 +136,7 @@ def main():
     if target_two_or_later and phase_b_policy is None:
         raise ValueError(a.version+' requires --phase-b-preview and its native preview package')
     if a.baseline is None:
-        a.baseline=ROOT/('release/native-sdk-baseline-0.5.2.json' if target_two_or_later else 'release/native-sdk-baseline-0.5.1.json')
+        a.baseline=ROOT/('release/native-sdk-baseline-0.5.3.json' if a.target_test and int(a.version.rsplit('.',1)[1])>=5 else 'release/native-sdk-baseline-0.5.2.json' if target_two_or_later else 'release/native-sdk-baseline-0.5.1.json')
     if bool(a.rollback_baseline)!=bool(a.rollback_public_key): raise ValueError('--rollback-baseline and --rollback-public-key must be supplied together')
     if not a.baseline.is_file(): raise ValueError('baseline file is required: '+str(a.baseline))
     baseline=json.loads(a.baseline.read_bytes()); package_build=json.loads((a.packages/'build.json').read_bytes())
@@ -158,11 +158,11 @@ def main():
         elves=known_elf(a.packages); elves[digest(warm)]={'package':'installer-runtime','member':warm.name,**inventory(warm.read_bytes())}
         workbench=temp/'Action5-Workbench'; optional=temp/'Optional-capabilities'; optional.mkdir(); bundle=workbench/'dist/workbench-acceptance'; bundle.mkdir(parents=True); defaults={}; packages=[]
         expected={'foundation','a5CLI','photo-enhance','devtools-ui'}
-        expected_cohort_version='0.5.2' if target_two_or_later else '0.5.1'
+        expected_versions=target_config['cohort'] if target_two_or_later else {key:'0.5.1' for key in expected}
         for name,sha in sorted(baseline['artifacts'].items()):
             if '/' in name or digest(a.packages/name)!=sha: raise ValueError('camera package digest differs')
             doc,_=load_archive(a.packages/name)
-            if doc['id'] not in expected or doc['version']!=expected_cohort_version: raise ValueError('candidate requires the exact four-package '+expected_cohort_version+' cohort')
+            if doc['id'] not in expected or doc['version']!=expected_versions[doc['id']]: raise ValueError('candidate requires the exact version-bound four-package cohort')
             target=output/name; shutil.copyfile(a.packages/name,target); sig=output/(name+'.sig'); sign(private,target,sig); dest=bundle if doc['id'] in ('foundation','a5CLI') else optional; shutil.copyfile(target,dest/name); shutil.copyfile(sig,dest/sig.name)
             if dest==bundle: defaults[name]=sha
             packages.append({'id':doc['id'],'version':doc['version'],'archive':name,'sha256':sha})
@@ -172,10 +172,10 @@ def main():
         if phase_b_policy: default_build['phase_b_policy']=phase_b_policy
         write(bundle/'build.json',encode(default_build)); sign(private,bundle/'build.json',bundle/'build.json.sig')
         names,allowlist=source_files()
-        required_host=(set(TARGET_HOST) if a.target_test else set()) | (set(PHASE_B_HOST) if a.version=='1.1.0-target.4' else set())
+        required_host=(set(TARGET_HOST) if a.target_test else set()) | (set(PHASE_B_HOST) if a.version=='1.1.0-target.5' else set())
         missing_host=required_host-set(names)
         if missing_host: raise ValueError('target-test source allowlist missing: '+', '.join(sorted(missing_host)))
-        for name in host_files(set(names)) + (sorted(TARGET_HOST) if a.target_test else []) + (list(PHASE_B_HOST) if a.version=='1.1.0-target.4' else []):
+        for name in host_files(set(names)) + (sorted(TARGET_HOST) if a.target_test else []) + (list(PHASE_B_HOST) if a.version=='1.1.0-target.5' else []):
             write(workbench/name,(ROOT/name).read_bytes())
             if name.endswith(('.command','a5ext')): (workbench/name).chmod(0o755)
         write(workbench/'workbench/runtime/liba5_warm_reload.so',warm.read_bytes())

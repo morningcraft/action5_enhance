@@ -1,6 +1,7 @@
 """Signed preview-only authority and scoped worker/broker leases, all host fixtures."""
 import copy
 import ctypes as C
+import fcntl
 import hashlib
 import json
 import os
@@ -44,7 +45,7 @@ class PreviewSessionTests(unittest.TestCase):
         put(project/'capability.json',(source/'capability.json').read_bytes())
         subprocess.run([*host_compiler(),'-shared','-fPIC','-O2','-I',str(ROOT/'foundation/sdk/include'),str(source/'src/preview_marker.c'),'-o',str(project/'build/liba5_cap_preview_marker.so')],check=True,capture_output=True)
         archive,signature,_=self.signed_project(project)
-        target=make_target_config('1.1.0-target.2','ac204-b4deabe-5.15.123-ab602')
+        target=make_target_config('1.1.0-target.5','ac204-b4deabe-5.15.123-ab602')
         policy=make_phase_b_policy(target['version'],target['profile'],digest(archive.read_bytes()))
         from capability_crypto import SPKI,public_key
         release={**target,'workbench':target['version'],'signing':'project-release-ed25519','phase_b_policy':policy,'public_key_spki_sha256':digest(SPKI+public_key(key)),'native_package':{'sha256':digest(archive.read_bytes())}}
@@ -107,6 +108,44 @@ class PreviewSessionTests(unittest.TestCase):
         from dataclasses import replace
         with self.assertRaises(ValueError):PreviewTestSession(self.root,replace(approval,boot='other')).start()
 
+    def test_start_rechecks_signed_cohort_and_exact_production_off_before_worker(self):
+        evidence=self.evidence();approval=self.approval(evidence)
+        state_path=self.root/'data/local/a5-2x/active-packages.json';health_path=self.root/'run/a5-2x/foundation-status.json'
+        policy_path=self.root/'data/local/a5-2x/foundation/native-adapters.json'
+        original_state=state_path.read_bytes();original_health=health_path.read_bytes();original_policy=policy_path.read_bytes()
+        mutations=('cohort','true','zero')
+        try:
+            for mutation in mutations:
+                state=decode(original_state);policy=decode(original_policy)
+                if mutation=='cohort':state['packages']['foundation']['version']='0.5.2'
+                elif mutation=='true':policy['enabled']=True
+                else:policy['enabled']=0
+                health={'protocol':2,'ready':True,'packages':{name:row['version'] for name,row in state['packages'].items()}}
+                put(state_path,canonical(state));put(health_path,canonical(health));put(policy_path,canonical(policy))
+                session=PreviewTestSession(self.root,approval,crypto_library=CRYPTO)
+                with self.subTest(mutation=mutation),self.assertRaises(ValueError):session.start()
+                self.assertFalse(session.manager.executors);self.assertIsNone(session.lock_fd)
+                self.assertFalse((self.root/HINT).exists());self.assertFalse((self.root/SOCKET).exists())
+                put(state_path,original_state);put(health_path,original_health);put(policy_path,original_policy)
+        finally:
+            put(state_path,original_state);put(health_path,original_health);put(policy_path,original_policy)
+
+    def test_adopted_lifecycle_lock_starts_and_blocks_parallel_transaction(self):
+        evidence=self.evidence();approval=self.approval(evidence)
+        journal=self.root/'.transactions';journal.mkdir(mode=0o700,exist_ok=True);journal.chmod(0o700)
+        lock=journal/'.lifecycle.lock';fd=os.open(lock,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        session=PreviewTestSession(self.root,approval,crypto_library=CRYPTO)
+        try:
+            session.adopt_lock(fd);fd=None  # Ownership moved to the session.
+            session.start();parallel=os.open(lock,os.O_RDWR|os.O_NOFOLLOW)
+            try:
+                with self.assertRaises(BlockingIOError):fcntl.flock(parallel,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            finally:os.close(parallel)
+        finally:
+            session.close()
+            if fd is not None:os.close(fd)
+
     def test_signed_policy_negatives_and_marker_mismatch(self):
         original=self.evidence()
         for name in ('ordinary','wrong-channel','wrong-phase','multiple','hardware','publishable','phase-a','marker'):
@@ -117,7 +156,7 @@ class PreviewSessionTests(unittest.TestCase):
             elif name=='multiple':policy['adapters'].append('jpeg-return')
             elif name=='hardware':policy['hardware_validated']=True
             elif name=='publishable':policy['publishable']=True
-            elif name=='phase-a':policy=make_target_config('1.1.0-target.2',release['profile'])
+            elif name=='phase-a':policy=make_target_config('1.1.0-target.5',release['profile'])
             else:build['phase_b_policy']=dict(policy,package={'id':'other','version':'0.1.0','archive_sha256':'0'*64})
             args=self.signatures(release,policy,build)
             with self.subTest(name=name),self.assertRaises((ValueError,RuntimeError)):

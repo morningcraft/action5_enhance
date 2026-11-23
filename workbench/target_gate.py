@@ -70,9 +70,9 @@ def cohort_for(policy):
 
 
 def confirmation_for(cohort):
-    if (not isinstance(cohort,dict) or set(cohort)!=set(LEGACY) or
-        any(type(value) is not str for value in cohort.values()) or
-        len(set(cohort.values()))!=1 or cohort['foundation'] not in ('0.5.1','0.5.2')):
+    supported = [{key: version for key in LEGACY} for version in ('0.5.1','0.5.2')]
+    supported.append({key: ('0.5.3' if key=='foundation' else '0.5.2') for key in LEGACY})
+    if not isinstance(cohort,dict) or cohort not in supported:
         raise ValueError('explicit complete target-test cohort is required')
     return 'TEST-'+cohort['foundation']+'-OFF'
 

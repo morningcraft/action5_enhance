@@ -1,5 +1,7 @@
 # OFFLINE_CLOSEOUT：Phase B离线实现与限制
 
+> 2026-11-24 P1/P2修正：新target.5为Foundation0.5.3 + 三包0.5.2（后三包原字节），修复worker退出/reap并发与设备时间域lease。以下target.2/3/4记录为历史；target.4复核未干净通过，已封存，真机Phase B未执行。正式实现边界以release/PHASE_B_CONTROL_TEST_PLAN.md最新版及Codex新回执为准。
+
 2026-11-23。按OFFLINE_CLOSEOUT.md实施；本文件只描述Codex代码/fixture，不替代DSH/Lead的真机计划或发布批准。Phase A已由DSH在0.5.1验证，实验机终态0.4；本轮不连接/唤醒/写入任何设备，不修改其回执。新增运行时改变内容，因此新开发四包为0.5.2，保留0.5.1旧布局/基线/候选原字节；0.5.2不继承0.5.1硬件通过。
 
 ## WP1：空间守卫

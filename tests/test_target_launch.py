@@ -177,3 +177,13 @@ class TargetTwoServerTests(TargetServerTests):
 
 class TargetThreeServerTests(TargetTwoServerTests):
     VERSION='1.1.0-target.3'
+
+
+class TargetFiveOperatorFlowTests(OperatorFlowTests):
+    COHORT=cohort_for(make_target_config('1.1.0-target.5',PROFILE))
+
+
+class TargetFiveServerTests(TargetTwoServerTests):
+    VERSION='1.1.0-target.5'
+    PACKAGES=ROOT/'dist/phase-b-review-fixes-packages'
+    COHORT=cohort_for(make_target_config(VERSION,PROFILE))

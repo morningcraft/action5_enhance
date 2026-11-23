@@ -68,7 +68,7 @@ archives=set()
 for row in packages:
     file=top(row['archive']);document,_=load_archive(file);archives.add(file.name)
     if document['id']!=row['id'] or document['version']!=row.get('version') or digest(file)!=row.get('sha256'):raise SystemExit('Candidate package identity differs from manifest')
-    expected_version='0.5.2' if target_test and release.get('cohort') == {name:'0.5.2' for name in ('foundation','a5CLI','photo-enhance','devtools-ui')} else '0.5.1'
+    expected_version=release['cohort'][document['id']] if target_test and 'cohort' in release else '0.5.1'
     if release.get('signing')=='project-release-ed25519' and document['version']!=expected_version:raise SystemExit('Unexpected formal SDK cohort version')
 if release.get('native_package'):
     sys.path.insert(0,str(ROOT/'foundation/runtime'))

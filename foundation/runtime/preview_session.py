@@ -10,12 +10,13 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import threading
 import time
 from types import MappingProxyType
 
 from capability_crypto import verify,public_key,SPKI
-from capability_manifest import PROFILE,REGISTRY,archive_bytes,canonical,decode
+from capability_manifest import PROFILE,REGISTRY,archive_bytes,canonical,decode,registry
 from capability_slots import owned,atomic,SlotManager
 from capability_broker import SlotBroker
 
@@ -41,7 +42,9 @@ def validate_policy(doc):
     if not isinstance(doc['version'],str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-target\.[1-9][0-9]*',doc['version']) or int(doc['version'].rsplit('.',1)[1])<2:raise ValueError('Phase B requires a separate target.2 or newer version')
     package=doc['package']
     if not isinstance(package,dict) or set(package)!={'id','version','archive_sha256'} or package['id']!=MARKER or package['version']!='0.1.0' or not re.fullmatch('[a-f0-9]{64}',package['archive_sha256']):raise ValueError('Phase B package is not the approved preview marker')
-    if doc['cohort']!={k:'0.5.2' for k in ('foundation','a5CLI','photo-enhance','devtools-ui')}:raise ValueError('Phase B runtime cohort differs')
+    expected={k:'0.5.2' for k in ('foundation','a5CLI','photo-enhance','devtools-ui')}
+    if int(doc['version'].rsplit('.',1)[1])>=5:expected['foundation']='0.5.3'
+    if doc['cohort']!=expected:raise ValueError('Phase B runtime cohort differs')
     return doc
 
 
@@ -71,6 +74,7 @@ class PreviewApproval:
     boot:str
     nonce:str
     expires_at:int
+    cohort:tuple
 
     def active(self,boot):return boot==self.boot and time.time()<self.expires_at
 
@@ -83,11 +87,15 @@ def approve(root,release_raw,release_sig,policy_raw,policy_sig,build_raw,build_s
     pin=next((r for r in foundation.get('files',[]) if r.get('path')==PIN),None)
     if not pin or pin.get('sha256')!=digest(key) or pin.get('mode')!=0o644:raise ValueError('Phase B authority key is not Foundation-pinned')
     policy=verify_authority(release_raw,release_sig,policy_raw,policy_sig,build_raw,build_sig,key,crypto_library)
-    if {k:v.get('version') for k,v in active.get('packages',{}).items()}!=policy['cohort']:raise ValueError('Phase B requires the signed 0.5.2 cohort')
+    if {k:v.get('version') for k,v in active.get('packages',{}).items()}!=policy['cohort']:raise ValueError('Phase B requires the signed candidate cohort')
     production=decode(owned(root,root/'data/local/a5-2x/foundation/native-adapters.json',4096,0o644))
-    if production!={'schema':1,'profile':PROFILE,'enabled':False,'policy':'offline-only'}:raise ValueError('production adapter policy must remain OFF')
+    if (type(production) is not dict or set(production)!={'schema','profile','enabled','policy'} or
+            type(production['schema']) is not int or production['schema']!=1 or production['profile']!=PROFILE or
+            production['enabled'] is not False or production['policy']!='offline-only'):
+        raise ValueError('production adapter policy must remain OFF')
     existing=root/REGISTRY
-    if existing.exists() and decode(owned(root,existing,256*1024,0o600)).get('packages'):raise ValueError('close regular native packages before a preview test')
+    if os.path.lexists(existing) and registry(owned(root,existing,256*1024,0o600),root!=Path('/'))['packages']:
+        raise ValueError('close regular native packages before a preview test')
     fixture=root!=Path('/')
     if fixture:boot=decode(owned(root,root/'.a5-native-fixture.json',4096,0o600))['boot']
     else:
@@ -104,7 +112,7 @@ def approve(root,release_raw,release_sig,policy_raw,policy_sig,build_raw,build_s
     if digest(archive)!=policy['package']['archive_sha256']:raise ValueError('Phase B archive is not policy-approved')
     manifest,payload=archive_bytes(archive,fixture)
     if manifest['id']!=MARKER or manifest['version']!='0.1.0' or manifest['sdk']['slots']!=['preview-frame']:raise ValueError('Phase B cannot execute other native slots')
-    return PreviewApproval(canonical(manifest),MappingProxyType(payload),digest(archive),digest(policy_raw),boot,operator['nonce'],operator['expires_at'])
+    return PreviewApproval(canonical(manifest),MappingProxyType(payload),digest(archive),digest(policy_raw),boot,operator['nonce'],operator['expires_at'],tuple(sorted(policy['cohort'].items())))
 
 
 class PreviewTestSession:
@@ -114,22 +122,68 @@ class PreviewTestSession:
         self.manager=SlotManager(self.root,crypto_library=crypto_library,preview_approval=approval)
         self.broker=None;self.timer=None;self.closed=False;self.hint_inode=None;self.lock_fd=None
 
+    def _journal(self):return self.root/('.transactions' if self.root!=Path('/') else 'data/local/a5-workbench-protocol2/journal')
+
+    def _lock_path(self):return self._journal()/'.lifecycle.lock'
+
+    def adopt_lock(self, fd):
+        """Adopt the helper's already-held lifecycle lock after identity checks."""
+        if type(fd) is not int or self.lock_fd is not None:raise ValueError('invalid preview lifecycle lock adoption')
+        lock=self._lock_path()
+        try:
+            owned(self.root,lock,4096,0o600)
+            expected=lock.lstat();actual=os.fstat(fd)
+            if (not stat.S_ISREG(expected.st_mode) or not stat.S_ISREG(actual.st_mode) or
+                    expected.st_uid!=os.geteuid() or actual.st_uid!=os.geteuid() or
+                    stat.S_IMODE(expected.st_mode)!=0o600 or stat.S_IMODE(actual.st_mode)!=0o600 or
+                    expected.st_nlink!=1 or actual.st_nlink!=1 or
+                    (expected.st_dev,expected.st_ino)!=(actual.st_dev,actual.st_ino)):
+                raise ValueError('preview lifecycle lock identity differs')
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError as error:raise ValueError('preview lifecycle lock is unavailable') from error
+        self.lock_fd=fd
+
+    def _open_lock(self):
+        from capability_slots import directory
+        journal=self._journal();directory(self.root,journal);lock=self._lock_path()
+        if os.path.lexists(lock):owned(self.root,lock,4096,0o600)
+        fd=os.open(lock,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except Exception:
+            os.close(fd);raise RuntimeError('another package maintenance transaction is active')
+        self.lock_fd=fd
+
+    def _preflight(self):
+        active=decode(owned(self.root,self.root/'data/local/a5-2x/active-packages.json',256*1024,0o600))
+        if type(active) is not dict or not isinstance(active.get('packages'),dict):raise ValueError('active package state differs')
+        if any(not isinstance(row,dict) for row in active['packages'].values()):raise ValueError('active package state differs')
+        versions={name:row.get('version') for name,row in active['packages'].items()}
+        if versions!=dict(self.approval.cohort):raise ValueError('signed preview cohort is no longer active')
+        production=decode(owned(self.root,self.root/'data/local/a5-2x/foundation/native-adapters.json',4096,0o644))
+        if (type(production) is not dict or set(production)!={'schema','profile','enabled','policy'} or
+                type(production['schema']) is not int or production['schema']!=1 or production['profile']!=PROFILE or
+                production['enabled'] is not False or production['policy']!='offline-only'):
+            raise ValueError('production adapter policy must remain OFF')
+        native=self.root/REGISTRY
+        if os.path.lexists(native) and registry(owned(self.root,native,256*1024,0o600),self.root!=Path('/'))['packages']:
+            raise ValueError('close regular native packages before a preview test')
+        if os.path.lexists(self._journal()/'pending'):raise ValueError('recover the pending four-package transaction before preview testing')
+        if os.path.lexists(self.root/HINT):raise ValueError('another preview hint must be inspected before activation')
+
     def start(self):
         if not self.approval.active(self.manager.boot):raise ValueError('preview session expired or boot changed')
-        from capability_slots import directory
-        journal=self.root/('.transactions' if self.root!=Path('/') else 'data/local/a5-workbench-protocol2/journal')
-        directory(self.root,journal)
-        lock=journal/'.lifecycle.lock'
-        if os.path.lexists(lock):owned(self.root,lock,4096,0o600)
-        self.lock_fd=os.open(lock,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
-        try:fcntl.flock(self.lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except Exception:os.close(self.lock_fd);self.lock_fd=None;raise RuntimeError('another package maintenance transaction is active')
-        if os.path.lexists(journal/'pending'):self.close();raise ValueError('recover the pending four-package transaction before preview testing')
-        if os.path.lexists(self.root/HINT):self.close();raise ValueError('another preview hint must be inspected before activation')
-        self.manager.start(background=False);status=self.manager.wait_ready()
-        if status.get('global_error') or not status.get('packages',{}).get(MARKER,{}).get('loaded'):self.close();raise RuntimeError('preview test worker failed to load')
-        self.broker=SlotBroker(self.manager,path=self.root/SOCKET,allowed_bits={2})
         try:
+            if self.lock_fd is None:
+                self._open_lock()
+            else:
+                # Reassert the adopted open-file-description lock without opening
+                # a second descriptor or changing the helper's lock identity.
+                try:fcntl.flock(self.lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except OSError as error:raise RuntimeError('preview lifecycle lock is unavailable') from error
+            self._preflight()
+            self.manager.start(background=False);status=self.manager.wait_ready()
+            if status.get('global_error') or not status.get('packages',{}).get(MARKER,{}).get('loaded'):raise RuntimeError('preview test worker failed to load')
+            self.broker=SlotBroker(self.manager,path=self.root/SOCKET,allowed_bits={2})
             self.broker.start()
             raw=f'A5PREVIEW1 {self.approval.boot} {self.approval.expires_at} {self.approval.policy_sha256}\n'.encode()
             atomic(self.root,self.root/HINT,raw);self.hint_inode=(self.root/HINT).stat().st_ino

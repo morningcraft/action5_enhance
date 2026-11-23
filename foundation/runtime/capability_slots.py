@@ -89,7 +89,7 @@ class WorkerError(RuntimeError):
 
 class Executor:
     def __init__(self, folder, doc, payload, policy, startup_seconds):
-        self.process=None;self.files=[];self.maps=[];self.buffer=b''
+        self.process=None;self.files=[];self.maps=[];self.buffer=b'';self._resources_closed=False;self._scratch_removed=False;self._close_lock=threading.RLock()
         self.folder=Path(tempfile.mkdtemp(prefix='worker-',dir=folder))
         self.selector=selectors.DefaultSelector()
         try:
@@ -146,27 +146,76 @@ class Executor:
             self.buffer+=chunk
             if len(self.buffer)>MAX_CONTROL:raise WorkerError('native response exceeded limit')
 
+    def _wait_for_exit(self, timeout):
+        """Reap only the Popen child we created; never infer from a PID alone."""
+        try:
+            self.process.wait(timeout=timeout)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
+    def _stop(self, timeout, *, require_reaped=True):
+        """Kill this worker's session, with an exited-but-unreaped race guard."""
+        if self.process is None:return True
+        if self.process.poll() is not None:
+            self._wait_for_exit(0)
+            return True
+        try:
+            # start_new_session=True makes this PID the process-group leader.
+            # While this Popen is live its PID cannot be reused by another child.
+            os.killpg(self.process.pid,signal.SIGKILL)
+        except (ProcessLookupError,PermissionError) as error:
+            # macOS may return EPERM for an already-exited zombie process group.
+            # Do not treat that errno as proof: reap our own child first.
+            if self._wait_for_exit(timeout):return True
+            if isinstance(error,PermissionError):raise
+            # A missing group with a live Popen is anomalous. Target only the
+            # owned child PID, then require that it is actually reaped.
+            self.process.kill()
+        if self._wait_for_exit(timeout):return True
+        if not require_reaped:return False
+        raise TimeoutError('native worker did not exit after termination')
+
     def abort(self):
-        if self.process is not None and self.process.poll() is None:
-            try:os.killpg(self.process.pid,signal.SIGKILL)
-            except ProcessLookupError:pass
+        # Dispatch may defer scratch cleanup to the writer, but must not leave
+        # a known-live child behind or hide a genuine permission failure.
+        with self._close_lock:
+            return self._stop(.05,require_reaped=False)
+
+    def _close_resources(self):
+        if self._resources_closed:return
+        self._resources_closed=True
+        for stream in ((self.process.stdin,self.process.stdout) if self.process is not None else ()):
+            if stream:
+                try:stream.close()
+                except OSError:pass
+        try:self.selector.close()
+        except (OSError,ValueError):pass
+        while self.maps:
+            mapping=self.maps.pop()
+            try:mapping.close()
+            except (OSError,ValueError):pass
+        while self.files:
+            fd=self.files.pop()
+            try:os.close(fd)
+            except OSError:pass
 
     def close(self):
-        if self.process is not None:
-            if self.process.poll() is None:
-                try:os.killpg(self.process.pid,signal.SIGKILL)
-                except ProcessLookupError:pass
-            try:self.process.wait(timeout=2)
-            except subprocess.TimeoutExpired:pass
-            for stream in (self.process.stdin,self.process.stdout):
-                if stream:stream.close()
-        self.selector.close()
-        for mapping in self.maps:mapping.close()
-        for fd in self.files:os.close(fd)
-        # No plugin can write here after termination. Only our private scratch.
-        if self.folder.exists():
-            import shutil
-            shutil.rmtree(self.folder)
+        # Failure-only control-plane work. Serialize abort/close so one caller
+        # owns poll/kill/reap and private scratch teardown at a time.
+        with self._close_lock:
+            error=None
+            try:self._stop(2)
+            except BaseException as caught:error=caught
+            finally:self._close_resources()
+            # Never remove the private scratch while an unconfirmed worker might
+            # still execute from it. A later close can retry termination/reaping.
+            if error is None and not self._scratch_removed:
+                if self.folder.exists():
+                    import shutil
+                    shutil.rmtree(self.folder)
+                self._scratch_removed=True
+            if error is not None:raise error
 
 
 def jpeg_dimensions(data):
@@ -275,7 +324,14 @@ class SlotManager:
         native=self.root/REGISTRY
         state['native']=registry(owned(self.root,native,256*1024,0o600) if os.path.lexists(native) else None,self.fixture)['packages']
         if self.preview_approval is not None:
-            if numbers<(0,5,2) or state['native'] or not self.preview_approval.active(self.boot):raise ValueError('preview session requires ready 0.5.2, no regular native packages and a live boot-bound approval')
+            versions={name:row.get('version') for name,row in state['packages'].items() if isinstance(row,dict)}
+            production=decode(owned(self.root,self.root/'data/local/a5-2x/foundation/native-adapters.json',4096,0o644))
+            production_off=(type(production) is dict and set(production)=={'schema','profile','enabled','policy'} and
+                type(production['schema']) is int and production['schema']==1 and production['profile']==PROFILE and
+                production['enabled'] is False and production['policy']=='offline-only')
+            if (versions!=dict(self.preview_approval.cohort) or len(versions)!=len(state['packages']) or not production_off or
+                    numbers<(0,5,2) or state['native'] or not self.preview_approval.active(self.boot)):
+                raise ValueError('preview session requires the approved cohort, production OFF, no regular native packages and a live boot-bound approval')
             manifest=self.preview_approval.manifest
             state['native']={manifest['id']:{'manifest':manifest,'archive_sha256':self.preview_approval.archive_sha256,'key_sha256':'0'*64}}
         return state,True

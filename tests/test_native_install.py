@@ -248,7 +248,7 @@ h.change(install=[sys.argv[3]],**({'after_write':fail} if sys.argv[4]=='apply' e
         from sdk_device import SDKDevice
         modern=self.folder/'tool.tar.gz';pack_tool(ROOT/'examples/example-health',modern)
         sdk=SDKDevice(self.root,self.root/'.sdk-journal');sdk.change('example-health',modern)
-        self.assertEqual(sdk.run('example-health')['packages']['foundation'],'0.5.2')
+        self.assertEqual(sdk.run('example-health')['packages']['foundation'],'0.5.3')
         sdk.change('example-health')
         doc,payload=load_tool(modern);legacy=describe_tool('example-health','0.1.0',payload,'>=0.4.2,<0.5.0')
         archive=self.folder/'legacy-tool.tar.gz'

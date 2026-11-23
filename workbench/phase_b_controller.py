@@ -4,6 +4,7 @@ import base64
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -27,8 +28,8 @@ from adb_transport import adb, shell, ENV
 from storage_gate import evaluate_storage, DURABLE_WRITE_MARGIN_BYTES
 from phase_b_target import PROBE_SOURCE
 
-VERSION = '1.1.0-target.4'
-CONFIRMATION = 'TEST-PHASE-B-0.5.2-OFF'
+VERSION = '1.1.0-target.5'
+CONFIRMATION = 'TEST-PHASE-B-0.5.3-OFF'
 BACKUP_CONFIRMATION = 'BACKUP-AND-ROLLBACK-READY'
 MARKER = 'sdk-example-preview-marker-0.1.0.tar.gz'
 LIMIT = 65536
@@ -38,6 +39,9 @@ RUN_RUNTIME_BYTES = 10 * 16 * MIB
 # Separate from the lease: 2*(accept 1 + 4 handlers*6), loader18,
 # executor2, writer4, bounded probe and scheduling margin => <=90s.
 CLEANUP_GRACE_SECONDS = 90
+MAX_PROBE_RTT_SECONDS = 5
+MAX_TIME_SAMPLE_AGE_SECONDS = 2
+CLOCK_PROGRESS_TOLERANCE_SECONDS = 2
 
 
 def digest(raw):
@@ -118,7 +122,7 @@ def verify_candidate(candidate, trusted_key):
     release = decode(root_raw)
     target = validate_release_policy(release)
     if target['version'] != VERSION or release.get('workbench') != VERSION or release.get('signing') != 'project-release-ed25519':
-        raise ValueError('controller requires the exact target.4 signed candidate')
+        raise ValueError('controller requires the exact target.5 signed candidate')
     if release.get('public_key_spki_sha256') != key_sha:
         raise ValueError('independent signing identity differs')
     policy = validate_phase_b_policy(release.get('phase_b_policy'))
@@ -181,12 +185,59 @@ def verify_candidate(candidate, trusted_key):
     return Candidate(VERSION, policy, digest(files['phase-b-preview.json']), MappingProxyType(files), RUN_RUNTIME_BYTES + sum(map(len,payload.values())))
 
 
+@dataclass(frozen=True)
+class DeviceTimeSample:
+    info: dict
+    before: float
+    after: float
+
+    def issue_time(self, now_monotonic):
+        age=now_monotonic-self.after
+        if not math.isfinite(age) or not 0<=age<=MAX_TIME_SAMPLE_AGE_SECONDS:
+            raise ValueError('device time sample is stale; new confirmation required')
+        # Anchor at receipt time conservatively: never advance by the uncertain
+        # return transit interval, which could create a future issued_at.
+        return int(self.info['device_unix_time']+age)
+
+    def lease_deadline(self, expires_at):
+        return self.after+max(0,expires_at-self.info['device_unix_time'])
+
+
+def sample_device(link, monotonic=time.monotonic):
+    before=monotonic();info=link.probe();after=monotonic()
+    for value in (before,after):
+        if type(value) not in (int,float) or not math.isfinite(value) or value<0:
+            raise ValueError('host monotonic sample unavailable')
+    if not 0<=after-before<=MAX_PROBE_RTT_SECONDS:
+        raise ValueError('device probe time sample is too slow or reversed')
+    if not isinstance(info,dict):raise ValueError('device probe must be an object')
+    for name in ('device_unix_time','device_monotonic'):
+        value=info.get(name)
+        if type(value) not in (int,float) or not math.isfinite(value) or value<0:
+            raise ValueError('device clock sample unavailable: '+name)
+    return DeviceTimeSample(info,before,after)
+
+
+def check_time_progress(previous,current):
+    if previous.info['boot']!=current.info['boot']:
+        raise ValueError('device boot changed during clock sampling')
+    device_elapsed=current.info['device_monotonic']-previous.info['device_monotonic']
+    wall_elapsed=current.info['device_unix_time']-previous.info['device_unix_time']
+    tolerance=CLOCK_PROGRESS_TOLERANCE_SECONDS
+    lower=current.before-previous.after-tolerance
+    upper=current.after-previous.before+tolerance
+    if (device_elapsed<0 or not lower<=device_elapsed<=upper or
+        abs(wall_elapsed-device_elapsed)>tolerance):
+        raise ValueError('device clock changed or stopped; confirmation refused')
+
+
 def check_device(info, camera):
     expected = {name: '0.5.2' for name in ('foundation', 'a5CLI', 'photo-enhance', 'devtools-ui')}
+    expected['foundation']='0.5.3'
     if (info.get('camera_id') != camera or info.get('profile') != 'ac204-b4deabe-5.15.123-ab602' or
         info.get('architecture') != 'aarch64' or info.get('installed') != expected or info.get('ready') is not True or
         not isinstance(info.get('boot'), str) or not re.fullmatch(r'[A-Za-z0-9-]{1,64}', info['boot'])):
-        raise ValueError('camera/boot/profile/healthy 0.5.2 cohort differs')
+        raise ValueError('camera/boot/profile/healthy candidate cohort differs')
     if (info.get('pending') is not False or info.get('native_registered') != 0 or
         info.get('native_service_present') is not False or info.get('preview_present') is not False or
         not re.fullmatch('[a-f0-9]{64}', info.get('production_policy_sha256') or '')):
@@ -282,10 +333,12 @@ for n,b in d.items():
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=ENV)
 
 
-def monitor(process, operator, policy, *, show=print, clock=time.time, commands=None):
+def monitor(process, operator, policy, *, deadline_monotonic, show=print, monotonic=time.monotonic, commands=None):
     """Bounded JSON-line protocol; EOF/unknown output never becomes success."""
-    deadline = operator['expires_at'] + CLEANUP_GRACE_SECONDS
-    start_deadline = min(clock() + 10, operator['expires_at'])
+    if type(deadline_monotonic) not in (int,float) or not math.isfinite(deadline_monotonic):
+        raise ValueError('bounded host monotonic deadline required')
+    deadline = deadline_monotonic + CLEANUP_GRACE_SECONDS
+    start_deadline = min(monotonic() + 10, deadline_monotonic)
     started = False
     buffered = bytearray()
     errors = bytearray()
@@ -295,13 +348,13 @@ def monitor(process, operator, policy, *, show=print, clock=time.time, commands=
     accepted_end = False
     controls = commands if commands is not None else (sys.stdin if sys.stdin.isatty() else None)
     try:
-        while clock() <= deadline:
-            if not started and clock() > start_deadline:
+        while monotonic() <= deadline:
+            if not started and monotonic() > start_deadline:
                 raise TimeoutError('helper did not acknowledge START in time')
             watches = [process.stdout] + ([process.stderr] if stderr_open else [])
             if controls is not None:
                 watches.append(controls)
-            ready, _, _ = select.select(watches, [], [], min(1, max(.01, deadline - clock())))
+            ready, _, _ = select.select(watches, [], [], min(1, max(.01, deadline - monotonic())))
             for stream in ready:
                 if stream is controls:
                     line = controls.readline(65)
@@ -332,6 +385,11 @@ def monitor(process, operator, policy, *, show=print, clock=time.time, commands=
                     if not isinstance(event, dict):
                         raise ValueError('helper event must be an object')
                     kind = event.get('event')
+                    if (kind=='END' and event.get('status')=='failed' and
+                        set(event)=={'event','session','reason','status','clean'} and
+                        event.get('session') in (None,operator['nonce']) and
+                        isinstance(event.get('reason'),str) and len(event['reason'])<=128 and type(event.get('clean')) is bool):
+                        raise RuntimeError('target helper failed: '+re.sub(r'[\x00-\x1f]',' ',event['reason']))
                     if event.get('session') != operator['nonce']:
                         raise ValueError('helper session differs')
                     if kind == 'START':
@@ -372,11 +430,12 @@ def monitor(process, operator, policy, *, show=print, clock=time.time, commands=
             except (BrokenPipeError, OSError):
                 try: process.stdin.close()
                 except OSError: pass
+        stop_deadline=min(deadline,monotonic()+CLEANUP_GRACE_SECONDS)
         try:
-            process.wait(timeout=CLEANUP_GRACE_SECONDS)
+            process.wait(timeout=max(0,stop_deadline-monotonic()))
         except subprocess.TimeoutExpired:
             process.terminate()
-            try: process.wait(timeout=3)
+            try: process.wait(timeout=min(3,max(0,stop_deadline-monotonic())))
             except subprocess.TimeoutExpired:
                 process.kill(); process.wait(timeout=3)
         process.stdout.close(); process.stderr.close()
@@ -384,20 +443,20 @@ def monitor(process, operator, policy, *, show=print, clock=time.time, commands=
             raise RuntimeError('helper exit status differs from END')
 
 
-def run_controller(candidate, trusted_key, *, prompt=input, show=print, link_factory=ADBLink, clock=time.time, nonce_factory=lambda: secrets.token_hex(16), monitor_fn=monitor):
+def run_controller(candidate, trusted_key, *, prompt=input, show=print, link_factory=ADBLink, clock=time.time, monotonic=time.monotonic, nonce_factory=lambda: secrets.token_hex(16), monitor_fn=monitor):
     verified = verify_candidate(candidate, trusted_key)
     show('TARGET TEST / NOT FOR PUBLICATION\n仅实验机preview-frame测试，生产adapters保持OFF；不做EDL或regular native安装。')
     camera = prompt('只读预检：输入实验机八位大写标识：')
     if not re.fullmatch('[A-F0-9]{8}', camera):
         raise ValueError('invalid experimental camera identifier')
     link = link_factory(camera)
-    before = link.probe(); check_device(before, camera)
+    before_sample=sample_device(link,monotonic);before=before_sample.info;check_device(before,camera)
     # A conservative provisional plan before asking for any write permission.
     capacity(before, sum(map(len, verified.files.values())) + 2 * LIMIT, len(verified.files) + 2, verified.runtime_bytes)
-    show(f'已只读核对0.5.2、boot和默认OFF；/data余量{before["data_free_bytes"]}，/run余量{before["run_free_bytes"]}字节。')
+    show(f'已只读核对Foundation0.5.3/三包0.5.2、boot和默认OFF；/data余量{before["data_free_bytes"]}，/run余量{before["run_free_bytes"]}字节。')
     if prompt('输入 ' + CONFIRMATION + ' 确认仅preview、10–300秒：') != CONFIRMATION:
         raise ValueError('operator confirmation rejected')
-    confirmed_at = clock()
+    confirmed_at = monotonic()
     if prompt('再次输入同一实验机八位标识：') != camera:
         raise ValueError('operator camera confirmation differs')
     if prompt('确认备份和回滚锚点，输入 ' + BACKUP_CONFIRMATION + '：') != BACKUP_CONFIRMATION:
@@ -406,11 +465,12 @@ def run_controller(candidate, trusted_key, *, prompt=input, show=print, link_fac
     if raw_duration and not re.fullmatch('[0-9]{2,3}', raw_duration):
         raise ValueError('invalid duration input')
     duration = int(raw_duration or '20')
-    if not 0 <= clock() - confirmed_at <= 120:
+    if not 0 <= monotonic() - confirmed_at <= 120:
         raise ValueError('operator confirmation expired')
     session_nonce = nonce_factory()
-    operator, files = prepare(verified, before, duration, session_nonce, int(clock()))
-    after = link.probe(); check_device(after, camera)
+    after_sample=sample_device(link,monotonic);after=after_sample.info;check_device(after,camera)
+    check_time_progress(before_sample,after_sample)
+    operator,files=prepare(verified,after,duration,session_nonce,after_sample.issue_time(monotonic()))
     for name in ('boot', 'production_policy_sha256', 'native_ledger_sha256'):
         if before[name] != after[name]:
             raise ValueError('preflight changed; new confirmation required')
@@ -420,14 +480,18 @@ def run_controller(candidate, trusted_key, *, prompt=input, show=print, link_fac
     try:
         receipt['stage'] = '/run/a5-2x/phase-b-controller-' + operator['nonce']
         stage = link.stage(session_nonce, {name:raw for name,raw in files.items() if name not in ('operator.json','request.json')})
-        live = link.probe(); check_device(live, camera)
+        live_sample=sample_device(link,monotonic);live=live_sample.info;check_device(live,camera)
+        check_time_progress(after_sample,live_sample)
         if any(live[name] != before[name] for name in ('boot', 'production_policy_sha256', 'native_ledger_sha256')):
             raise ValueError('target changed after staging; activation refused')
-        if not 0 <= clock() - confirmed_at <= 120:
+        if not 0 <= monotonic() - confirmed_at <= 120:
             raise ValueError('operator confirmation expired during staging')
-        operator, files = prepare(verified, live, duration, session_nonce, int(clock()))
+        operator,files=prepare(verified,live,duration,session_nonce,live_sample.issue_time(monotonic()))
+        receipt["clock_offset_seconds"]=live["device_unix_time"]-clock()
+        receipt["device_issued_at"]=operator["issued_at"]
+        receipt["device_expires_at"]=operator["expires_at"]
         link.complete(stage, {name:files[name] for name in ('operator.json','request.json')})
-        receipt['events'] = monitor_fn(link.start(stage), operator, verified.policy, show=show, clock=clock)
+        receipt['events'] = monitor_fn(link.start(stage), operator, verified.policy, show=show, deadline_monotonic=live_sample.lease_deadline(operator['expires_at']), monotonic=monotonic)
         receipt.update(status='closed', reason='completed')
     except (Exception, KeyboardInterrupt) as error:
         # Bounded reason only; no full environment or input/authentication data.

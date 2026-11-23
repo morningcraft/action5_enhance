@@ -5,6 +5,7 @@ evidence.  This module repeats all target-relevant checks before importing the
 Foundation runtime and never provides a generic command execution path.
 """
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ import sys
 import threading
 import time
 
-VERSION = "1.1.0-target.4"
+VERSION = "1.1.0-target.5"
 STAGE_PREFIX = "phase-b-controller-"
 MAX_JSON = 64 * 1024
 MAX_MARKER = 16 * 1024 * 1024
@@ -26,7 +27,7 @@ FIXED = ("target.py", "release.json", "release.json.sig", "phase-b-preview.json"
          "sdk-example-preview-marker-0.1.0.tar.gz.sig", "operator.json", "request.json")
 
 # This is deliberately stdlib-only because the host executes it before staging.
-PROBE_SOURCE = r'''import hashlib,json,os,re,stat
+PROBE_SOURCE = r'''import hashlib,json,os,re,stat,time
 from pathlib import Path
 def _pb_read(root, name, limit=65536, pseudo=False):
  p=root/name
@@ -118,7 +119,7 @@ def inspect_device(root='/',fixture=False):
    except (OSError,ValueError): worker=True
  worker=worker or any(os.path.lexists(root/'run/a5-2x/sdk'/n) for n in ('control.sock','native.sock'))
  dt,df,di,dfi=_pb_stat(root,'data'); rt,rf,ri,rfi=_pb_stat(root,'run')
- return {'camera_id':camera,'boot':boot,'profile':active.get('profile'),'architecture':architecture,'installed':installed,'ready':ready,'pending':pending,'production_policy_sha256':prod_hash,'native_ledger_sha256':native_hash,'native_registered':native_registered,'native_service_present':worker,'preview_present':preview,'data_total_bytes':dt,'data_free_bytes':df,'data_free_inodes':dfi,'run_total_bytes':rt,'run_free_bytes':rf,'run_free_inodes':rfi}
+ return {'device_unix_time':time.time(),'device_monotonic':time.monotonic(),'camera_id':camera,'boot':boot,'profile':active.get('profile'),'architecture':architecture,'installed':installed,'ready':ready,'pending':pending,'production_policy_sha256':prod_hash,'native_ledger_sha256':native_hash,'native_registered':native_registered,'native_service_present':worker,'preview_present':preview,'data_total_bytes':dt,'data_free_bytes':df,'data_free_inodes':dfi,'run_total_bytes':rt,'run_free_bytes':rf,'run_free_inodes':rfi}
 '''
 
 def _emit(out, doc):
@@ -212,6 +213,29 @@ def _safe_runtime(root, relative, limit):
     finally: os.close(fd)
     if (actual.st_dev, actual.st_ino, actual.st_size) != (info.st_dev, info.st_ino, info.st_size) or len(raw) != info.st_size: raise ValueError("runtime changed")
     return raw
+
+def _maintenance_lock(root):
+    journal=root/('.transactions' if root!=Path('/') else 'data/local/a5-workbench-protocol2/journal')
+    for parent in (journal,*journal.parents):
+        if not parent.is_relative_to(root):break
+        meta=parent.lstat()
+        if parent.resolve()!=parent or not stat.S_ISDIR(meta.st_mode) or meta.st_uid!=os.geteuid() or meta.st_mode&0o022:
+            raise ValueError('unsafe package maintenance journal')
+    file=journal/'.lifecycle.lock'
+    if os.path.lexists(file):
+        meta=file.lstat()
+        if file.resolve()!=file or not stat.S_ISREG(meta.st_mode) or meta.st_nlink!=1 or meta.st_uid!=os.geteuid() or stat.S_IMODE(meta.st_mode)!=0o600:
+            raise ValueError('unsafe package maintenance lock')
+    fd=os.open(file,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        info=os.fstat(fd);actual=file.lstat()
+        if (info.st_dev,info.st_ino)!=(actual.st_dev,actual.st_ino) or info.st_uid!=os.geteuid() or info.st_nlink!=1 or stat.S_IMODE(info.st_mode)!=0o600:
+            raise ValueError('package lock changed')
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise RuntimeError('another package maintenance transaction is active')
+        return fd
+    except BaseException:os.close(fd);raise
+
 
 def _runtime_import(root):
     trusted = root / "data/local/a5-2x/foundation"
@@ -355,21 +379,22 @@ class CommandReader:
         return None
 
 def serve(stage, stdin, stdout, *, root=Path("/"), fixture=False, crypto_library=None,
-          session_factory=None, clock=time.time, poll_seconds=1):
+          session_factory=None, clock=time.time, monotonic=time.monotonic, poll_seconds=1):
     root = Path(root).resolve(strict=True)
     if fixture:
         if root == Path("/"): raise ValueError("fixture must not use /")
     elif root != Path("/") or os.geteuid() != 0: raise ValueError("target requires Root /")
     session = None; session_id = None; reason = "failed"; clean = False; failed = False
-    values=None; probe=None; reader=CommandReader(stdin)
+    values=None; probe=None; reader=CommandReader(stdin);held_lock=None
     previous_term = None
     if threading.current_thread() is threading.main_thread():
         previous_term = signal.getsignal(signal.SIGTERM)
         signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(RuntimeError("SIGTERM")))
     try:
         values, request, operator = _validate_stage(stage, root, fixture)
+        held_lock=_maintenance_lock(root)
         probe = _probe(root, fixture)
-        cohort = {"foundation": "0.5.2", "a5CLI": "0.5.2", "photo-enhance": "0.5.2", "devtools-ui": "0.5.2"}
+        cohort = {"foundation": "0.5.3", "a5CLI": "0.5.2", "photo-enhance": "0.5.2", "devtools-ui": "0.5.2"}
         if probe["boot"] != operator.get("boot") or probe["camera_id"] != operator.get("camera_id") or probe["installed"] != cohort or not probe["ready"] or probe["pending"] or probe["native_registered"] or probe["preview_present"] or probe["native_service_present"] or probe.get("architecture")!="aarch64" or not _production_is_off(root): raise ValueError("target preflight differs")
         # Existing stage is already charged to /run; reserve runtime maps/logs too.
         for prefix,extra in (('data',2*1024*1024),('run',(160+2)*1024*1024)):
@@ -377,7 +402,7 @@ def serve(stage, stdin, stdout, *, root=Path("/"), fixture=False, crypto_library
             if type(available) is not int or type(inodes) is not int or available<16*1024*1024+extra or inodes<128:
                 raise ValueError('target '+prefix+' capacity insufficient')
         release, policy, build = (_decode(values[name]) for name in ("release.json", "phase-b-preview.json", "build.json"))
-        if release.get("version") != VERSION or release.get("workbench") != VERSION or policy.get("version") != VERSION or build.get("target_test_policy", {}).get("version") != VERSION or build.get("phase_b_policy", {}).get("version") != VERSION: raise ValueError("target.4 evidence required")
+        if release.get("version") != VERSION or release.get("workbench") != VERSION or policy.get("version") != VERSION or build.get("target_test_policy", {}).get("version") != VERSION or build.get("phase_b_policy", {}).get("version") != VERSION: raise ValueError("target.5 evidence required")
         if policy.get("cohort") != cohort or operator.get("policy_sha256") != hashlib.sha256(values["phase-b-preview.json"]).hexdigest(): raise ValueError("policy binding differs")
         if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", probe["boot"]): raise ValueError("unsafe boot identifier")
         used = root / "run/a5-2x/phase-b-used-nonces"; used.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -388,15 +413,17 @@ def serve(stage, stdin, stdout, *, root=Path("/"), fixture=False, crypto_library
         approval = approve(root, values["release.json"], values["release.json.sig"], values["phase-b-preview.json"], values["phase-b-preview.json.sig"], values["build.json"], values["build.json.sig"], values["sdk-example-preview-marker-0.1.0.tar.gz"], values["sdk-example-preview-marker-0.1.0.tar.gz.sig"], operator, crypto_library=crypto_library)
         fd = os.open(tomb, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600); os.close(fd)
         session = (session_factory or Session)(root, approval, **({"crypto_library": crypto_library} if session_factory is None else {}))
+        session.adopt_lock(held_lock);held_lock=None
         state = session.start(); session_id = operator["nonce"]
+        monotonic_deadline=monotonic()+max(0,min(request["duration"],approval.expires_at-clock()))
         _emit(stdout, {"event":"START", "session":session_id, "expires_at":approval.expires_at, "policy_sha256":approval.policy_sha256, "boot":approval.boot, "marker_sha256":approval.archive_sha256, "status":"running"})
         while True:
             now = clock()
-            if now >= approval.expires_at: reason = "expired"; break
+            if now >= approval.expires_at or monotonic()>=monotonic_deadline: reason = "expired"; break
             status = session.manager.refresh_status() if hasattr(session.manager, "refresh_status") else session.manager.status()
             if status.get("global_error") or status.get("packages", {}).get("sdk-example-preview-marker", {}).get("loaded") is not True: reason = "worker-unhealthy"; break
             _emit(stdout, {"event":"STATUS", "session":session_id, "expires_at":approval.expires_at, "status":"running"})
-            line = reader.read(min(poll_seconds, max(0, approval.expires_at-now)))
+            line = reader.read(min(poll_seconds, max(0, approval.expires_at-now),max(0,monotonic_deadline-monotonic())))
             if line is None: continue
             if line == "": reason = "eof"; break
             if len(line) > 64 or line not in ("status\n", "stop\n"): raise ValueError("invalid stdin command")
@@ -406,6 +433,20 @@ def serve(stage, stdin, stdout, *, root=Path("/"), fixture=False, crypto_library
     finally:
         if session is not None:
             if not _close_session(session,root):failed=True;reason='session-close-failed'
+        if held_lock is not None:
+            # A signal can land between adopt_lock() and clearing our local fd.
+            # Never close a descriptor reused after Session already released it.
+            try:
+                actual=os.fstat(held_lock)
+                journal=root/('.transactions' if root!=Path('/') else 'data/local/a5-workbench-protocol2/journal')
+                expected=(journal/'.lifecycle.lock').lstat()
+                if (actual.st_dev,actual.st_ino)!=(expected.st_dev,expected.st_ino):
+                    failed=True;reason='maintenance-fd-ownership-uncertain'
+                else:os.close(held_lock)
+            except OSError:
+                # EBADF means the adopted session has already closed this fd.
+                import errno
+                if sys.exc_info()[1].errno!=errno.EBADF:failed=True;reason='maintenance-unlock-failed'
         if values is not None:
             try:_remove_stage_owned(stage,values)
             except BaseException:failed=True;reason='stage-cleanup-unconfirmed'

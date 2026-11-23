@@ -16,7 +16,7 @@ from file_transaction import File
 RUNTIME = ROOT / 'foundation/runtime'
 CLI_SOURCE = ROOT / 'capabilities/a5CLI'
 PHOTO_SOURCE = ROOT / 'capabilities/photo-enhance'
-VERSIONS = {'foundation': '0.5.2', 'a5CLI': '0.5.2', 'photo-enhance': '0.5.2', 'devtools-ui': '0.5.2'}
+VERSIONS = {'foundation': '0.5.3', 'a5CLI': '0.5.2', 'photo-enhance': '0.5.2', 'devtools-ui': '0.5.2'}
 FOUNDATION_DROPINS = {'qmmf-server': 'qmmf', 'dji_camera3': 'camera', 'gui': 'gui', 'sub_gui': 'subgui'}
 
 
