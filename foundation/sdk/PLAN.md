@@ -319,3 +319,7 @@ SD4离线/候选最终验证：主298发现/284通过/14条件跳过、CLI34；�
 ## 15. Target-test Phase A准备（2026-11-22）
 
 按[SD4_TARGET_TEST.md](SD4_TARGET_TEST.md)新增独立test-only候选/确认入口，版本1.1.0-target.1，渠道local-target-test、publishable:false。四包0.5.1/adaptersOFF不变；默认离线优先，不自动安装，仅在操作者明确确认后进入受限计划页。签名配置三处绑定，PhaseA禁止native/EDL/工程与局部操作；真机验收仍未做，不能标PhaseA通过。[计划](../../release/TARGET_TEST_PLAN.md)。
+
+## 16. 离线收口合同（2026-11-23）
+
+Phase A 真机通过后，不依赖相机的收口按 [OFFLINE_CLOSEOUT.md](OFFLINE_CLOSEOUT.md)：先补 `/data` 空间守卫，再做 Phase B preview-only signed policy/GUI renderer 边界和 `1.1.0-target.2` test-only 候选；不生成可发布候选。目标 Linux/Phase B/GUI renderer 真机验收仍未完成。

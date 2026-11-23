@@ -144,6 +144,7 @@ foundation/runtime/service-gui.conf,local protocol 2 implementation,GPL-3.0-or-l
 foundation/runtime/service-qmmf.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/runtime/service-subgui.conf,local protocol 2 implementation,GPL-3.0-or-later,local-review
 foundation/sdk/NATIVE_RUNTIME.md,SD2 isolated native slot implementation,CC-BY-SA-4.0,local-review
+foundation/sdk/OFFLINE_CLOSEOUT.md,SD4/SD5 offline closeout contract,CC-BY-SA-4.0,local-review
 foundation/sdk/PLAN.md,SDK native capability plan,CC-BY-SA-4.0,local-review
 foundation/sdk/README.md,M4 local implementation,CC-BY-SA-4.0,local-review
 foundation/sdk/SD3_TASK.md,SD3 native installation and Workbench contract,CC-BY-SA-4.0,local-review
@@ -190,6 +191,7 @@ release/QUICKSTART.md,M5 local implementation,CC-BY-SA-4.0,local-review
 release/README.md,M5 local implementation,CC-BY-SA-4.0,local-review
 release/ROLLBACK_PLAN.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
 release/SIGNING.md,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
+release/TARGET_TEST_PLAN.md,SD4 explicit Phase A target-test mode,CC-BY-SA-4.0,local-review
 release/keys/action5-release-ed25519-v1.json,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
 release/keys/action5-release-ed25519-v1.pub.pem,SD4 offline SDK and project release identity,CC-BY-SA-4.0,local-review
 release/native-sdk-baseline-0.5.1.json,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
@@ -222,6 +224,8 @@ tests/test_release_audit.py,M5 local implementation,GPL-3.0-or-later,local-revie
 tests/test_sd4_bridge.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
 tests/test_sdk.py,M4 local implementation,GPL-3.0-or-later,local-review
 tests/test_signing_identity.py,SD4 offline SDK and project release identity,GPL-3.0-or-later,local-review
+tests/test_target_candidate.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+tests/test_target_launch.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
 tests/test_warm_reload.py,M6 warm-reload implementation,GPL-3.0-or-later,local-review
 tests/test_workbench_bridge.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tests/workbench_browser.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
@@ -245,6 +249,7 @@ tools/build-warm-runtime.py,M6 warm-reload implementation,GPL-3.0-or-later,local
 tools/build-workbench-review.mjs,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/build.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 tools/camera_acceptance.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
+tools/candidate_policy.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
 tools/check-knowledge.py,M4 local implementation,GPL-3.0-or-later,local-review
 tools/compare-baseline.py,M5 local implementation,GPL-3.0-or-later,local-review
 tools/elf_inventory.py,M5 local implementation,GPL-3.0-or-later,local-review
@@ -264,12 +269,8 @@ workbench/local-server.mjs,action5_enhance local implementation,GPL-3.0-or-later
 workbench/package_bridge.py,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/runtime/warm_bootmode.c,M6 warm-reload implementation,GPL-3.0-or-later,local-review
 workbench/runtime/warm_launch.py,M6 warm-reload implementation,GPL-3.0-or-later,local-review
+workbench/target_gate.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
+workbench/target_test.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
 workbench/web/app.js,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/index.html,action5_enhance local implementation,GPL-3.0-or-later,local-review
 workbench/web/style.css,action_reverse/action5/open_tool/web/style.css and local implementation,GPL-3.0-or-later,local-review
-tools/candidate_policy.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
-workbench/target_test.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
-workbench/target_gate.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
-tests/test_target_candidate.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
-tests/test_target_launch.py,SD4 explicit Phase A target-test mode,GPL-3.0-or-later,local-review
-release/TARGET_TEST_PLAN.md,SD4 explicit Phase A target-test mode,CC-BY-SA-4.0,local-review
