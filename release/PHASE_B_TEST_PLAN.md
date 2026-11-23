@@ -1,17 +1,17 @@
 # PHASE B TEST PLAN / NOT FOR PUBLICATION
 
-> 状态：**Phase A 已于 2026-11-23 在授权实验机执行并通过；Phase B 仍未授权/未执行**。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。target.3 Phase A 已完成 0.4→0.5.2→0.4；Phase B 必须等可信控制面和本计划批准后再单独授权。
+> 状态：**Phase A（旧0.5.2目标）已于 2026-11-23 执行；Phase B 仍未授权/未执行。target.5 控制面离线复核已通过，但 target.5 Phase A（Foundation0.5.3）尚未执行**。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。target.5 Phase A 必须重新执行 0.4→Foundation0.5.3 + 三包0.5.2→0.4；Phase B 必须等 target.5 Phase A、目标控制面和本计划批准后再单独授权。
 >
-> 候选已由 `1.1.0-target.2` 更新为 `1.1.0-target.3`（0.5.2 载荷不变，Workbench 修复 policy-derived cohort/容量说明）；target.2 封存不再作为下一步。target.3 已签产物内嵌的旧计划文本不随本文件改动，操作者以本仓 `release/PHASE_B_TEST_PLAN.md` 为准；如需一致发行物，另建新版本，不改写 target.3。
+> 候选已更新为 `1.1.0-target.5`：Foundation 0.5.3，其余三包 0.5.2；控制器/P1/P2/原子锁已实现并完成 DSH 离线复核。target.5 仍 test-only；已签产物内嵌的旧计划文本不随本文件改动，操作者以本仓 `release/PHASE_B_TEST_PLAN.md` 为准；如需一致发行物，另建新版本，不改写 target.5。
 > 目标：只验证 preview-frame + `sdk-example-preview-marker 0.1.0` 的受限会话、默认 OFF、失败回退和清理；不验证 OEM 页面、JPEG/GUI/command 或正式发布。
 
-> 可信控制器实现合约：`foundation/sdk/PHASE_B_CONTROL_CONTRACT.md`。在 Codex 实现、DSH 复核、target.4 候选就绪前，不开始 Phase B。
+> 可信控制器实现合约：`foundation/sdk/PHASE_B_CONTROL_CONTRACT.md`。Codex 已实现、DSH 离线复核已通过；但 target.5 Phase A/目标兼容性未验，不开始 Phase B。
 
 ## 1. 前置条件
 
 ### 候选
 
-- `dist/target-test/Action5-1.1.0-target.3`，四包 `0.5.2`，`publishable:false`，`local-target-test`。
+- `dist/target-test/Action5-1.1.0-target.5`，Foundation 0.5.3 + a5CLI/photo-enhance/devtools-ui 0.5.2，`publishable:false`，`local-target-test`。
 - 独立 B policy：`local-target-test-adapter` / `B-adapter-acceptance`，仅 `preview-frame`，default OFF，hardware false/not-performed。
 - 用独立可信公钥验签；不信任候选自带的拷贝。
 - 记录候选 root release/Source 冻结版本/全部工件 SHA。
@@ -33,20 +33,20 @@
 - 不能在目标上用裸 CLI、环境变量、手写 hint、改 `native-adapters.json` 绕过；
 - 控制面本身须由 DSH/Codex 审核，不能由测试操作者临时手写脚本冒充。
 
-**在控制面完成前，Phase B 不得开始。** target.3 当前 `Start-Camera.command` 只进入 Phase A；B policy 的存在不是 B 入口。
+**在控制面完成前，Phase B 不得开始。** target.5 当前 `Start-Camera.command` 只进入 Phase A；B policy 的存在不是 B 入口。
 
-## 2. Phase A 门（先过 0.5.2，不继承 0.5.1）
+## 2. Phase A 门（先过 target.5 / Foundation 0.5.3，不继承旧结论）
 
 ### A1：容量检查
 
 1. 连接实验机后只读读取 `/data` total/free/inodes、pending、native 状态。
-2. 让 Workbench 生成 0.4→0.5.2 的 plan，记录实际 `required_bytes/required_inodes` 与当前 free。
+2. 让 Workbench 生成 0.4→target.5 cohort 的 plan，记录实际 `required_bytes/required_inodes` 与当前 free。
 3. 不足则停止，不自动清用户媒体/LUT/设置；必要时操作者清理项目自有 staging 后再重试。
 4. 计划必须显示四包完整 cohort；不得局部安装。
 
-### A2：0.5.2 迁移
+### A2：target.5 迁移
 
-1. 应用四包 0.4→0.5.2；记录 committed receipt。
+1. 应用四包 0.4→Foundation0.5.3 + 三包0.5.2；记录 committed receipt。
 2. 校验四包版本、Foundation health、`dji_camera3/qmmf-server/gui/sub_gui` active、无 pending。
 3. 双屏截图/布局；LUT 保持；普通照片、LUT、1x/2x、裁切、JPEG+RAW、录像按既有 Phase A 判据。
 4. 任何异常即停，不重复未知是否提交的事务。
@@ -55,7 +55,7 @@
 
 1. 整组回滚到 0.4.2/0.4.0/0.4.1/0.4.0。
 2. 校验版本/健康/双屏/LUT/设置/媒体索引；原有媒体不改。
-3. 记录 0.5.2 不继承 0.5.1 的结论。
+3. 记录 target.5/Foundation0.5.3 不继承 0.5.2 的结论。
 
 只有 A1–A3 全绿，才进入 Phase B。
 
@@ -127,7 +127,7 @@
 
 ## 6. 明确不做/不宣称
 
-- 不把 target.3 当正式候选；
+- 不把 target.5 当正式候选；
 - 不启用 JPEG/GUI/command/geometry；
 - 不把 Foundation display list 当 OEM 页面；
 - 不做 8ms/功耗/热/充电结论；
@@ -138,12 +138,12 @@
 
 通过时最多写：
 
-> “0.5.2 Phase A 和 preview-only marker 在授权实验机上通过了本轮定义范围。”
+> “target.5 Phase A/目标和 preview-only marker 在授权实验机上通过了本轮定义范围。”
 
 不能写：
 
 - “Phase B 全部通过”
 - “OEM 页面已接入”
 - “8ms/功耗已通过”
-- “0.5.2 继承 0.5.1 结论”
+- “target.5 继承 0.5.2 结论”
 - “可公开发布”
