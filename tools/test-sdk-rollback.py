@@ -39,7 +39,8 @@ user={root/'data/local/a5-2x/user-selection.json':b'{"lut":"keep","zoom":1}',roo
 for path,data in user.items():path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
 legacy_state=(root/STATE).read_bytes()
 release=json.loads((candidate/'release.json').read_bytes());cohort=[candidate/row['archive'] for row in release['packages']]
-four.change(install=cohort);assert set(v['version'] for v in read_state(root).values())=={'0.5.1'}
+expected_versions={row['version'] for row in release['packages']}
+four.change(install=cohort);assert set(v['version'] for v in read_state(root).values())==expected_versions
 project=folder/'marker';subprocess.run(['cp','-R',str(source/'examples/example-preview-marker'),str(project)],check=True)
 def tool(*argv):subprocess.run([sys.executable,'-B',str(source/'tools/a5ext'),*map(str,argv)],check=True,stdout=subprocess.DEVNULL)
 tool('build',project,'--zig',zig,'--host-fixture');archive=folder/'marker.tar.gz';tool('pack',project,'--host-fixture','--output',archive)
@@ -61,13 +62,13 @@ try:
  except Interrupted:pass
  else:raise AssertionError('interruption was not reached')
  assert four.recover()['phase']=='rolled-back'
- assert set(v['version'] for v in read_state(root).values())=={'0.5.1'}
+ assert set(v['version'] for v in read_state(root).values())==expected_versions
  four.change(install=legacy)
  assert (root/STATE).read_bytes()==legacy_state
  assert not (root/'run/a5-2x/sdk/control.sock').exists()
  assert not (root/'run/a5-2x/sdk/adapters.enabled').exists()
  for path,data in user.items():assert path.read_bytes()==data
- print(json.dumps({'source_snapshot':'executed','upgrade':'0.4 to 0.5.1','native_install':'real isolated host worker','native_package_rollback':'passed','native_uninstall':'passed','interrupted_four_downgrade_recovery':'passed','final_four_downgrade':'exact old ledger restored','user_lut_settings_media':'unchanged','camera_operations':False},sort_keys=True))
+ print(json.dumps({'source_snapshot':'executed','upgrade':'0.4 to '+','.join(sorted(expected_versions)),'native_install':'real isolated host worker','native_package_rollback':'passed','native_uninstall':'passed','interrupted_four_downgrade_recovery':'passed','final_four_downgrade':'exact old ledger restored','user_lut_settings_media':'unchanged','camera_operations':False},sort_keys=True))
 finally:host.controller.shutdown()
 ''')
     subprocess.run([sys.executable,'-B',str(script),str(source),str(folder),str(candidate),str(old),str(Path(args.zig).resolve())],check=True)

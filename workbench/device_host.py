@@ -6,11 +6,12 @@ import plistlib
 import re
 import secrets
 import subprocess
-import tempfile
 import time
 
 from adb_transport import adb, run, shell
+from file_transaction import File
 from packages import BASE, PROFILE
+from storage_gate import estimate_transaction, evaluate_storage
 
 STAGE = '/data/local/a5-workbench-protocol2'
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,15 +55,31 @@ class DeviceHost:
 from pathlib import Path
 base=Path(sys.argv[1]); state=base/'active-packages.json'
 if os.geteuid()!=0: raise RuntimeError("Root ADB is required")
+vfs=os.statvfs('/data')
+if min(vfs.f_frsize,vfs.f_blocks,vfs.f_bavail,vfs.f_favail)<0: raise RuntimeError("/data storage counters are unavailable")
 data=json.loads(state.read_bytes()) if state.is_file() else {}
 if data and (data.get("protocol"),data.get("profile"))!=(2,sys.argv[2]):
     raise RuntimeError("Unsupported installed package state")
 if not data and (base/'installed.enabled').exists():
     raise RuntimeError("Earlier extension detected; package review requires a clean protocol 2 target")
+owned_bytes=0
+for pkg in data.get('packages',{}).values():
+ for row in pkg.get('files',[]):
+  name=Path(row['path'])
+  if name.is_absolute() or '..' in name.parts:raise RuntimeError('invalid installed ownership')
+  item=Path('/')/name
+  if item.is_file() and not item.is_symlink():owned_bytes+=item.stat().st_size
+recovery_temp=0
+pending_dir=Path(sys.argv[3])/'journal/pending'
+if pending_dir.exists() and not pending_dir.is_symlink():
+ for snapshot in pending_dir.iterdir():
+  if snapshot.is_file() and not snapshot.is_symlink() and snapshot.suffix in ('.before','.after'):recovery_temp=max(recovery_temp,snapshot.stat().st_size)
 prefs=base/'devtools-ui/show-engineering-ui'
 print(json.dumps({"installed":{k:v["version"] for k,v in data.get("packages",{}).items()},
-                  "engineeringEnabled":prefs.is_file() and not prefs.is_symlink() and prefs.read_bytes()==b"1\\n",
+                  "data_recovery_temp_bytes":recovery_temp,"data_installed_bytes":owned_bytes,"engineeringEnabled":prefs.is_file() and not prefs.is_symlink() and prefs.read_bytes()==b"1\\n",
                   "pending":(Path(sys.argv[3])/"journal/pending").exists(),
+                  "data_total_bytes":vfs.f_frsize*vfs.f_blocks,"data_free_bytes":vfs.f_frsize*vfs.f_bavail,
+                  "data_free_inodes":vfs.f_favail,
                   "kernel":os.uname().release,"architecture":os.uname().machine}))''',
             '/'+BASE, PROFILE, STAGE)
         result=json.loads(value)
@@ -94,7 +111,7 @@ native=base/'native-capabilities.json';registered=0
 if native.exists():
  if native.is_symlink() or (native.stat().st_mode&0o777)!=0o600:raise RuntimeError('unsafe native ledger')
  registered=len(json.loads(native.read_bytes()).get('packages',{}))
-print(json.dumps({'native_registered':registered,'native_service_present':(run/'sdk/control.sock').exists() or (run/'sdk/native.sock').exists(),'adapters_enabled':(run/'sdk/adapters.enabled').exists()}))""",'/'+BASE,timeout=25)
+print(json.dumps({'native_registered':registered,'native_service_present':any(os.path.lexists(run/'sdk'/name) for name in ('control.sock','native.sock','preview-session.sock')),'adapters_enabled':any(os.path.lexists(run/'sdk'/name) for name in ('adapters.enabled','preview-session.enabled'))}))""",'/'+BASE,timeout=25)
         return {**state,**json.loads(value),'camera_id':self.camera,'profile':self.profile['id'],
                 'model':self.profile['model'],'kernel':self.profile['kernel'],
                 'architecture':self.profile['architecture'],'root_adb':True}
@@ -102,10 +119,54 @@ print(json.dumps({'native_registered':registered,'native_service_present':(run/'
     def rollback_plan(self, packages):
         return self.operation('rollback-plan', self.state()['installed'], packages=packages)
 
+    @staticmethod
+    def _source(path, name):
+        path=Path(path)
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f'Required staging source is missing or unsafe: {name}')
+        return path
+
+    def staged_files(self, action, expected, archives=(), packages=(), enabled=None, history=None):
+        """Return only exact local inputs which operation() may stage."""
+        request=File(json.dumps({'action':action,'expected':expected,'packages':list(packages),
+                                 'enabled':enabled,'history':history},sort_keys=True).encode(),0o600)
+        files={name:self._source(ROOT/'foundation/host'/name,name) for name in SUPPORT}
+        files.update({'target-profile.json':self._source(ROOT/'foundation/runtime/profile.json','target-profile.json'),
+                      'request.json':request,
+                      'warm_launch.py':self._source(ROOT/'workbench/runtime/warm_launch.py','warm_launch.py'),
+                      'liba5_warm_reload.so':self._source(ROOT/'workbench/runtime/liba5_warm_reload.so','liba5_warm_reload.so')})
+        files.update({f'package-{i}.tar.gz':self._source(Path(file),f'package-{i}.tar.gz') for i,file in enumerate(archives)})
+        return files
+
+    def storage_plan(self, action, archives=(), packages=(), before=None, enabled=None, history=None, *, recovery=False):
+        """Read /data once and produce a fail-closed plan before remote staging."""
+        state=self.state()
+        expected=state['installed'] if before is None else before
+        if state['installed']!=expected:raise RuntimeError('Installed versions changed during storage planning')
+        files=self.staged_files(action,expected,archives,packages,enabled,history)
+        budget=estimate_transaction(files,archives,installed_bytes=state.get('data_installed_bytes',0),recovery=recovery,recovery_temp_bytes=state.get('data_recovery_temp_bytes',0))
+        gate=evaluate_storage(state,budget['estimated_staging_bytes'],state['pending'],
+                              budget['estimated_staging_files'],recovery=recovery)
+        return {**gate,'storage':{key:state[key] for key in ('data_total_bytes','data_free_bytes','data_free_inodes')},
+                'budget':budget}
+
+    @staticmethod
+    def _storage_error(plan):
+        return ('Insufficient safe /data staging capacity: free={free_bytes} required={required_bytes} '
+                'inodes={free_inodes}/{required_inodes} pending={pending}. '
+                'First execute Workbench recover, or have the operator clean only project-owned staging.').format(**plan)
+
     def operation(self, action, expected, archives=(), packages=(), enabled=None, history=None):
         before=self.state()
         if before['installed']!=expected:
             raise RuntimeError('Installed versions changed; refresh the package plan')
+        recovery=action=='recover'
+        files=self.staged_files(action,expected,archives,packages,enabled,history)
+        budget=estimate_transaction(files,archives,installed_bytes=before.get('data_installed_bytes',0),recovery=recovery,recovery_temp_bytes=before.get('data_recovery_temp_bytes',0))
+        gate=evaluate_storage(before,budget['estimated_staging_bytes'],before['pending'],
+                              budget['estimated_staging_files'],recovery=recovery)
+        if not gate['ok']:
+            raise RuntimeError(self._storage_error(gate))
         transport=self.transport()
         token=secrets.token_hex(8)
         stage=f'{STAGE}/run-{token}'
@@ -114,19 +175,22 @@ print(json.dumps({'native_registered':registered,'native_service_present':(run/'
                 'assert a.resolve()==a and a.stat().st_uid==0 and (a.stat().st_mode&0o777)==0o700; '
                 'b.mkdir(mode=0o700)')
         shell(transport,'/usr/bin/python3','-B','-c',script,STAGE,stage)
-        with tempfile.TemporaryDirectory(prefix='a5-workbench-') as directory:
-            request=Path(directory)/'request.json'
-            request.write_text(json.dumps({'action':action,'expected':expected,'packages':list(packages),'enabled':enabled,'history':history}))
-            files={name: ROOT/'foundation/host'/name for name in SUPPORT}
-            files.update({'target-profile.json': ROOT/'foundation/runtime/profile.json', 'request.json':request,
-                          'warm_launch.py':ROOT/'workbench/runtime/warm_launch.py',
-                          'liba5_warm_reload.so':ROOT/'workbench/runtime/liba5_warm_reload.so'})
-            files.update({f'package-{i}.tar.gz': file for i,file in enumerate(archives)})
-            for name,local in files.items():
-                remote=f'{stage}/{name}'
+        stage_files={**files,**{f'package-{i}.tar.gz':self._source(file,f'package-{i}.tar.gz') for i,file in enumerate(archives)}}
+        for name,local in stage_files.items():
+            remote=f'{stage}/{name}'
+            if isinstance(local,File):
+                # adb accepts stdin only for shell, so use a private named
+                # temporary input for this one host-generated request file.
+                import tempfile
+                with tempfile.TemporaryDirectory(prefix='a5-workbench-') as directory:
+                    source=Path(directory)/name;source.write_bytes(local.data)
+                    adb(transport,'push',str(source),remote,timeout=20)
+                digest=hashlib.sha256(local.data).hexdigest()
+            else:
                 adb(transport,'push',str(local),remote,timeout=20)
-                if shell(transport,'sha256sum',remote).split()[0]!=hashlib.sha256(local.read_bytes()).hexdigest():
-                    raise RuntimeError('Staged file digest differs')
+                digest=hashlib.sha256(local.read_bytes()).hexdigest()
+            if shell(transport,'sha256sum',remote).split()[0]!=digest:
+                raise RuntimeError('Staged file digest differs')
         try:
             shell(transport,'systemd-run','--no-block','--collect',f'--unit=a5-workbench-{token}',
                   '--property=RuntimeMaxSec=180s','/usr/bin/python3','-B',stage+'/workbench_device.py')

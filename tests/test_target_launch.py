@@ -60,7 +60,7 @@ class TargetServerTests(unittest.TestCase):
         cls.work=tempfile.TemporaryDirectory(prefix='a5-target-gate-',dir='/tmp');cls.base=Path(cls.work.name).resolve()
         cls.host=cls.base/'host';cls.host.mkdir();cls.private=cls.base/'test-private.pem';cls.public=cls.host/'workbench/release-public.pem';cls.public.parent.mkdir(parents=True)
         subprocess.run(['node','-e',"const c=require('crypto'),f=require('fs'),k=c.generateKeyPairSync('ed25519');f.writeFileSync(process.argv[1],k.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});f.writeFileSync(process.argv[2],k.publicKey.export({type:'spki',format:'pem'}));",str(cls.private),str(cls.public)],check=True)
-        names=['workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/target_test.py','workbench/target_gate.py','tools/candidate_policy.py','tools/adb_transport.py','foundation/runtime/profile.json']
+        names=['workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/target_test.py','workbench/storage_gate.py','workbench/target_gate.py','tools/candidate_policy.py','tools/adb_transport.py','foundation/runtime/profile.json']
         names+=['workbench/web/'+n for n in ('app.js','index.html','style.css')]
         names += [str(p.relative_to(ROOT)) for p in (ROOT/'foundation/host').glob('*.py')]
         names += [str(p.relative_to(ROOT)) for p in (ROOT/'foundation/sdk').glob('*.py')]

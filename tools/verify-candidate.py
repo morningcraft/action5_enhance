@@ -4,7 +4,7 @@ import argparse, hashlib, json, plistlib, re, subprocess, sys, zipfile, tempfile
 from pathlib import Path
 from audit_candidate import scan
 from signing_identity import validate_descriptor,strict_json
-from candidate_policy import TARGET_CHANNEL, make_target_config, validate_release_policy, validate_target_version
+from candidate_policy import TARGET_CHANNEL, make_target_config, validate_phase_b_policy, validate_release_policy, validate_target_version
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'foundation/host'))
 from packages import load_archive
 
@@ -32,6 +32,15 @@ if target_test:
     try: validate_target_version(release.get('workbench'))
     except ValueError as error: raise SystemExit(str(error))
 elif 'target_test' in release or 'publishable' in release or '-target.' in str(release.get('workbench','')): raise SystemExit('Ordinary release must not contain target-test policy')
+phase_b_present='phase_b_policy' in release
+phase_b=release.get('phase_b_policy')
+if target_test and release.get('workbench') == '1.1.0-target.2' and not phase_b_present:
+    raise SystemExit('1.1.0-target.2 requires the signed Phase B preview policy')
+if phase_b_present:
+    if not target_test: raise SystemExit('Ordinary release must not contain Phase B policy')
+    if phase_b is None: raise SystemExit('Phase B policy must be an object')
+    try: validate_phase_b_policy(phase_b)
+    except ValueError as error: raise SystemExit(str(error))
 key_hash=hashlib.sha256(der(key)).hexdigest()
 if release.get('public_key_spki_sha256') and release['public_key_spki_sha256']!=key_hash: raise SystemExit('Explicit public key does not match candidate signing key')
 # Legacy rc.5/rc.6 candidates omit identity. New formal candidates bind the separately supplied key to immutable metadata.
@@ -59,12 +68,18 @@ archives=set()
 for row in packages:
     file=top(row['archive']);document,_=load_archive(file);archives.add(file.name)
     if document['id']!=row['id'] or document['version']!=row.get('version') or digest(file)!=row.get('sha256'):raise SystemExit('Candidate package identity differs from manifest')
-    if release.get('signing')=='project-release-ed25519' and document['version']!='0.5.1':raise SystemExit('Unexpected formal SDK cohort version')
+    expected_version='0.5.2' if target_test and release.get('cohort') == {name:'0.5.2' for name in ('foundation','a5CLI','photo-enhance','devtools-ui')} else '0.5.1'
+    if release.get('signing')=='project-release-ed25519' and document['version']!=expected_version:raise SystemExit('Unexpected formal SDK cohort version')
 if release.get('native_package'):
     sys.path.insert(0,str(ROOT/'foundation/runtime'))
     from capability_manifest import archive_bytes
     native=release['native_package'];file=top(native['archive']);archive_bytes(file.read_bytes(),False);archives.add(file.name)
     if digest(file)!=native.get('sha256') or digest(top(native['signature']))!=native.get('signature_sha256'):raise SystemExit('Native candidate package differs')
+    if phase_b is not None:
+        doc,_=archive_bytes(file.read_bytes(),False)
+        if doc.get('id')!=phase_b['package']['id'] or doc.get('version')!=phase_b['package']['version'] or native.get('sha256')!=phase_b['package']['archive_sha256']:
+            raise SystemExit('Phase B policy native package differs')
+elif phase_b is not None: raise SystemExit('Phase B policy requires its native package')
 if {name for name in members if name.endswith('.tar.gz')}!=archives:raise SystemExit('Unexpected candidate capability archive')
 workbench_zips=[top(name) for name in members if re.fullmatch(r'Action5-Workbench-[A-Za-z0-9_.-]+-macOS\.zip',name)]
 if len(workbench_zips)!=1: raise SystemExit('Expected exactly one Workbench ZIP')
@@ -72,6 +87,7 @@ with zipfile.ZipFile(workbench_zips[0]) as bundle:
     prefix='Action5-Workbench/workbench/'
     names={item.filename for item in bundle.infolist() if not item.is_dir()}
     config_name=prefix+'target-test.json'; signature_name=config_name+'.sig'
+    phase_b_name=prefix+'phase-b-preview.json'; phase_b_signature_name=phase_b_name+'.sig'
     build_name='Action5-Workbench/dist/workbench-acceptance/build.json'
     build_signature_name=build_name+'.sig'
     if build_name not in names or build_signature_name not in names: raise SystemExit('Workbench default build declaration is missing')
@@ -95,7 +111,16 @@ with zipfile.ZipFile(workbench_zips[0]) as bundle:
         launch=bundle.read(prefix+'Start-Camera.command').decode('utf-8')
         if launch!='#!/bin/sh\nset -eu\ncd "$(dirname "$0")/.."\nexec python3 -I -B workbench/target_test.py\n': raise SystemExit('Target-test camera launcher differs')
         if b'TARGET TEST / NOT FOR PUBLICATION' not in bundle.read(prefix+'web/index.html'): raise SystemExit('Target-test Workbench banner is missing')
-    elif config_name in names or signature_name in names or 'target_test_policy' in default_build: raise SystemExit('Ordinary Workbench must not contain target-test config')
+        if phase_b is not None:
+            if phase_b_name not in names or phase_b_signature_name not in names: raise SystemExit('Phase B Workbench policy is missing')
+            policy=strict_json(bundle.read(phase_b_name))
+            if policy!=phase_b or default_build.get('phase_b_policy')!=phase_b: raise SystemExit('Phase B signed policies differ')
+            with tempfile.TemporaryDirectory(prefix='a5-verify-phase-b-config-') as folder:
+                source=Path(folder)/'phase-b-preview.json'; signature=Path(folder)/'phase-b-preview.json.sig'
+                source.write_bytes(bundle.read(phase_b_name)); signature.write_bytes(bundle.read(phase_b_signature_name))
+                subprocess.run(['node',str(ROOT/'tools/verify-release.mjs'),str(source),str(key),str(signature)],check=True)
+        elif phase_b_name in names or phase_b_signature_name in names or 'phase_b_policy' in default_build: raise SystemExit('Phase B policy requires the root release policy')
+    elif config_name in names or signature_name in names or phase_b_name in names or phase_b_signature_name in names or 'target_test_policy' in default_build or 'phase_b_policy' in default_build: raise SystemExit('Ordinary Workbench must not contain target-test config')
 allowed=strict_json(top('component-inventory.json').read_bytes());entries=len(scan(base/'release.json',set(allowed)))
 for name in members:
     if not name.endswith(('.dmg','.zip','.tar.gz')):entries+=len(scan(top(name),set(allowed)))

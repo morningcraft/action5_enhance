@@ -52,7 +52,7 @@ const keys = await Promise.all(values["trust-key"].map(async file => {
 }));
 if (releaseKey) keys.push(releaseKey);
 
-let signedTargetPolicy = null;
+let signedTargetPolicy = null, signedPreviewPolicy = null;
 async function verifyDefaults(selected = null) {
   if (!releaseKey) return;
   const [raw, signature] = await Promise.all([
@@ -62,6 +62,7 @@ async function verifyDefaults(selected = null) {
     throw new Error("Default package manifest signature differs");
   const build = JSON.parse(raw);
   signedTargetPolicy = build.target_test_policy ?? null;
+  signedPreviewPolicy = build.phase_b_policy ?? null;
   for (const [name, digest] of Object.entries(build.artifacts)) {
     if (!/^(a5-foundation|a5CLI)-[A-Za-z0-9.-]+[.]tar[.]gz$/.test(name))
       throw new Error("Unexpected default package filename");
@@ -78,6 +79,8 @@ await verifyDefaults();
 let targetTest = null;
 try { await access(join(scriptsPath(), "target-test.json")); targetTest = true; } catch {}
 function scriptsPath() { return join(root, "workbench"); }
+let hasPreviewConfig=false;try {await access(join(root,"workbench/phase-b-preview.json"));hasPreviewConfig=true;}catch{}
+if ((hasPreviewConfig||signedPreviewPolicy)&&!targetTest)throw new Error("Phase B policy requires a signed test candidate");
 if (signedTargetPolicy && !targetTest) throw new Error("Signed TARGET TEST policy exists but its config is missing");
 if (targetTest && !signedTargetPolicy) throw new Error("Target-test config is not bound to the signed default packages");
 if (targetTest) {
@@ -93,6 +96,7 @@ if (targetTest) {
     child.on("error",rejectGate);child.on("close",code=>code?rejectGate(new Error(err||"Invalid target-test confirmation")):resolveGate(JSON.parse(out)));
   });
   if (!isDeepStrictEqual(validated.policy,signedTargetPolicy)) throw new Error("Target-test signed policies differ");
+  if (!isDeepStrictEqual(validated.preview_policy,signedPreviewPolicy)) throw new Error("Phase B signed policies differ");
   targetTest=validated.policy;
 }
 
@@ -299,7 +303,7 @@ const server = createServer(async (req, res) => {
       action === "prepare" ? await prepBridge("status") :
       prepareRoute ? await prepareAction(prepareName, await readJson(req)) :
       await bridge(action, ["plan", "apply", "engineering", "native-log"].includes(action) ? await readJson(req) : undefined);
-    return respond(200, action === "state" && targetTest ? {...result,targetTest} : result);
+    return respond(200, action === "state" && targetTest ? {...result,targetTest,previewPolicy:signedPreviewPolicy,previewSessionActive:false} : result);
   } catch (error) {
     return respond(400, { error: error.message });
   } finally {

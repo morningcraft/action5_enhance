@@ -56,7 +56,9 @@ class Workbench:
             raise ValueError('Archive changed after signature verification')
         if self.target:
             info=metadata(filename)
-            if info['id'] not in OPTIONAL or info['version']!='0.5.1':raise ValueError('Phase A imports only the two signed optional 0.5.1 four-package members')
+            from target_gate import cohort_for
+            expected=cohort_for(self.target[0])
+            if info['id'] not in OPTIONAL or info['version']!=expected.get(info['id']):raise ValueError('Phase A imports only the signed optional members of this candidate cohort')
         try:info=metadata(filename)
         except ValueError:
             return self.import_native(filename,trusted_sha,signature)
@@ -183,6 +185,11 @@ class Workbench:
             raise ValueError('Select at least one known package')
         live=self.state()
         if live['pending']:
+            if not isinstance(self.device,FixtureDevice):
+                cached=self.available()
+                staging=tuple(cached[k][1] for k in selected if k in cached) if action=='install' else ()
+                gate=self.device.storage_plan(action,staging,selected,before=live['installed'])
+                raise RuntimeError(self.device._storage_error(gate))
             raise RuntimeError('An interrupted operation needs recovery')
         baseline=live['installed']
         proposed=dict(baseline)
@@ -195,7 +202,7 @@ class Workbench:
             def number(v):return tuple(map(int,v.split('.')))
             foundation=number(proposed.get('foundation','0.0.0'))
             needs05=any(key!='foundation' and number(proposed[key])>=(0,5,0) for key in selected)
-            minimum=(0,5,1) if any(key!='foundation' and number(proposed[key])>=(0,5,1) for key in selected) else (0,5,0) if needs05 else (0,4,2) if 'devtools-ui' in proposed else (0,4,1) if 'photo-enhance' in proposed else (0,4,0)
+            minimum=(0,5,2) if any(key!='foundation' and number(proposed[key])>=(0,5,2) for key in selected) else (0,5,1) if any(key!='foundation' and number(proposed[key])>=(0,5,1) for key in selected) else (0,5,0) if needs05 else (0,4,2) if 'devtools-ui' in proposed else (0,4,1) if 'photo-enhance' in proposed else (0,4,0)
             if foundation<minimum:
                 if 'foundation' not in selected:selected.insert(0,'foundation')
                 proposed['foundation']=available['foundation'][0]['version'];foundation=number(proposed['foundation'])
@@ -230,17 +237,24 @@ class Workbench:
         if action=='rollback':
             details['history']=rollback['history']
         if self.target:
-            from target_gate import COHORT,LEGACY
-            expected=COHORT if action=='install' else LEGACY
+            from target_gate import cohort_for,LEGACY
+            expected=cohort_for(self.target[0]) if action=='install' else LEGACY
             if proposed!=expected:raise ValueError('Phase A plan must produce the exact new 0.5.1 or M6 rollback cohort')
-        token=hashlib.sha256(json_bytes(details)).hexdigest()
+        archives=tuple(available[key][1] for key in selected) if action=='install' else ()
+        if not isinstance(self.device,FixtureDevice):
+            storage=self.device.storage_plan(action,archives,selected,before=live['installed'])
+            details['storage']=storage
+            if not storage['ok']:raise RuntimeError(self.device._storage_error(storage))
+        token_details={k:v for k,v in details.items() if k!='storage'}
+        if 'storage' in details:token_details['storage_required']={k:details['storage'][k] for k in ('required_bytes','required_inodes')}
+        token=hashlib.sha256(json_bytes(token_details)).hexdigest()
         archives=tuple(available[key][1] for key in selected) if action=='install' else ()
         return {**details,'token':token},archives
 
     def apply(self, request):
         if self.target and not isinstance(self.device,FixtureDevice):
             from target_gate import validate_device_info
-            validate_device_info(self.device.target_test_info(),self.device.camera)
+            validate_device_info(self.device.target_test_info(),self.device.camera,cohort=self.target[0].get('cohort'))
         plan,archives=self.plan(request['action'],request['packages'])
         if plan['token']!=request.get('token'):
             raise RuntimeError('Package plan changed; review and confirm again')
@@ -269,7 +283,7 @@ def command(args):
         import subprocess
         launcher=int(subprocess.check_output(['ps','-o','ppid=','-p',str(os.getppid())],text=True).strip())
         if args.confirmation_parent!=launcher:raise ValueError('invalid target-test launcher process chain')
-        validate_receipt(args.operator_confirmation,policy[1],args.camera.upper(),launcher,max_age=7200)
+        validate_receipt(args.operator_confirmation,policy[1],args.camera.upper(),launcher,max_age=7200,cohort=policy[0].get('cohort'))
     if args.fixture:
         device=FixtureDevice(args.fixture)
     else:

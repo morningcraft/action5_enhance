@@ -16,7 +16,7 @@ await mkdir(bundles, { recursive: true });
 await mkdir(imports, { recursive: true });
 
 for (const name of [
-  "workbench/local-server.mjs", "workbench/package_bridge.py", "workbench/device_host.py",
+  "workbench/local-server.mjs", "workbench/storage_gate.py", "workbench/package_bridge.py", "workbench/device_host.py",
   "workbench/web/app.js", "workbench/web/index.html", "workbench/web/style.css",
   "workbench/Start.command", "workbench/Start-Offline.command", "workbench/QUICKSTART.md",
   "foundation/host/camera_lifecycle.py", "foundation/host/device_services.py",

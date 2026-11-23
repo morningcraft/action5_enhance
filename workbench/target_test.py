@@ -14,14 +14,15 @@ from target_gate import (BANNER,CONFIRMATION,COHORT,read_config,validate_device_
 from candidate_policy import TARGET_PHASE
 
 
-def operator_flow(prompt,show,read_device):
-    show(BANNER+'\nPhase A：仅实验机四包0.5.1迁移/回滚；ADAPTERS DISABLED。')
-    show('请先在离线预览中审查方案。仅在确认这是实验机、已完成备份、允许写入四包0.5.1且native/adapters均关闭时继续；不是stock/reference/首发机。')
-    if prompt('输入 '+CONFIRMATION+' 确认，其他输入取消：').strip()!=CONFIRMATION:return None
+def operator_flow(prompt,show,read_device,cohort=None):
+    version=(cohort or COHORT)['foundation'];confirmation='TEST-'+version+'-OFF'
+    show(BANNER+'\nPhase A：仅实验机四包迁移/回滚；ADAPTERS DISABLED。')
+    show('请先在离线预览中审查方案。仅在确认这是实验机、已完成备份、允许写入本批完整四包且native/adapters均关闭时继续；不是stock/reference/首发机。')
+    if prompt('输入 '+confirmation+' 确认，其他输入取消：').strip()!=confirmation:return None
     camera=prompt('输入实验机八位机身标识（不是ADB占位序列号）：').strip().upper()
     import re
     if not re.fullmatch('[A-F0-9]{8}',camera):return None
-    info=validate_device_info(read_device(camera),camera)  # Read-only and only after the explicit scope confirmation.
+    info=validate_device_info(read_device(camera),camera,cohort)  # Read-only and only after the explicit scope confirmation.
     show('目标信息（只读）：\n'+json.dumps(info,ensure_ascii=False,sort_keys=True,indent=2))
     if prompt('核对实验机与备份后，再输入同一八位标识进入计划页（不会自动安装）：').strip().upper()!=camera:return None
     return camera,info
@@ -40,14 +41,14 @@ def main():
     preview=subprocess.Popen(['sh',str(ROOT/'workbench/Start-Offline.command')],cwd=ROOT,stdin=subprocess.DEVNULL)
     camera_server=None
     try:
-        try:result=operator_flow(input,lambda text:print(text,flush=True),device_info)
+        try:result=operator_flow(input,lambda text:print(text,flush=True),device_info,loaded[0].get('cohort'))
         except EOFError:result=None
         if result is None:print('已取消；没有进入相机模式或提交设备写入。');return 2
         camera,info=result
         with tempfile.TemporaryDirectory(prefix='a5-target-confirm-') as directory:
             receipt=Path(directory)/'operator.json'
             doc={'schema':1,'phase':TARGET_PHASE,'camera_id':camera,'config_sha256':loaded[1],
-                 'confirmation':CONFIRMATION,'backup_confirmed':True,'launcher_pid':os.getpid(),
+                 'confirmation':'TEST-'+loaded[0].get('cohort',COHORT)['foundation']+'-OFF','backup_confirmed':True,'launcher_pid':os.getpid(),
                  'created_at':int(time.time()),'nonce':uuid.uuid4().hex,'device':info}
             fd=os.open(receipt,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,'w') as out:json.dump(doc,out);out.flush();os.fsync(out.fileno())

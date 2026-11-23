@@ -58,7 +58,7 @@ def check_dependencies(packages):
     for capability, minimum in (('a5CLI', (0, 4, 0)), ('photo-enhance', (0, 4, 1)), ('devtools-ui', (0, 4, 2))):
         if capability not in packages:continue
         generation=tuple(map(int,packages[capability]['version'].split('.')))
-        lower,upper=((0,5,1),(0,6,0)) if generation>=(0,5,1) else ((0,5,0),(0,6,0)) if generation>=(0,5,0) else (minimum,(0,5,0))
+        lower,upper=((0,5,2),(0,6,0)) if generation>=(0,5,2) else ((0,5,1),(0,6,0)) if generation>=(0,5,1) else ((0,5,0),(0,6,0)) if generation>=(0,5,0) else (minimum,(0,5,0))
         if not lower <= version < upper:
             raise ValueError(f'{capability} requires Foundation >={".".join(map(str,lower))},<{".".join(map(str,upper))}')
 
@@ -68,6 +68,7 @@ def check_dependencies(packages):
 
 
 def check_external_dependents(root,packages):
+    if any(os.path.lexists(root/'run/a5-2x/sdk'/name) for name in ('preview-session.enabled','preview-session.sock')):raise RuntimeError('close the signed preview test session before four-package changes')
     if os.path.lexists(root/BASE/'native-journal/pending'):raise RuntimeError('recover the pending native transaction before four-package changes')
     native=root/BASE/'native-capabilities.json'
     foundation=packages.get('foundation',{}).get('version','0.0.0')

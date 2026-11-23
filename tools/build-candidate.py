@@ -4,14 +4,14 @@ import argparse, csv, hashlib, json, os, plistlib, shutil, subprocess, sys, tarf
 from pathlib import Path
 from audit_candidate import known_elf, scan
 from signing_identity import validate_descriptor, strict_json
-from candidate_policy import make_target_config, validate_release_policy, validate_target_version
+from candidate_policy import make_phase_b_policy, make_target_config, validate_phase_b_policy, validate_release_policy, validate_target_version
 
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'foundation/host'))
 from packages import PROFILE, load_archive
 
 EXCLUDE={'CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
 DOCUMENTS=('LICENSE','NOTICE.md','THIRD_PARTY.md','RIGHTS_REVIEW.md','REPRODUCE.md','LICENSES/GPL-3.0-or-later.txt','LICENSES/CC-BY-SA-4.0.txt','REUSE.toml','third_party/ZIG-LICENSE.txt','third_party/MUSL-COPYRIGHT.txt','release/SIGNING.md','release/ROLLBACK_PLAN.md')
-CORE_HOST=('workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/web/app.js','workbench/web/index.html','workbench/web/style.css','workbench/Start-Offline.command','workbench/Start.command','foundation/host/camera_lifecycle.py','foundation/host/device_services.py','foundation/host/warm_reload.py','workbench/runtime/warm_launch.py','foundation/host/file_transaction.py','foundation/host/lifecycle.py','foundation/host/packages.py','foundation/host/workbench_device.py','foundation/runtime/profile.json','foundation/prep/bridge.py','foundation/prep/edl.py','foundation/prep/images.py','foundation/prep/prepare.py','foundation/prep/restore.py','foundation/prep/usb_devices.py','foundation/prep/README.md','tools/lifecycle.py','tools/adb_transport.py')
+CORE_HOST=('workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/storage_gate.py','workbench/web/app.js','workbench/web/index.html','workbench/web/style.css','workbench/Start-Offline.command','workbench/Start.command','foundation/host/camera_lifecycle.py','foundation/host/device_services.py','foundation/host/warm_reload.py','workbench/runtime/warm_launch.py','foundation/host/file_transaction.py','foundation/host/lifecycle.py','foundation/host/packages.py','foundation/host/workbench_device.py','foundation/runtime/profile.json','foundation/prep/bridge.py','foundation/prep/edl.py','foundation/prep/images.py','foundation/prep/prepare.py','foundation/prep/restore.py','foundation/prep/usb_devices.py','foundation/prep/README.md','tools/lifecycle.py','tools/adb_transport.py')
 TARGET_HOST=('workbench/target_test.py','workbench/target_gate.py','tools/candidate_policy.py')
 NATIVE_TOOLS={'tools/a5ext','tools/build-capability-runtime.py','tools/verify-capability.mjs'}
 
@@ -36,7 +36,9 @@ def source_files():
     return sorted(names),{r['file']:r for r in rows}
 def host_files(allowed):
     wanted=set(CORE_HOST)
-    wanted.update(name for name in allowed if name.startswith('foundation/sdk/') or name.startswith('foundation/runtime/capability_') or name in NATIVE_TOOLS)
+    # Keep newly allowlisted Foundation-owned runtime/session modules in the
+    # source snapshot without making the candidate assembler guess their names.
+    wanted.update(name for name in allowed if name.startswith('foundation/sdk/') or name.startswith('foundation/runtime/') or name in NATIVE_TOOLS)
     return sorted(n for n in wanted if n in allowed and (ROOT/n).is_file())
 def target_notice(content):
     return ('# TARGET TEST / NOT FOR PUBLICATION\n\n此包仅供已授权实验机 Phase A 四包迁移与回滚测试；签名仅证明来源和完整性，不代表硬件验收或发布许可。\n\n'+content)
@@ -103,7 +105,7 @@ def registered_elfs(archive_file, label):
     return result
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--zig',default='zig'); p.add_argument('--packages',type=Path,required=True); p.add_argument('--output',type=Path,required=True); p.add_argument('--version',default='1.1.0-rc.1'); p.add_argument('--target-test',action='store_true'); p.add_argument('--baseline',type=Path,default=ROOT/'release/native-sdk-baseline-0.5.1.json'); p.add_argument('--signing-private-key',type=Path); p.add_argument('--signing-public-key',type=Path); p.add_argument('--signing-identity',type=Path); p.add_argument('--ephemeral-review',action='store_true'); p.add_argument('--allow-dirty-review',action='store_true'); p.add_argument('--native-package',type=Path); p.add_argument('--native-signature',type=Path); p.add_argument('--rollback-baseline',type=Path); p.add_argument('--rollback-public-key',type=Path); a=p.parse_args(); output=a.output.absolute()
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--zig',default='zig'); p.add_argument('--packages',type=Path,required=True); p.add_argument('--output',type=Path,required=True); p.add_argument('--version',default='1.1.0-rc.1'); p.add_argument('--target-test',action='store_true'); p.add_argument('--phase-b-preview',action='store_true'); p.add_argument('--baseline',type=Path); p.add_argument('--signing-private-key',type=Path); p.add_argument('--signing-public-key',type=Path); p.add_argument('--signing-identity',type=Path); p.add_argument('--ephemeral-review',action='store_true'); p.add_argument('--allow-dirty-review',action='store_true'); p.add_argument('--native-package',type=Path); p.add_argument('--native-signature',type=Path); p.add_argument('--rollback-baseline',type=Path); p.add_argument('--rollback-public-key',type=Path); a=p.parse_args(); output=a.output.absolute()
     if output.exists(): raise ValueError('choose a new candidate output directory')
     import re
     if a.target_test:
@@ -115,6 +117,25 @@ def main():
     if not a.ephemeral_review and not all(formal): raise ValueError('formal candidates require --signing-private-key, --signing-public-key, and --signing-identity')
     if a.allow_dirty_review and not a.ephemeral_review: raise ValueError('--allow-dirty-review requires --ephemeral-review')
     if a.native_signature and not a.native_package: raise ValueError('--native-signature requires --native-package')
+    if a.phase_b_preview:
+        if not a.target_test or a.version != '1.1.0-target.2': raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2')
+        if not a.native_package: raise ValueError('--phase-b-preview requires --native-package')
+        native_input=a.native_package.resolve(strict=True)
+        if native_input.suffixes[-2:]!=['.tar','.gz']: raise ValueError('native package must be a .tar.gz archive')
+        sys.path.insert(0,str(ROOT/'foundation/runtime'))
+        from capability_manifest import archive_bytes
+        native_manifest,_=archive_bytes(native_input.read_bytes(),False)
+        if native_manifest.get('id')!='sdk-example-preview-marker' or native_manifest.get('version')!='0.1.0':
+            raise ValueError('--phase-b-preview requires sdk-example-preview-marker 0.1.0')
+        phase_b_policy=make_phase_b_policy(a.version,PROFILE,digest(native_input))
+        validate_phase_b_policy(phase_b_policy)
+    else:
+        phase_b_policy=None
+    if a.target_test and a.version == '1.1.0-target.2' and phase_b_policy is None:
+        raise ValueError('1.1.0-target.2 requires --phase-b-preview and its native preview package')
+    target_two_or_later=a.target_test and int(a.version.rsplit('.',1)[1]) >= 2
+    if a.baseline is None:
+        a.baseline=ROOT/('release/native-sdk-baseline-0.5.2.json' if target_two_or_later else 'release/native-sdk-baseline-0.5.1.json')
     if bool(a.rollback_baseline)!=bool(a.rollback_public_key): raise ValueError('--rollback-baseline and --rollback-public-key must be supplied together')
     if not a.baseline.is_file(): raise ValueError('baseline file is required: '+str(a.baseline))
     baseline=json.loads(a.baseline.read_bytes()); package_build=json.loads((a.packages/'build.json').read_bytes())
@@ -136,16 +157,18 @@ def main():
         elves=known_elf(a.packages); elves[digest(warm)]={'package':'installer-runtime','member':warm.name,**inventory(warm.read_bytes())}
         workbench=temp/'Action5-Workbench'; optional=temp/'Optional-capabilities'; optional.mkdir(); bundle=workbench/'dist/workbench-acceptance'; bundle.mkdir(parents=True); defaults={}; packages=[]
         expected={'foundation','a5CLI','photo-enhance','devtools-ui'}
+        expected_cohort_version='0.5.2' if target_two_or_later else '0.5.1'
         for name,sha in sorted(baseline['artifacts'].items()):
             if '/' in name or digest(a.packages/name)!=sha: raise ValueError('camera package digest differs')
             doc,_=load_archive(a.packages/name)
-            if doc['id'] not in expected or doc['version']!='0.5.1': raise ValueError('SD4 candidate requires four 0.5.1 packages')
+            if doc['id'] not in expected or doc['version']!=expected_cohort_version: raise ValueError('candidate requires the exact four-package '+expected_cohort_version+' cohort')
             target=output/name; shutil.copyfile(a.packages/name,target); sig=output/(name+'.sig'); sign(private,target,sig); dest=bundle if doc['id'] in ('foundation','a5CLI') else optional; shutil.copyfile(target,dest/name); shutil.copyfile(sig,dest/sig.name)
             if dest==bundle: defaults[name]=sha
             packages.append({'id':doc['id'],'version':doc['version'],'archive':name,'sha256':sha})
         if {row['id'] for row in packages}!=expected: raise ValueError('baseline must contain exactly four packages')
         default_build={**baseline,'artifacts':defaults}
         if target_config: default_build['target_test_policy']=target_config
+        if phase_b_policy: default_build['phase_b_policy']=phase_b_policy
         write(bundle/'build.json',encode(default_build)); sign(private,bundle/'build.json',bundle/'build.json.sig')
         names,allowlist=source_files()
         required_host=set(TARGET_HOST) if a.target_test else set()
@@ -159,6 +182,8 @@ def main():
         for folder in (workbench/'workbench',optional): write(folder/'release-public.pem',public.read_bytes()); write(folder/'review-public.pem',public.read_bytes())
         if a.target_test:
             write(workbench/'workbench/target-test.json',encode(target_config)); sign(private,workbench/'workbench/target-test.json',workbench/'workbench/target-test.json.sig')
+            if phase_b_policy:
+                write(workbench/'workbench/phase-b-preview.json',encode(phase_b_policy)); sign(private,workbench/'workbench/phase-b-preview.json',workbench/'workbench/phase-b-preview.json.sig')
             launch='#!/bin/sh\nset -eu\ncd "$(dirname "$0")/.."\nexec python3 -I -B workbench/target_test.py\n'; write(workbench/'workbench/Start-Camera.command',launch)
             html=(workbench/'workbench/web/index.html').read_text(); html=re.sub(r'<small>[^<]*</small>','<small>'+a.version+'</small>',html,count=1); marker='<header class="topbar">'
             if marker not in html: raise ValueError('target-test banner insertion point is missing')
@@ -202,6 +227,7 @@ def main():
         manifest={'schema':1,'channel':'local-candidate','workbench':a.version,'profile':PROFILE,'packages':packages,'signing':signing,'source_revision':revision,'source_tree_sha256':tree_hash,'public_key_spki_sha256':key_hash,'macos_signing':{'developer_id':'not-performed','notarization':'not-performed'},'activation_policy':{'target_adapters':'disabled','hardware_acceptance':'not-performed','default_launcher':'offline-preview'},'artifacts':{x.name:{'sha256':digest(x),'bytes':x.stat().st_size} for x in sorted(output.iterdir()) if x.is_file()}}
         if a.target_test:
             manifest.update(make_target_config(a.version,PROFILE)); validate_release_policy(manifest)
+        if phase_b_policy: manifest['phase_b_policy']=phase_b_policy
         if identity: manifest['identity']={**identity,'metadata_file':'release-identity.json','metadata_sha256':digest(output/'release-identity.json')}
         if native: manifest['native_package']=native
         if rollback: manifest['rollback']={'artifact':f'Action5-rollback-{a.version}.zip','plan':'rollback-plan.json','baseline_release_sha256':rollback['rollback_baseline_release_sha256'],'public_key_spki_sha256':rollback['rollback_public_key_spki_sha256'],'hardware_validated':False}

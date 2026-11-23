@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -20,14 +21,15 @@
 #include <unistd.h>
 #define SDK_LIMIT (16u*1024u*1024u)
 #ifndef A5_SDK_HINT
-#define A5_SDK_HINT "/run/a5-2x/sdk/adapters.enabled"
+#define A5_SDK_HINT "/run/a5-2x/sdk/preview-session.enabled"
 #endif
 #ifndef A5_SDK_LIBRARY
 #define A5_SDK_LIBRARY "/data/local/a5-2x/foundation/liba5_foundation_slots.so"
 #endif
 #ifndef A5_SDK_SOCKET
-#define A5_SDK_SOCKET "/run/a5-2x/sdk/native.sock"
+#define A5_SDK_SOCKET "/run/a5-2x/sdk/preview-session.sock"
 #endif
+static uint64_t preview_deadline;
 static struct {
  void *library; A5FoundationSession *session;
  A5FoundationSession *(*open)(const char*);void (*close)(A5FoundationSession*);
@@ -39,8 +41,25 @@ static pthread_mutex_t sdk_lock=PTHREAD_MUTEX_INITIALIZER;
 static uint64_t now_ns(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (uint64_t)t.tv_sec*1000000000ULL+t.tv_nsec;}
 static int enabled_hint(void){
  int fd=open(A5_SDK_HINT,O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);if(fd<0)return 0;
- struct stat st;char value[2];int ok=!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_uid==geteuid()&&(st.st_mode&0777)==0600&&st.st_size==2&&read(fd,value,2)==2&&!memcmp(value,"1\n",2);close(fd);return ok;
+ struct stat st;char value[256]={0};
+ int valid=!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_uid==geteuid()&&(st.st_mode&0777)==0600&&st.st_size>0&&st.st_size<(off_t)sizeof(value);
+ if(valid)valid=read(fd,value,(size_t)st.st_size)==st.st_size;close(fd);if(!valid)return 0;
+#ifdef A5_SDK_ALL_SLOTS_TEST_ONLY
+ /* Compiled ONLY by host fixture tests, never by the package build. */
+ if(st.st_size==2&&!memcmp(value,"1\n",2)){preview_deadline=UINT64_MAX;return 1;}
+#endif
+ char boot[64]={0},hash[65]={0},extra=0;long long expires=0;
+ if(sscanf(value,"A5PREVIEW1 %63s %lld %64s %c",boot,&expires,hash,&extra)!=3||strlen(hash)!=64)return 0;
+ for(unsigned i=0;i<64;i++)if(!((hash[i]>='a'&&hash[i]<='f')||(hash[i]>='0'&&hash[i]<='9')))return 0;
+#ifndef A5_SDK_BOOT_FILE
+#define A5_SDK_BOOT_FILE "/proc/sys/kernel/random/boot_id"
+#endif
+ int bid=open(A5_SDK_BOOT_FILE,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(bid<0)return 0;
+ char actual[64]={0};ssize_t n=read(bid,actual,63);close(bid);if(n<=0)return 0;actual[strcspn(actual,"\r\n")]=0;
+ time_t now=time(NULL);if(strcmp(actual,boot)||expires<=now||expires-now>300)return 0;
+ preview_deadline=now_ns()+(uint64_t)(expires-now)*1000000000ULL;return 1;
 }
+
 int a5_sdk_control_rebind(void){
  if(!enabled_hint())return A5_ENOSYS;
  pthread_mutex_lock(&sdk_lock);sdk.ready=0;
@@ -70,14 +89,19 @@ __attribute__((destructor)) static void sdk_release(void){
 }
 
 void a5_sdk_display_copy(uint8_t *data,size_t size,unsigned width,unsigned height,unsigned display){
- if(!sdk.ready||!data||size>SDK_LIMIT||pthread_mutex_trylock(&sdk_lock))return;
+ if(!sdk.ready||now_ns()>=preview_deadline||!data||size>SDK_LIMIT||pthread_mutex_trylock(&sdk_lock))return;
  A5AdapterFrame frame={1,A5_ADAPTER_ROLE_DISPLAY_COPY,display,A5_ADAPTER_STATE_LIVE,width,height,A5_PIXEL_RGBA,data,size,(size_t)width*4};
  A5AdapterResult result={0};
  if(!sdk.preview(sdk.session,&frame,sdk.scratch,SDK_LIMIT,&result)&&result.applied&&result.size==size&&result.data==sdk.scratch)memcpy(data,sdk.scratch,size);
  pthread_mutex_unlock(&sdk_lock);
 }
+#ifdef A5_SDK_ALL_SLOTS_TEST_ONLY
 static void release_sdk_buffer(void *data,void *unused){(void)unused;void(*unref)(void*)=dlsym(RTLD_DEFAULT,"gst_buffer_unref");if(unref)unref(data);}
+#endif
 void *a5_sdk_jpeg_packet(void *sample,void *original){
+#ifndef A5_SDK_ALL_SLOTS_TEST_ONLY
+ (void)sample;return original; /* Phase B v1 cannot enable JPEG, even with a forged legacy hint. */
+#else
  if(!sdk.ready||!original||pthread_mutex_trylock(&sdk_lock))return original;
  uint64_t deadline=now_ns()+80000000ULL;
  void *result=original;void *replacement=NULL;uint8_t *packed=NULL;size_t count=0;
@@ -114,4 +138,5 @@ void *a5_sdk_jpeg_packet(void *sample,void *original){
  if(now_ns()<deadline)result=replacement;
  replacement=NULL; /* sample owns the weak-ref cleanup, including a late rejection */
  done:if(replacement&&unref)unref(replacement);free(packed);pthread_mutex_unlock(&sdk_lock);return result;
+#endif
 }

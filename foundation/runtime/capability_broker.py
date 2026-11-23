@@ -32,9 +32,11 @@ def exact(conn,size):
 
 
 class SlotBroker:
-    def __init__(self,manager):
+    def __init__(self,manager,*,path=None,allowed_bits=None):
         self.manager=manager;self.root=manager.root;self.socket=None;self.lockfd=None
-        self.path=self.root/'run/a5-2x/sdk/native.sock'
+        self.path=Path(path) if path is not None else self.root/'run/a5-2x/sdk/native.sock'
+        if not self.path.is_relative_to(self.root/'run/a5-2x/sdk'):raise ValueError('broker path outside Foundation runtime')
+        self.allowed_bits=frozenset(allowed_bits) if allowed_bits is not None else frozenset(NAMES)
         self.bound=None;self.stop=threading.Event();self.clients=set();self.handlers=set();self.guard=threading.Lock();self.thread=None
 
     def start(self):
@@ -100,7 +102,7 @@ class SlotBroker:
                 raw=exact(conn,MESSAGE.size)
                 if raw is None:return
                 magic,abi,bit,w,h,fmt,mode,size,capacity,names,meta=MESSAGE.unpack(raw)
-                if magic!=0x41355332 or abi!=1 or bit not in NAMES or size+names+meta>MAX_BYTES or capacity>MAX_BYTES or names>64 or meta>16384:
+                if magic!=0x41355332 or abi!=1 or bit not in NAMES or bit not in self.allowed_bits or size+names+meta>MAX_BYTES or capacity>MAX_BYTES or names>64 or meta>16384:
                     return
                 source=maps[0][:size];name=maps[0][size:size+names].decode('utf-8','strict')
                 metadata=maps[0][size+names:size+names+meta].decode('utf-8','strict')

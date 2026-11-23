@@ -36,8 +36,10 @@ FOUNDATION_050 = {
     )},
     f'{UNITS}/a5-native-slots.service': 0o644,
 }
-FOUNDATION = {**FOUNDATION_050, **{f'{BASE}/foundation/{name}':0o644 for name in (
+FOUNDATION_051 = {**FOUNDATION_050, **{f'{BASE}/foundation/{name}':0o644 for name in (
     'capability_gui.py','capability_command.py','native-adapters.json')}}
+
+FOUNDATION={**FOUNDATION_051,**{f'{BASE}/foundation/{name}':0o644 for name in ('capability_renderer.py','preview_session.py','release-policy-public.pem')}}
 
 CLI = {
     f'{BASE}/a5CLI/{name}': mode for name, mode in {
@@ -97,6 +99,8 @@ def layout_for(package, version):
         return FOUNDATION_LEGACY
     if version == (0,5,0):
         return FOUNDATION_050
+    if version == (0,5,1):
+        return FOUNDATION_051
     if version < (0, 6, 0):
         return FOUNDATION
     raise ValueError('unsupported Foundation layout version')
@@ -110,6 +114,7 @@ def requires_for(package, version):
         return LEGACY_REQUIRES[package]
     if version == (0,5,0):
         return {} if package=='foundation' else {'foundation':'>=0.5.0,<0.6.0'}
+    if version >= (0,5,2) and version < (0,6,0):return {} if package=='foundation' else {'foundation':'>=0.5.2,<0.6.0'}
     if version < (0, 6, 0):
         return REQUIRES[package]
     raise ValueError('unsupported package dependency version')

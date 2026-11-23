@@ -236,6 +236,7 @@ for (const action of ["install", "uninstall", "rollback"]) {
       const version = plan.after[id] || plan.before[id];
       return make("li", {}, `${type} ${packageName(id)} ${version}`);
     });
+    if (plan.storage) details.push(make("li", {}, `/data 余量 ${plan.storage.free_bytes} bytes；本次安全需求 ${plan.storage.required_bytes} bytes；inode ${plan.storage.free_inodes}/${plan.storage.required_inodes}；pending=${plan.storage.pending}`));
     $("plan").replaceChildren(...details);
     $("review").showModal();
     return "";

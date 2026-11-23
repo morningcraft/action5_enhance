@@ -105,7 +105,7 @@ class SD4BridgeTests(unittest.TestCase):
         gate=self.root/'sdk-hint';put(gate,b'1\n')
         target=self.root/'photo-bridge.dylib'
         args=[*host_compiler(),'-shared','-fPIC','-O2','-I',str(ROOT/'foundation/sdk/include'),'-I',str(ROOT/'capabilities/photo-enhance/yuv_photo_runtime'),
-              '-DA5_SDK_HINT='+json.dumps(str(gate)), '-DA5_SDK_LIBRARY='+json.dumps(str(self.__class__.client_library)),
+              '-DA5_SDK_ALL_SLOTS_TEST_ONLY=1','-DA5_SDK_HINT='+json.dumps(str(gate)), '-DA5_SDK_LIBRARY='+json.dumps(str(self.__class__.client_library)),
               '-DA5_SDK_SOCKET='+json.dumps(str(self.root/'run/a5-2x/sdk/native.sock')),
               str(ROOT/'capabilities/photo-enhance/standalone_2x/sdk_bridge.c'),str(ROOT/'capabilities/photo-enhance/yuv_photo_runtime/jpeg_packet.c'),'-pthread','-o',str(target)]
         subprocess.run(args,check=True,capture_output=True)
@@ -186,7 +186,7 @@ unsigned mock_metadata(void){return meta;}unsigned mock_flags(void){return flags
             put(project/'capability.json',canonical({'id':'sdk-packet-copy','version':version,'kind':'native-capability','api':'a5-capability-sdk/v1','abi':1,'slots':['jpeg-return'],'library':'liba5_cap_copy.so','entry':'copy.c'}))
             self.host.change('install','sdk-packet-copy',*self.signed_project(project))
         plugin('0.1.0');gate=self.root/'packet-hint';put(gate,b'1\n');target=self.root/'packet-bridge.dylib'
-        subprocess.run([*host_compiler(),'-shared','-fPIC','-O2','-I',str(ROOT/'foundation/sdk/include'),'-I',str(ROOT/'capabilities/photo-enhance/yuv_photo_runtime'),'-DA5_SDK_HINT='+json.dumps(str(gate)),'-DA5_SDK_LIBRARY='+json.dumps(str(self.__class__.client_library)),'-DA5_SDK_SOCKET='+json.dumps(str(self.root/'run/a5-2x/sdk/native.sock')),str(ROOT/'capabilities/photo-enhance/standalone_2x/sdk_bridge.c'),str(ROOT/'capabilities/photo-enhance/yuv_photo_runtime/jpeg_packet.c'),'-pthread','-o',str(target)],check=True,capture_output=True)
+        subprocess.run([*host_compiler(),'-shared','-fPIC','-O2','-I',str(ROOT/'foundation/sdk/include'),'-I',str(ROOT/'capabilities/photo-enhance/yuv_photo_runtime'),'-DA5_SDK_ALL_SLOTS_TEST_ONLY=1','-DA5_SDK_HINT='+json.dumps(str(gate)),'-DA5_SDK_LIBRARY='+json.dumps(str(self.__class__.client_library)),'-DA5_SDK_SOCKET='+json.dumps(str(self.root/'run/a5-2x/sdk/native.sock')),str(ROOT/'capabilities/photo-enhance/standalone_2x/sdk_bridge.c'),str(ROOT/'capabilities/photo-enhance/yuv_photo_runtime/jpeg_packet.c'),'-pthread','-o',str(target)],check=True,capture_output=True)
         bridge=C.CDLL(str(target));bridge.a5_sdk_jpeg_packet.argtypes=[C.c_void_p,C.c_void_p];bridge.a5_sdk_jpeg_packet.restype=C.c_void_p
         def call(raw):
             data=(C.c_ubyte*len(raw)).from_buffer_copy(raw);original=Buf(len(raw),data,0)

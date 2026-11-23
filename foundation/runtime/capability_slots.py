@@ -189,7 +189,7 @@ def jpeg_dimensions(data):
 
 
 class SlotManager:
-    def __init__(self, root=Path('/'), *, trusted_keys=(), crypto_library=None, failure_limit=3, startup_seconds=2):
+    def __init__(self, root=Path('/'), *, trusted_keys=(), crypto_library=None, failure_limit=3, startup_seconds=2, preview_approval=None):
         self.root=Path(root).resolve(strict=True);self.fixture=self.root!=Path('/')
         if self.fixture:
             spec=decode(owned(self.root,self.root/'.a5-native-fixture.json',4096,0o600))
@@ -201,6 +201,10 @@ class SlotManager:
         if failure_limit!=3:raise ValueError('ABI 1 failure limit is fixed at three')
         if not 0<startup_seconds<=2:raise ValueError('invalid worker startup limit')
         self.startup_seconds=startup_seconds;self.trusted_keys=tuple(map(Path,trusted_keys));self.crypto_library=crypto_library
+        self.preview_approval=preview_approval
+        if preview_approval is not None:
+            from preview_session import PreviewApproval
+            if not isinstance(preview_approval,PreviewApproval):raise ValueError('signed preview session approval required')
         self.closed=False;self._telemetry_error=None;self.records={};self.executors={};self.enabled=False;self.global_error=None;self.previous={}
         self.gate=threading.Lock();self.ready=threading.Event();self.loader=None
         if len(self.trusted_keys)>8:raise ValueError('too many native trust anchors')
@@ -270,9 +274,16 @@ class SlotManager:
             raise ValueError('Foundation is not ready for native slots')
         native=self.root/REGISTRY
         state['native']=registry(owned(self.root,native,256*1024,0o600) if os.path.lexists(native) else None,self.fixture)['packages']
+        if self.preview_approval is not None:
+            if numbers<(0,5,2) or state['native'] or not self.preview_approval.active(self.boot):raise ValueError('preview session requires ready 0.5.2, no regular native packages and a live boot-bound approval')
+            manifest=self.preview_approval.manifest
+            state['native']={manifest['id']:{'manifest':manifest,'archive_sha256':self.preview_approval.archive_sha256,'key_sha256':'0'*64}}
         return state,True
 
     def _approved(self, package, doc, registration):
+        if self.preview_approval is not None:
+            if not self.preview_approval.active(self.boot) or doc!=self.preview_approval.manifest:raise ValueError('preview approval expired or differs')
+            return self.preview_approval.payload,self.preview_approval.archive_sha256
         validate(doc,self.fixture)
         if package!=doc['id']:raise ValueError('native registry identity differs')
         folder=self.root/BASE/package
@@ -385,6 +396,7 @@ class SlotManager:
             original=copy.deepcopy(request.get('stock',{'abi':1,'x':0,'y':0,'width':request.get('width'),'height':request.get('height')}))
         if slot=='device-command' and isinstance(request,dict):original=copy.deepcopy(request.get('stock_result'))
         def fallback(reason):return {'applied':False,'fallback':True,'reason':reason,'value':original}
+        if self.preview_approval is not None and (slot!='preview-frame' or not self.preview_approval.active(self.boot)):return fallback('preview-only session is inactive or this slot is forbidden')
         if slot not in SLOTS:return fallback('unknown slot')
         if self.closed or not self.ready.is_set() or not self.enabled:return fallback('native runtime not ready or disabled')
         if not self.gate.acquire(False):return fallback('native dispatch busy')

@@ -16,7 +16,7 @@ from file_transaction import File
 RUNTIME = ROOT / 'foundation/runtime'
 CLI_SOURCE = ROOT / 'capabilities/a5CLI'
 PHOTO_SOURCE = ROOT / 'capabilities/photo-enhance'
-VERSIONS = {'foundation': '0.5.1', 'a5CLI': '0.5.1', 'photo-enhance': '0.5.1', 'devtools-ui': '0.5.1'}
+VERSIONS = {'foundation': '0.5.2', 'a5CLI': '0.5.2', 'photo-enhance': '0.5.2', 'devtools-ui': '0.5.2'}
 FOUNDATION_DROPINS = {'qmmf-server': 'qmmf', 'dji_camera3': 'camera', 'gui': 'gui', 'sub_gui': 'subgui'}
 
 
@@ -27,7 +27,7 @@ def payload(layout, sources):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--zig', default='zig')
-    parser.add_argument('--output', type=Path, default=ROOT / 'dist/sdk-sd4')
+    parser.add_argument('--output', type=Path, default=ROOT / 'dist/closeout-packages')
     args = parser.parse_args()
     zig_version = subprocess.check_output([args.zig, 'version'], text=True).strip()
     if zig_version != '0.16.0':
@@ -61,7 +61,7 @@ def main():
             if source == '91-a5-foundation.conf':
                 role = Path(name).parent.name.removesuffix('.service.d')
                 source = f'service-{FOUNDATION_DROPINS[role]}.conf'
-            generated = {gui.name: gui, policy.name: policy, slots.name: slots}
+            generated = {gui.name: gui, policy.name: policy, slots.name: slots,'release-policy-public.pem':ROOT/'release/keys/action5-release-ed25519-v1.pub.pem'}
             files[name] = (generated.get(source, RUNTIME / source)).read_bytes()
         foundation = payload(FOUNDATION, files)
         files = {}

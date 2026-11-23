@@ -187,7 +187,7 @@ h.change(sys.argv[6],'sdk-example-geometry',*sys.argv[7:],after_write=fail)
         with patch.object(self.host.controller,'pause',side_effect=RuntimeError('injected stop refusal')):
             with self.assertRaisesRegex(RuntimeError,'stop refusal'):self.install(files)
         self.assertFalse(self.host.pending.exists());self.assertEqual((self.root/REGISTRY).read_bytes(),prior)
-        archive=self.folder/'cli-update.tar.gz';_,payload=load_archive(next(p for p in self.archives if p.name.startswith('a5CLI-')));build_archive(archive,'a5CLI','0.5.2',payload)
+        archive=self.folder/'cli-update.tar.gz';_,payload=load_archive(next(p for p in self.archives if p.name.startswith('a5CLI-')));build_archive(archive,'a5CLI','0.5.3',payload)
         with patch.object(lifecycle,'pause_native',side_effect=RuntimeError('injected stop refusal')):
             with self.assertRaisesRegex(RuntimeError,'stop refusal'):self.four.change(install=[archive])
         self.assertFalse(self.four.pending.exists());self.preserved()
@@ -197,7 +197,7 @@ h.change(sys.argv[6],'sdk-example-geometry',*sys.argv[7:],after_write=fail)
         self.assertFalse(self.host.pending.exists());self.assertTrue((self.root/TRUST/(key+'.pem')).exists())
 
     def test_four_package_crash_recovers_native_after_stop_and_after_resume(self):
-        self.install();archive=self.folder/'cli-update.tar.gz';_,payload=load_archive(next(p for p in self.archives if p.name.startswith('a5CLI-')));build_archive(archive,'a5CLI','0.5.2',payload)
+        self.install();archive=self.folder/'cli-update.tar.gz';_,payload=load_archive(next(p for p in self.archives if p.name.startswith('a5CLI-')));build_archive(archive,'a5CLI','0.5.3',payload)
         code="""import os,sys
 sys.path.insert(0,sys.argv[1]);from lifecycle import FixtureDevice
 h=FixtureDevice(sys.argv[2])
@@ -248,7 +248,7 @@ h.change(install=[sys.argv[3]],**({'after_write':fail} if sys.argv[4]=='apply' e
         from sdk_device import SDKDevice
         modern=self.folder/'tool.tar.gz';pack_tool(ROOT/'examples/example-health',modern)
         sdk=SDKDevice(self.root,self.root/'.sdk-journal');sdk.change('example-health',modern)
-        self.assertEqual(sdk.run('example-health')['packages']['foundation'],'0.5.1')
+        self.assertEqual(sdk.run('example-health')['packages']['foundation'],'0.5.2')
         sdk.change('example-health')
         doc,payload=load_tool(modern);legacy=describe_tool('example-health','0.1.0',payload,'>=0.4.2,<0.5.0')
         archive=self.folder/'legacy-tool.tar.gz'

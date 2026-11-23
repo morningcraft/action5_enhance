@@ -110,6 +110,9 @@ def verify(root, profile):
         policy=json.loads((root/BASE/'foundation/native-adapters.json').read_bytes())
         if policy!={'schema':1,'profile':profile['id'],'enabled':False,'policy':'offline-only'}:
             raise ValueError('adapter target activation requires a separately accepted policy')
+    if foundation_version >= (0,5,2):
+        required={BASE/'foundation'/name for name in ('capability_renderer.py','preview_session.py','release-policy-public.pem')}
+        if not required<=paths:raise ValueError('Foundation preview-session runtime is not registered')
     return packages
 
 
@@ -129,9 +132,10 @@ def prepare(root, profile):
         (run / name).unlink(missing_ok=True)
     packages = verify(root, profile)
     # Clear any old activation hint; this candidate never enables target adapters.
-    gate=root/RUN/'sdk/adapters.enabled'
-    if os.path.lexists(gate):
-        regular(root,RUN/'sdk/adapters.enabled');gate.unlink()
+    for hint in ('adapters.enabled','preview-session.enabled'):
+        gate=root/RUN/'sdk'/hint
+        if os.path.lexists(gate):
+            regular(root,RUN/'sdk'/hint);gate.unlink()
     if 'a5CLI' in packages or 'photo-enhance' in packages:
         # Preserve the mapped inode on repeated starts in the same boot.
         note = root / NOTIFY
