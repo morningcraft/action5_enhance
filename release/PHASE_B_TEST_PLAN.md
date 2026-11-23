@@ -33,7 +33,7 @@
 - 不能在目标上用裸 CLI、环境变量、手写 hint、改 `native-adapters.json` 绕过；
 - 控制面本身须由 DSH/Codex 审核，不能由测试操作者临时手写脚本冒充。
 
-**在控制面完成前，Phase B 不得开始。** target.5 当前 `Start-Camera.command` 只进入 Phase A；B policy 的存在不是 B 入口。
+**在 target.5 Phase A 和目标兼容性验证前，Phase B 不得开始。** `Start-Camera.command` 只进入 Phase A；`Start-PhaseB.command` 进入已实现的控制面，但本轮未授权目标执行。
 
 ## 2. Phase A 门（先过 target.5 / Foundation 0.5.3，不继承旧结论）
 
