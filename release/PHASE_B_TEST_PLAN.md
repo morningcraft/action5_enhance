@@ -5,6 +5,8 @@
 > 候选已由 `1.1.0-target.2` 更新为 `1.1.0-target.3`（0.5.2 载荷不变，Workbench 修复 policy-derived cohort/容量说明）；target.2 封存不再作为下一步。target.3 已签产物内嵌的旧计划文本不随本文件改动，操作者以本仓 `release/PHASE_B_TEST_PLAN.md` 为准；如需一致发行物，另建新版本，不改写 target.3。
 > 目标：只验证 preview-frame + `sdk-example-preview-marker 0.1.0` 的受限会话、默认 OFF、失败回退和清理；不验证 OEM 页面、JPEG/GUI/command 或正式发布。
 
+> 可信控制器实现合约：`foundation/sdk/PHASE_B_CONTROL_CONTRACT.md`。在 Codex 实现、DSH 复核、target.4 候选就绪前，不开始 Phase B。
+
 ## 1. 前置条件
 
 ### 候选
