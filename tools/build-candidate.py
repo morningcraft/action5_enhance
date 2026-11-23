@@ -9,7 +9,7 @@ from candidate_policy import make_phase_b_policy, make_target_config, validate_p
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'foundation/host'))
 from packages import PROFILE, load_archive
 
-EXCLUDE={'CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
+EXCLUDE={'foundation/sdk/OFFLINE_CLOSEOUT.md','CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
 DOCUMENTS=('LICENSE','NOTICE.md','THIRD_PARTY.md','RIGHTS_REVIEW.md','REPRODUCE.md','LICENSES/GPL-3.0-or-later.txt','LICENSES/CC-BY-SA-4.0.txt','REUSE.toml','third_party/ZIG-LICENSE.txt','third_party/MUSL-COPYRIGHT.txt','release/SIGNING.md','release/ROLLBACK_PLAN.md')
 CORE_HOST=('workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/storage_gate.py','workbench/web/app.js','workbench/web/index.html','workbench/web/style.css','workbench/Start-Offline.command','workbench/Start.command','foundation/host/camera_lifecycle.py','foundation/host/device_services.py','foundation/host/warm_reload.py','workbench/runtime/warm_launch.py','foundation/host/file_transaction.py','foundation/host/lifecycle.py','foundation/host/packages.py','foundation/host/workbench_device.py','foundation/runtime/profile.json','foundation/prep/bridge.py','foundation/prep/edl.py','foundation/prep/images.py','foundation/prep/prepare.py','foundation/prep/restore.py','foundation/prep/usb_devices.py','foundation/prep/README.md','tools/lifecycle.py','tools/adb_transport.py')
 TARGET_HOST=('workbench/target_test.py','workbench/target_gate.py','tools/candidate_policy.py')
