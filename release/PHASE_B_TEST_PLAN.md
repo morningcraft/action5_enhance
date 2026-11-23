@@ -1,6 +1,6 @@
 # PHASE B TEST PLAN / NOT FOR PUBLICATION
 
-> 状态：**草案，未授权执行**。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。当前先做 `1.1.0-target.3` 的 Phase A（0.4→0.5.2→0.4）；Phase B 必须等可信控制面和本计划批准后再单独授权。
+> 状态：**Phase A 已于 2026-11-23 在授权实验机执行并通过；Phase B 仍未授权/未执行**。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。target.3 Phase A 已完成 0.4→0.5.2→0.4；Phase B 必须等可信控制面和本计划批准后再单独授权。
 >
 > 候选已由 `1.1.0-target.2` 更新为 `1.1.0-target.3`（0.5.2 载荷不变，Workbench 修复 policy-derived cohort/容量说明）；target.2 封存不再作为下一步。target.3 已签产物内嵌的旧计划文本不随本文件改动，操作者以本仓 `release/PHASE_B_TEST_PLAN.md` 为准；如需一致发行物，另建新版本，不改写 target.3。
 > 目标：只验证 preview-frame + `sdk-example-preview-marker 0.1.0` 的受限会话、默认 OFF、失败回退和清理；不验证 OEM 页面、JPEG/GUI/command 或正式发布。
