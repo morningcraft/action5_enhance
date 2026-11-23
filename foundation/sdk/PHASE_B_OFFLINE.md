@@ -51,3 +51,10 @@ python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.2 --publ
 | candidate | 新版本/32工件/Source重建/签名/旧回滚链/资源排除 | Lead审阅材料及独立授权PhaseB测试 |
 
 不产出publishable:true或正式1.1.0。DeveloperID/公证/公开仓库/许可终审、release/PHASE_B_TEST_PLAN.md与知识库/发布说明由DSH/Lead负责；本轮不越区代写。实现说明和Codex回执提供后续合并材料，不能作为Phase B硬件通过。
+
+
+## 本地收口结果
+
+已生成test-only `dist/target-test/Action5-1.1.0-target.2`，项目长期Ed25519身份签名；Source冻结aa36333f4c88b8cc92a59f2d4b6c3347bc101f48。新cohort0.5.2、Bpolicy只preview/defaultOFF，生产policy仍false。32件/766项递归验签资源扫描通过，8基础+8B策略负向拒绝；SourceZip另目录四包复建相同，签名成品取消/banner/关闭策略展示与源码级完整回滚fixture通过，通用native browser回归通过。
+
+主333发现/319通过/14既有便携runtime条件跳过，CLI34通过。132个历史工件/基线摘要不变。本轮仅离线，无任何相机连接/唤醒/写入，Phase B目标Linux、实际renderer、角标/预算/功耗尚未验。0.5.2不能继承0.5.1的Phase A硬件结果。后补实现说明不改已签Source冻结提交；Codex回执/HANDOFF放研究仓evidence，交DSH/Lead复核/合并发布材料。
