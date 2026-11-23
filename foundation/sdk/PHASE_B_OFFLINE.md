@@ -20,11 +20,11 @@ DeviceHost通过Root只读`statvfs('/data')`返回total/free/inodes，并只读�
 
 会话与四包事务共用lifecycle flock，Phase A信息也识别preview hint/socket；会话未关时不能迁移或回滚。普通生产native-adapters.json始终enabled:false/offline-only；session不能把它改为true。目标Linux策略/libcrypto/实际hint与生产者控制面重绑定仍需单独真机验收。
 
-## Phase B目标控制面缺口（F3）
+## Phase B目标控制面（target.4离线实现）
 
-**B policy存在，但目标B入口未实现。** target.2以及本轮target.3的Start-Camera.command仍进入Phase A；PreviewTestSession只是Foundation侧API。候选尚无目标操作者入口/控制器来生成签名approval、启停300秒会话和回传收据。
+F3所述target.2/target.3历史缺口已由本轮host controller和固定target helper补齐离线实现：独立Start-PhaseB.command进入交互控制器，双端验签，当前操作者/设备/boot/nonce绑定、10–300秒会话、status/stop白名单和清理收据；Start-Camera.command仍只Phase A。实现与测试说明见release/PHASE_B_CONTROL_TEST_PLAN.md。
 
-必须另立Phase B控制面合同并完成审核/目标集成，且Lead的PHASE_B_TEST_PLAN获准后才能开始Phase B。本小修不实现控制器；只能用fixture/模拟验证B接口，不能当目标证据。禁止手写preview hint、改native-adapters.json、裸CLI/环境变量，或直接把target.2/target.3当正式Phase B候选。
+**尚未实机运行这个控制器。** 候选target.4仍test-only/defaultOFF/publishable:false；须DSH独立复核和用户另授权才能进入目标Phase B。真实USB gadget身份读取、Linux/libcrypto、生产者重绑定及双屏角标均为目标门限。不得手写hint、改native-adapters.json或以CLI/环境开关绕过签名交互流程；fixture/worker事件不是目标显示或性能证据。
 
 ## GUI renderer边界
 
@@ -71,3 +71,8 @@ python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.3 --publ
 F1：正式路径唯一由cohort_for(policy)校验并派生cohort；确认词由confirmation_for(cohort)派生。device/receipt/operator_flow/phase_a_request都要求显式cohort，无0.5.1兜底。target.1兼容映射仅用于明确的旧target.1策略，保持0.5.1；target.2/target.3使用显式0.5.2。新增两代确认/收据和三代HTTP迁移/回退fixture。
 
 F2：真实小型support/request/archive测试覆盖实际估算、2MiB margin、恰好required成功/少1字节失败；fail-closed/pending优先/无自动清理不变。F3缺口如上，不在本轮填入控制器。代码变化生成新target.3/新Source冻结；四包载荷不变仍0.5.2。成品验签/Source复建结果见Codex独立回执，target.2不改写、不重签、不重新打开其SourceZip。
+
+
+## Phase B控制面离线实现（2026-11-23）
+
+控制面代码进入独立target.4，Foundation四包仍0.5.2原字节，不覆盖target.3。host先验证独立公钥与候选，完成精确确认后传不可变材料，重查boot/新鲜度，再一次写入operator/request启动固定helper。helper用Foundation pinned key复验、nonce墓碑防重放，保持生产policy和regular ledger字节静止；退出核对自有stage/hint/socket/worker清理。旧0.5.2关闭函数的异常早退由helper逐资源回收兜底，任何异常仍报告失败，不据此扩大Root沙箱承诺。完整结果以本轮Codex evidence和DSH复核为准。

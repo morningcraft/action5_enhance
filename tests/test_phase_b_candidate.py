@@ -70,7 +70,7 @@ class PhaseBPolicyTests(unittest.TestCase):
         self.assertEqual(validate_release_policy(release)["target_test"]["phase"], "A-four-package-migration")
 
     def test_target_two_and_three_candidate_assembly_require_phase_b_preview_flag(self):
-        for version in ('1.1.0-target.2','1.1.0-target.3'):
+        for version in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4'):
             with self.subTest(version=version),tempfile.TemporaryDirectory() as work:
                 output=Path(work)/'unused'
                 result=subprocess.run([sys.executable,str(REPO/'tools/build-candidate.py'),'--target-test','--version',version,
@@ -86,6 +86,9 @@ class PhaseBPolicyTests(unittest.TestCase):
         two=self.policy();three=make_phase_b_policy('1.1.0-target.3',TARGET_PROFILE,DIGEST)
         self.assertEqual(validate_phase_b_policy(three),three)
         self.assertEqual({**two,'version':'1.1.0-target.3'},three)
-        for version in ('1.1.0-target.1','1.1.0-target.4','1.1.0-rc.1'):
+        four=make_phase_b_policy('1.1.0-target.4',TARGET_PROFILE,DIGEST)
+        self.assertEqual(validate_phase_b_policy(four),four)
+        self.assertEqual({**three,'version':'1.1.0-target.4'},four)
+        for version in ('1.1.0-target.1','1.1.0-target.5','1.1.0-rc.1'):
             with self.subTest(version=version),self.assertRaises(ValueError):
                 make_phase_b_policy(version,TARGET_PROFILE,DIGEST)

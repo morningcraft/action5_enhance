@@ -9,10 +9,11 @@ from candidate_policy import make_phase_b_policy, make_target_config, validate_p
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'foundation/host'))
 from packages import PROFILE, load_archive
 
-EXCLUDE={'foundation/sdk/OFFLINE_CLOSEOUT.md','foundation/sdk/OFFLINE_CLOSEOUT_FIXES.md','CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
+EXCLUDE={'foundation/sdk/OFFLINE_CLOSEOUT.md','foundation/sdk/OFFLINE_CLOSEOUT_FIXES.md','foundation/sdk/PHASE_B_CONTROL_CONTRACT.md','CURRENT_STATE.md','tools/camera_acceptance.py','tools/build-workbench-review.mjs'}
 DOCUMENTS=('LICENSE','NOTICE.md','THIRD_PARTY.md','RIGHTS_REVIEW.md','REPRODUCE.md','LICENSES/GPL-3.0-or-later.txt','LICENSES/CC-BY-SA-4.0.txt','REUSE.toml','third_party/ZIG-LICENSE.txt','third_party/MUSL-COPYRIGHT.txt','release/SIGNING.md','release/ROLLBACK_PLAN.md')
 CORE_HOST=('workbench/local-server.mjs','workbench/package_bridge.py','workbench/device_host.py','workbench/storage_gate.py','workbench/web/app.js','workbench/web/index.html','workbench/web/style.css','workbench/Start-Offline.command','workbench/Start.command','foundation/host/camera_lifecycle.py','foundation/host/device_services.py','foundation/host/warm_reload.py','workbench/runtime/warm_launch.py','foundation/host/file_transaction.py','foundation/host/lifecycle.py','foundation/host/packages.py','foundation/host/workbench_device.py','foundation/runtime/profile.json','foundation/prep/bridge.py','foundation/prep/edl.py','foundation/prep/images.py','foundation/prep/prepare.py','foundation/prep/restore.py','foundation/prep/usb_devices.py','foundation/prep/README.md','tools/lifecycle.py','tools/adb_transport.py')
 TARGET_HOST=('workbench/target_test.py','workbench/target_gate.py','tools/candidate_policy.py')
+PHASE_B_HOST=('workbench/phase_b_controller.py','workbench/phase_b_target.py','workbench/Start-PhaseB.command','release/PHASE_B_CONTROL_TEST_PLAN.md')
 NATIVE_TOOLS={'tools/a5ext','tools/build-capability-runtime.py','tools/verify-capability.mjs'}
 
 def digest(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -118,7 +119,7 @@ def main():
     if a.allow_dirty_review and not a.ephemeral_review: raise ValueError('--allow-dirty-review requires --ephemeral-review')
     if a.native_signature and not a.native_package: raise ValueError('--native-signature requires --native-package')
     if a.phase_b_preview:
-        if not a.target_test or a.version not in ('1.1.0-target.2','1.1.0-target.3'): raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2 or 1.1.0-target.3')
+        if not a.target_test or a.version not in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4'): raise ValueError('--phase-b-preview requires --target-test and version 1.1.0-target.2, 1.1.0-target.3 or 1.1.0-target.4')
         if not a.native_package: raise ValueError('--phase-b-preview requires --native-package')
         native_input=a.native_package.resolve(strict=True)
         if native_input.suffixes[-2:]!=['.tar','.gz']: raise ValueError('native package must be a .tar.gz archive')
@@ -171,10 +172,10 @@ def main():
         if phase_b_policy: default_build['phase_b_policy']=phase_b_policy
         write(bundle/'build.json',encode(default_build)); sign(private,bundle/'build.json',bundle/'build.json.sig')
         names,allowlist=source_files()
-        required_host=set(TARGET_HOST) if a.target_test else set()
+        required_host=(set(TARGET_HOST) if a.target_test else set()) | (set(PHASE_B_HOST) if a.version=='1.1.0-target.4' else set())
         missing_host=required_host-set(names)
         if missing_host: raise ValueError('target-test source allowlist missing: '+', '.join(sorted(missing_host)))
-        for name in host_files(set(names)) + (sorted(TARGET_HOST) if a.target_test else []):
+        for name in host_files(set(names)) + (sorted(TARGET_HOST) if a.target_test else []) + (list(PHASE_B_HOST) if a.version=='1.1.0-target.4' else []):
             write(workbench/name,(ROOT/name).read_bytes())
             if name.endswith(('.command','a5ext')): (workbench/name).chmod(0o755)
         write(workbench/'workbench/runtime/liba5_warm_reload.so',warm.read_bytes())
