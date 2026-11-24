@@ -1,6 +1,8 @@
 # TARGET TEST / NOT FOR PUBLICATION
 
-目标测试线当前为 **1.1.0-target.5**（已签、封存）与随后待生成的 **1.1.0-target.6**（仅 Workbench USB 提示），渠道 `local-target-test`，`publishable:false`。仅供明确授权的实验机 Phase A 四包迁移/回滚；项目长期 Ed25519 签名只证明来源/完整性，不代表硬件验收或公开许可。
+> 2026-11-24 target.6候选更新：仅把USB重连提示与显式版本门带入新Workbench，四包及marker与target.5原字节相同；下方target.5 Phase A/影像、安装修复和重启A/B均保留为历史证据，不代表target.6或Phase B已上机。target.6仍test-only/default OFF/不发布，须DSH独立复核，真机另授权。
+
+目标测试线当前为 **1.1.0-target.5**（已签、封存）与本轮构建目标 **1.1.0-target.6**（仅 Workbench USB 提示），渠道 `local-target-test`，`publishable:false`。仅供明确授权的实验机 Phase A 四包迁移/回滚；项目长期 Ed25519 签名只证明来源/完整性，不代表硬件验收或公开许可。
 
 ## 安全默认
 
@@ -27,5 +29,5 @@
 ## 当前证据与后续
 
 - target.5 Phase A/影像/重启 A/B 已完成；target.5 Workbench 安装状态已修复，最终相机 0.4、无 Phase B。
-- **target.6 尚未生成**；Codex 任务见 `CODEX_TARGET6_TASK.md`，只加入 Workbench USB 重启提示，四包载荷不变。
+- **本轮候选目标为target.6**；只加入Workbench USB重启提示和显式版本门，四包载荷不变；是否已构建/验签以Codex独立候选回执为准。
 - Phase B 真机仍未授权；preview-frame/marker、目标 libcrypto、producer 重绑定、双屏角标、OEM renderer、8ms/功耗需分别验收；worker/JSON 事件不等于实际显示。

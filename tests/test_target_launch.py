@@ -187,3 +187,9 @@ class TargetFiveServerTests(TargetTwoServerTests):
     VERSION='1.1.0-target.5'
     PACKAGES=ROOT/'dist/phase-b-review-fixes-packages'
     COHORT=cohort_for(make_target_config(VERSION,PROFILE))
+
+
+class TargetSixServerTests(TargetTwoServerTests):
+    VERSION='1.1.0-target.6'
+    PACKAGES=ROOT/'dist/target6-packages'
+    COHORT=cohort_for(make_target_config(VERSION,PROFILE))

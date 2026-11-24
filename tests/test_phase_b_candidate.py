@@ -70,7 +70,7 @@ class PhaseBPolicyTests(unittest.TestCase):
         self.assertEqual(validate_release_policy(release)["target_test"]["phase"], "A-four-package-migration")
 
     def test_target_two_and_three_candidate_assembly_require_phase_b_preview_flag(self):
-        for version in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4','1.1.0-target.5'):
+        for version in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4','1.1.0-target.5','1.1.0-target.6'):
             with self.subTest(version=version),tempfile.TemporaryDirectory() as work:
                 output=Path(work)/'unused'
                 result=subprocess.run([sys.executable,str(REPO/'tools/build-candidate.py'),'--target-test','--version',version,
@@ -89,7 +89,7 @@ class PhaseBPolicyTests(unittest.TestCase):
         four=make_phase_b_policy('1.1.0-target.4',TARGET_PROFILE,DIGEST)
         self.assertEqual(validate_phase_b_policy(four),four)
         self.assertEqual({**three,'version':'1.1.0-target.4'},four)
-        for version in ('1.1.0-target.1','1.1.0-target.6','1.1.0-rc.1'):
+        for version in ('1.1.0-target.1','1.1.0-target.7','1.1.0-rc.1'):
             with self.subTest(version=version),self.assertRaises(ValueError):
                 make_phase_b_policy(version,TARGET_PROFILE,DIGEST)
 
@@ -99,3 +99,15 @@ class PhaseBPolicyTests(unittest.TestCase):
         self.assertEqual(validate_phase_b_policy(policy),policy)
         for version in ('1.1.0-target.2','1.1.0-target.3','1.1.0-target.4'):
             self.assertEqual(set(make_target_config(version,TARGET_PROFILE)['cohort'].values()),{'0.5.2'})
+
+    def test_target_six_keeps_five_cohort_and_exact_default_off_policy(self):
+        five=make_phase_b_policy('1.1.0-target.5',TARGET_PROFILE,DIGEST)
+        six=make_phase_b_policy('1.1.0-target.6',TARGET_PROFILE,DIGEST)
+        self.assertEqual(six,{**five,'version':'1.1.0-target.6'})
+        self.assertEqual(validate_phase_b_policy(six),six)
+        config=make_target_config('1.1.0-target.6',TARGET_PROFILE)
+        self.assertEqual(config['cohort'],five['cohort'])
+        for field,value in [('version','1.1.0-target.7'),('publishable',True),('default_state','on'),('adapters',['preview-frame','jpeg-return'])]:
+            with self.subTest(field=field),self.assertRaises(ValueError):validate_phase_b_policy({**six,field:value})
+        changed={**six,'cohort':{**six['cohort'],'foundation':'0.5.2'}}
+        with self.assertRaises(ValueError):validate_phase_b_policy(changed)

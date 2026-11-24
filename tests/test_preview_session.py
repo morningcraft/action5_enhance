@@ -33,7 +33,7 @@ class PreviewSessionTests(unittest.TestCase):
     signed_project=base.SD4BridgeTests.signed_project
     client=base.SD4BridgeTests.client
 
-    def evidence(self):
+    def evidence(self,version="1.1.0-target.5"):
         self.host.prepare_host()
         # A distinct test authority is pinned only in this synthetic Foundation.
         key=self.public.read_bytes();put(self.root/PIN,key,0o644)
@@ -45,7 +45,7 @@ class PreviewSessionTests(unittest.TestCase):
         put(project/'capability.json',(source/'capability.json').read_bytes())
         subprocess.run([*host_compiler(),'-shared','-fPIC','-O2','-I',str(ROOT/'foundation/sdk/include'),str(source/'src/preview_marker.c'),'-o',str(project/'build/liba5_cap_preview_marker.so')],check=True,capture_output=True)
         archive,signature,_=self.signed_project(project)
-        target=make_target_config('1.1.0-target.5','ac204-b4deabe-5.15.123-ab602')
+        target=make_target_config(version,'ac204-b4deabe-5.15.123-ab602')
         policy=make_phase_b_policy(target['version'],target['profile'],digest(archive.read_bytes()))
         from capability_crypto import SPKI,public_key
         release={**target,'workbench':target['version'],'signing':'project-release-ed25519','phase_b_policy':policy,'public_key_spki_sha256':digest(SPKI+public_key(key)),'native_package':{'sha256':digest(archive.read_bytes())}}
@@ -66,6 +66,16 @@ class PreviewSessionTests(unittest.TestCase):
         boot=decode((self.root/'.a5-native-fixture.json').read_bytes())['boot'];now=int(time.time())
         operator={'schema':1,'phase':'B-adapter-acceptance','profile':policy['profile'],'camera_id':'A1B2C3D4','policy_sha256':digest(args[2]),'boot':boot,'nonce':'a'*32,'issued_at':now,'expires_at':now+lease,'operator_confirmed':True}
         return approve(self.root,*args,archive,signature,operator,crypto_library=CRYPTO)
+
+    def test_target_six_signed_authority_preserves_exact_off_cohort(self):
+        evidence=self.evidence('1.1.0-target.6')
+        self.assertEqual(evidence[1]['version'],'1.1.0-target.6')
+        self.assertEqual(evidence[1]['default_state'],'off')
+        approval=self.approval(evidence);session=PreviewTestSession(self.root,approval,crypto_library=CRYPTO)
+        try:
+            session.start()
+            self.assertEqual(dict(approval.cohort),{'foundation':'0.5.3','a5CLI':'0.5.2','photo-enhance':'0.5.2','devtools-ui':'0.5.2'})
+        finally:session.close()
 
     def test_valid_scoped_preview_session_and_no_other_slot(self):
         evidence=self.evidence();baseline=(self.root/'data/local/a5-2x/foundation/native-adapters.json').read_bytes()

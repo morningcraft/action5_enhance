@@ -8,6 +8,8 @@ PHASE_B_PHASE = "B-adapter-acceptance"
 TARGET_PROFILE = "ac204-b4deabe-5.15.123-ab602"
 TARGET_VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+-target\.[1-9][0-9]*\Z")
 COHORT_IDS = ("foundation", "a5CLI", "photo-enhance", "devtools-ui")
+PHASE_B_VERSIONS = frozenset(f"1.1.0-target.{number}" for number in (2,3,4,5,6))
+CONTROLLER_TARGET_VERSIONS = frozenset(("1.1.0-target.5", "1.1.0-target.6"))
 PHASE_B_PACKAGE = {"id": "sdk-example-preview-marker", "version": "0.1.0"}
 TARGET_ACTIVATION_POLICY = {
     "target_adapters": "disabled",
@@ -64,10 +66,10 @@ def make_phase_b_policy(version, profile, archive_sha256, cohort=None):
 
     This is deliberately not an activation request: it records an OFF default
     and the single signed example archive that a later confirmed session may
-    consider.  It is valid only for the explicitly supported target.2/target.3/target.4/target.5 cohort.
+    consider.  It is valid only for the explicitly supported target.2 through target.6 version-bound cohorts.
     """
-    if version not in ("1.1.0-target.2", "1.1.0-target.3", "1.1.0-target.4", "1.1.0-target.5"):
-        raise ValueError("Phase B preview policy requires version 1.1.0-target.2, 1.1.0-target.3 or 1.1.0-target.4/target.5")
+    if not isinstance(version,str) or version not in PHASE_B_VERSIONS:
+        raise ValueError("Phase B preview policy requires an explicitly supported target.2 through target.6 version")
     if profile != TARGET_PROFILE:
         raise ValueError("invalid Phase B profile")
     selected = _cohort(version, cohort)

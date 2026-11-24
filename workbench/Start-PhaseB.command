@@ -7,7 +7,7 @@ fi
 cd "$(dirname "$0")/.."
 echo 'TARGET TEST / NOT FOR PUBLICATION'
 echo '仅打开独立 Phase B 控制器；不会进入 Phase A，也不会自动启用会话。'
-printf '输入 target.5 候选目录：'
+printf '输入 target.5/target.6 候选目录：'
 IFS= read -r phase_b_candidate
 printf '输入独立可信公钥文件路径（不能是候选自带公钥）：'
 IFS= read -r phase_b_public_key

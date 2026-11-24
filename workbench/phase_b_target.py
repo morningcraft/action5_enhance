@@ -17,7 +17,8 @@ import sys
 import threading
 import time
 
-VERSION = "1.1.0-target.5"
+VERSION = "1.1.0-target.6"
+SUPPORTED_VERSIONS=frozenset(("1.1.0-target.5","1.1.0-target.6"))
 STAGE_PREFIX = "phase-b-controller-"
 MAX_JSON = 64 * 1024
 MAX_MARKER = 16 * 1024 * 1024
@@ -402,7 +403,8 @@ def serve(stage, stdin, stdout, *, root=Path("/"), fixture=False, crypto_library
             if type(available) is not int or type(inodes) is not int or available<16*1024*1024+extra or inodes<128:
                 raise ValueError('target '+prefix+' capacity insufficient')
         release, policy, build = (_decode(values[name]) for name in ("release.json", "phase-b-preview.json", "build.json"))
-        if release.get("version") != VERSION or release.get("workbench") != VERSION or policy.get("version") != VERSION or build.get("target_test_policy", {}).get("version") != VERSION or build.get("phase_b_policy", {}).get("version") != VERSION: raise ValueError("target.5 evidence required")
+        version=release.get("version")
+        if not isinstance(version,str) or version not in SUPPORTED_VERSIONS or release.get("workbench") != version or policy.get("version") != version or build.get("target_test_policy", {}).get("version") != version or build.get("phase_b_policy", {}).get("version") != version: raise ValueError("matching signed target.5/target.6 evidence required")
         if policy.get("cohort") != cohort or operator.get("policy_sha256") != hashlib.sha256(values["phase-b-preview.json"]).hexdigest(): raise ValueError("policy binding differs")
         if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", probe["boot"]): raise ValueError("unsafe boot identifier")
         used = root / "run/a5-2x/phase-b-used-nonces"; used.mkdir(mode=0o700, parents=True, exist_ok=True)

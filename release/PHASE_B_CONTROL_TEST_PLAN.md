@@ -1,5 +1,7 @@
 # Phase B控制面离线验收与目标授权门
 
+> 2026-11-24 target.6候选更新：仅把USB重连提示与显式版本门带入新Workbench，四包及marker与target.5原字节相同；下方target.5 Phase A/影像、安装修复和重启A/B均保留为历史证据，不代表target.6或Phase B已上机。target.6仍test-only/default OFF/不发布，须DSH独立复核，真机另授权。
+
 > **2026-11-24 更新**：target.5 Phase A/影像/重启 A/B 已完成；target.5 Workbench 安装状态已修复；target.6（仅 Workbench USB 提示）待 Codex 生成。Phase B 真机仍未授权/未执行；不要在本轮把 target.5 控制面结论当成目标已验。见 `CODEX_TARGET6_TASK.md`、`../action_reverse/action5/notes/evidence/2026-11-24_target5_phaseA/RESULT.md`。
 
 2026-11-23。实现合同为`foundation/sdk/PHASE_B_CONTROL_CONTRACT.md`；本文件是Codex控制器的专属测试交接，不替代Lead的`PHASE_B_TEST_PLAN.md`或用户设备授权。
@@ -11,7 +13,7 @@
 Workbench中的`workbench/Start-PhaseB.command`仅进入独立控制器，交互指定候选目录及独立可信公钥。`Start-Camera.command`仍只进入Phase A。也可在当前交互终端运行：
 
 ```sh
-python3 workbench/phase_b_controller.py --candidate /local/target.5 --trusted-key /independent/action5-release.pub.pem
+python3 workbench/phase_b_controller.py --candidate /local/target.6 --trusted-key /independent/action5-release.pub.pem
 ```
 
 可信公钥需由独立来源核对SPKI；不能取候选自己的release-public.pem赋权。控制器只读公钥，绝不需要项目私钥。CLI没有yes/force/duration/hint/adapter/env/skip参数；非TTY拒绝，不可通过文件或管道预填确认。路径参数不是相机执行命令。
@@ -34,7 +36,7 @@ host收据放本机私有状态目录，包含版本、设备/boot、policy SHA�
 A5_ZIG=/local/zig python3 -B -m unittest discover -s tests
 python3 -B -m unittest discover -s capabilities/a5CLI
 python3 tools/check-knowledge.py
-python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.5 --public-key release/keys/action5-release-ed25519-v1.pub.pem
+python3 tools/verify-candidate.py dist/target-test/Action5-1.1.0-target.6 --public-key release/keys/action5-release-ed25519-v1.pub.pem
 ```
 
 新增host/target fixture须覆盖真实签名材料、固定helper、完整start/status/stop、expiry、EOF、SIGTERM/异常关闭、nonce重放与清理；错误确认/ID/boot/version/cohort/policy/签名/slot/manifest、pending/native/preview、容量不足、超长或未知stdin均拒绝。每项负向用假设备/独立测试key，不连接相机。复建仅新target.5 SourceZip，核对0.5.3baseline（只有Foundation升版）；旧target.4原字节保留。

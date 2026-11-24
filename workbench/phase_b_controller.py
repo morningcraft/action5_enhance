@@ -22,13 +22,13 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 for folder in ('tools', 'workbench', 'foundation/host', 'foundation/runtime'):
     sys.path.insert(0, str(ROOT / folder))
-from candidate_policy import validate_phase_b_policy, validate_release_policy
+from candidate_policy import validate_phase_b_policy, validate_release_policy, CONTROLLER_TARGET_VERSIONS
 from device_host import DeviceHost
 from adb_transport import adb, shell, ENV
 from storage_gate import evaluate_storage, DURABLE_WRITE_MARGIN_BYTES
 from phase_b_target import PROBE_SOURCE
 
-VERSION = '1.1.0-target.5'
+VERSION = '1.1.0-target.6'
 CONFIRMATION = 'TEST-PHASE-B-0.5.3-OFF'
 BACKUP_CONFIRMATION = 'BACKUP-AND-ROLLBACK-READY'
 MARKER = 'sdk-example-preview-marker-0.1.0.tar.gz'
@@ -121,12 +121,13 @@ def verify_candidate(candidate, trusted_key):
     key_sha = verify_many(key, [(root_raw, root_sig)])
     release = decode(root_raw)
     target = validate_release_policy(release)
-    if target['version'] != VERSION or release.get('workbench') != VERSION or release.get('signing') != 'project-release-ed25519':
-        raise ValueError('controller requires the exact target.5 signed candidate')
+    version=target['version']
+    if version not in CONTROLLER_TARGET_VERSIONS or release.get('workbench') != version or release.get('signing') != 'project-release-ed25519':
+        raise ValueError('controller requires a supported exact target.5/target.6 signed candidate')
     if release.get('public_key_spki_sha256') != key_sha:
         raise ValueError('independent signing identity differs')
     policy = validate_phase_b_policy(release.get('phase_b_policy'))
-    if policy['version'] != VERSION or policy['cohort'] != target['cohort']:
+    if policy['version'] != version or policy['cohort'] != target['cohort']:
         raise ValueError('Phase B version/cohort differs')
     declared = release.get('artifacts')
     if not isinstance(declared, dict) or not declared or len(declared) > 64:
@@ -142,7 +143,7 @@ def verify_candidate(candidate, trusted_key):
     pem = artifacts.get('release-public.pem')
     if pem is None or verify_many(pem, []) != key_sha:
         raise ValueError('candidate key is not the independently trusted identity')
-    archive_name = f'Action5-Workbench-{VERSION}-macOS.zip'
+    archive_name = f'Action5-Workbench-{version}-macOS.zip'
     if archive_name not in artifacts:
         raise ValueError('signed Workbench archive is missing')
     import io
@@ -182,7 +183,7 @@ def verify_candidate(candidate, trusted_key):
         raise ValueError('signed marker does not match the sole approved preview slot')
     files.update({'release.json': root_raw, 'release.json.sig': root_sig,
                   MARKER: artifacts[MARKER], MARKER + '.sig': artifacts[MARKER + '.sig']})
-    return Candidate(VERSION, policy, digest(files['phase-b-preview.json']), MappingProxyType(files), RUN_RUNTIME_BYTES + sum(map(len,payload.values())))
+    return Candidate(version, policy, digest(files['phase-b-preview.json']), MappingProxyType(files), RUN_RUNTIME_BYTES + sum(map(len,payload.values())))
 
 
 @dataclass(frozen=True)

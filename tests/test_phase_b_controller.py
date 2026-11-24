@@ -77,11 +77,12 @@ class SignedCandidate(unittest.TestCase):
         subprocess.run(["node", str(ROOT / "tools/sign-capability.mjs"), str(source), str(self.private), str(signature)], check=True, capture_output=True)
         return signature.read_bytes()
 
-    def candidate(self, mutate=None):
+    def candidate(self, mutate=None,version=None):
+        version=version or controller.VERSION
         folder = self.base / ("candidate-" + str(time.time_ns())); folder.mkdir()
         marker = MARKER.read_bytes()
-        target = make_target_config(controller.VERSION, TARGET_PROFILE)
-        policy = make_phase_b_policy(controller.VERSION, TARGET_PROFILE, sha(marker))
+        target = make_target_config(version, TARGET_PROFILE)
+        policy = make_phase_b_policy(version, TARGET_PROFILE, sha(marker))
         public = self.public.read_bytes()
         key_sha = subprocess.run(["node", "-e", "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHash('sha256').update(c.createPublicKey(f.readFileSync(process.argv[1])).export({type:'spki',format:'der'})).digest('hex'))", str(self.public)], check=True, capture_output=True).stdout.decode()
         phase_raw, build_raw = canonical(policy), canonical({"profile": TARGET_PROFILE, "protocol": 2, "target_test_policy": target, "phase_b_policy": policy})
@@ -95,8 +96,8 @@ class SignedCandidate(unittest.TestCase):
             workbench = output.getvalue()
         files = {"release-public.pem": public, controller.MARKER: marker,
                  controller.MARKER + ".sig": self.sign(marker),
-                 f"Action5-Workbench-{controller.VERSION}-macOS.zip": workbench}
-        release = {**target, "workbench": controller.VERSION, "signing": "project-release-ed25519",
+                 f"Action5-Workbench-{version}-macOS.zip": workbench}
+        release = {**target, "workbench": version, "signing": "project-release-ed25519",
                    "phase_b_policy": policy, "public_key_spki_sha256": key_sha,
                    "native_package": {"sha256": sha(marker)},
                    "artifacts": {name: {"bytes": len(raw), "sha256": sha(raw)} for name, raw in files.items()}}
@@ -110,6 +111,9 @@ class SignedCandidate(unittest.TestCase):
         return folder
 
     def test_independently_signed_candidate_is_accepted(self):
+        for version in ('1.1.0-target.5','1.1.0-target.6'):
+            verified=controller.verify_candidate(self.candidate(version=version),self.public)
+            self.assertEqual(verified.version,version)
         candidate = controller.verify_candidate(self.candidate(), self.public)
         self.assertEqual(candidate.version, controller.VERSION)
         self.assertEqual(candidate.policy["adapters"], ["preview-frame"])
