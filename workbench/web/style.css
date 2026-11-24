@@ -110,3 +110,7 @@ dialog li { margin-block: 6px; }
 #native-packages .native-status { grid-column: 2; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
 #target-test-banner {padding:12px;margin-bottom:16px;border:2px solid #8b3b00;background:#fff0cf;color:#6b2800;font-weight:700;overflow-wrap:anywhere;}
+
+.usb-reconnect-note {display:grid;gap:3px;margin-bottom:16px;padding:11px 13px;border:1px solid #b9cfd6;border-radius:6px;background:#eef7f9;color:#2b4e56;font-size:.86rem;overflow-wrap:anywhere;}
+.usb-reconnect-note strong {color:#1d3c43;}
+.usb-reconnect-note span {color:#3f6068;}
