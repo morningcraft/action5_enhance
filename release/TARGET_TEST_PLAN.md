@@ -27,5 +27,5 @@
 ## 当前证据与后续
 
 - target.5 Phase A/影像/重启 A/B 已完成；target.5 Workbench 安装状态已修复，最终相机 0.4、无 Phase B。
-- **target.6 尚未生成**；Codex 任务见 `release/CODEX_TARGET6_TASK.md`，只加入 Workbench USB 重启提示，四包载荷不变。
+- **target.6 尚未生成**；Codex 任务见 `CODEX_TARGET6_TASK.md`，只加入 Workbench USB 重启提示，四包载荷不变。
 - Phase B 真机仍未授权；preview-frame/marker、目标 libcrypto、producer 重绑定、双屏角标、OEM renderer、8ms/功耗需分别验收；worker/JSON 事件不等于实际显示。

@@ -1,6 +1,6 @@
 # Phase B控制面离线验收与目标授权门
 
-> **2026-11-24 更新**：target.5 Phase A/影像/重启 A/B 已完成；target.5 Workbench 安装状态已修复；target.6（仅 Workbench USB 提示）待 Codex 生成。Phase B 真机仍未授权/未执行；不要在本轮把 target.5 控制面结论当成目标已验。见 `release/CODEX_TARGET6_TASK.md`、`../action_reverse/action5/notes/evidence/2026-11-24_target5_phaseA/RESULT.md`。
+> **2026-11-24 更新**：target.5 Phase A/影像/重启 A/B 已完成；target.5 Workbench 安装状态已修复；target.6（仅 Workbench USB 提示）待 Codex 生成。Phase B 真机仍未授权/未执行；不要在本轮把 target.5 控制面结论当成目标已验。见 `CODEX_TARGET6_TASK.md`、`../action_reverse/action5/notes/evidence/2026-11-24_target5_phaseA/RESULT.md`。
 
 2026-11-23。实现合同为`foundation/sdk/PHASE_B_CONTROL_CONTRACT.md`；本文件是Codex控制器的专属测试交接，不替代Lead的`PHASE_B_TEST_PLAN.md`或用户设备授权。
 
