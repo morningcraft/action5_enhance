@@ -1,6 +1,6 @@
 # PHASE B TEST PLAN / NOT FOR PUBLICATION
 
-> 状态：**target.5 Phase A/影像已于 2026-11-24 执行并通过；重启路径出现 USB 约3分钟不枚举、需操作者按电源/重插的异常，不能宣称正常重启**。Phase B 仍未授权/未执行。target.5 控制面离线复核已通过。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。target.5 Phase A 已完成 0.4→Foundation0.5.3 + 三包0.5.2→0.4；重启异常未归因。Phase B 必须等重启异常评估、目标控制面和本计划批准后再单独授权。
+> 状态：**target.5 Phase A/影像已于 2026-11-24 执行并通过；A/B 重启对照显示 0.4 基线与 0.5.3 目标均在重启后 120s 内未自动枚举 USB/ADB，均需操作者重插并选“进充电”；非 0.5.3 独有**。Phase B 仍未授权/未执行。target.5 控制面离线复核已通过。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。target.5 Phase A 已完成 0.4→Foundation0.5.3 + 三包0.5.2→0.4；重启异常未归因。Phase B 仍须用户明确授权；执行前确认 USB 已枚举、相机已选“进充电”，会话期间不重启。
 >
 > 候选已更新为 `1.1.0-target.5`：Foundation 0.5.3，其余三包 0.5.2；控制器/P1/P2/原子锁已实现并完成 DSH 离线复核。target.5 仍 test-only；已签产物内嵌的旧计划文本不随本文件改动，操作者以本仓 `release/PHASE_B_TEST_PLAN.md` 为准；如需一致发行物，另建新版本，不改写 target.5。
 > 目标：只验证 preview-frame + `sdk-example-preview-marker 0.1.0` 的受限会话、默认 OFF、失败回退和清理；不验证 OEM 页面、JPEG/GUI/command 或正式发布。
@@ -33,7 +33,7 @@
 - 不能在目标上用裸 CLI、环境变量、手写 hint、改 `native-adapters.json` 绕过；
 - 控制面本身须由 DSH/Codex 审核，不能由测试操作者临时手写脚本冒充。
 
-**在 target.5 重启异常评估和目标兼容性验证前，Phase B 不得开始。** `Start-Camera.command` 只进入 Phase A；`Start-PhaseB.command` 进入已实现的控制面，但本轮未授权目标执行。
+**Phase B 仍须用户明确授权；执行前确认 USB 已枚举、相机已选“进充电”，会话期间不重启。** `Start-Camera.command` 只进入 Phase A；`Start-PhaseB.command` 进入已实现的控制面，但本轮未授权目标执行。
 
 ## 2. Phase A 门（先过 target.5 / Foundation 0.5.3，不继承旧结论）
 
