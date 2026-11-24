@@ -1,3 +1,5 @@
+> **2026-11-24 当前状态**：最近已签 target.5（Foundation0.5.3+三包0.5.2，test-only）已完成Phase A/影像；Phase B未授权。target.5 Workbench安装状态已修复；下一版 target.6 由Codex生成，只加入本页的USB重启提示，四包载荷不变。日常实验机仍0.4。以下SD4/SD3/rc.6条目是历史候选说明。
+
 > **SD4候选1.1.0-rc.1**：新四包0.5.1，默认离线预览，真实入口/适配开关关闭。包/清单使用项目长期Ed25519签名，macOSDeveloperID/公证未做。最新合同在完整源码foundation/sdk/SD4_OFFLINE.md和release/SIGNING.md；下方SD3及旧候选说明按日期理解。
 
 > **2026-11-22 SD3 开发源码说明**：当前源码界面为Workbench1.1.0-dev，构建四包0.5.0，仅完成本机fixture验收。日常设备及rc.5/rc.6候选未升级；下文旧候选说明按对应版本使用。新native流程请读[SDK运行合同](../foundation/sdk/NATIVE_RUNTIME.md)，使用明确的fixture、host-policy和操作者公钥；真实native camera入口、unit启用/目标策略与原厂回调仍待后续验收，不把开发评审包当成已验日常发行物。

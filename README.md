@@ -1,11 +1,8 @@
 # Action 5 Enhance
 
-**新本地候选：Workbench1.1.0-rc.1 / 四包0.5.1。** SD4适配器、GUI数据模型与preview-marker已做离线验证，使用项目长期Ed25519身份签包/清单；真机适配开关保持关闭，应用默认离线预览。日常实验机与下方旧rc.5/rc.6保持原状，未公开发布。[SD4边界](foundation/sdk/SD4_OFFLINE.md) · [签名](release/SIGNING.md) · [回滚](release/ROLLBACK_PLAN.md)。
-
-
-当前本地候选为 **Workbench 1.0.0-rc.6**（M0–M6 的安装生命周期基线 + 本机新增的设备准备/零依赖便携包装），尚未公开发布、尚未用 EDL 做过真机验收。详见[当前状态](CURRENT_STATE.md)和[候选使用说明](release/QUICKSTART.md)。
-
-四包基线为Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.1、devtools-ui 0.4.0。本地评审版本包含 Foundation、a5CLI、可选的 photo-enhance 和 devtools-ui。固件 profile 为 Action 5 Pro `ac204-b4deabe-5.15.123-ab602`。包为 Linux ARM64，开发与离线验收可在 macOS 运行。
+> **2026-11-24 当前源码/候选状态**：源码当前以 target-test 线为主。已签 **target.5**（`1.1.0-target.5`，Foundation0.5.3 + a5CLI/photo-enhance/devtools-ui 0.5.2）为 test-only；Phase A/影像与重启A/B已完成，Phase B未授权。target.5 Workbench安装状态已修复；下一步由Codex生成 **target.6**（只带Workbench USB重启提示，四包载荷不变）。任务书：[release/CODEX_TARGET6_TASK.md](release/CODEX_TARGET6_TASK.md)。
+>
+> 日常实验机仍为 **0.4.2 / 0.4.0 / 0.4.1 / 0.4.0**，rc.5/rc.6未改；未公开发布。target.6尚未生成，不要把它当已验候选或正式发行物。
 
 ## SD3 历史开发基线（2026-11-22；由SD4追加）
 

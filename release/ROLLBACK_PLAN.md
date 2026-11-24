@@ -1,4 +1,6 @@
-# 0.5.1 候选回滚方案
+# 0.5.1候选回滚方案（历史） / target.5-6回滚补充
+
+> **2026-11-24 当前回滚边界**：target.5（Foundation0.5.3+三包0.5.2，test-only）已封存；Phase A/影像/重启A/B完成，Workbench安装修复后0.5.3→0.4整组回滚冒烟通过。target.6待Codex生成，仅Workbench USB提示，四包载荷不变。日常相机现为0.4；Phase B未授权。以下0.5.1/rc.1回滚文字为历史；target.5/6回滚仍须整组四包、同一事务、独立验签和原数据/媒体保留。
 
 本方案面向 Workbench 1.1.0-rc.1 / 四包0.5.1。回滚目标为此前M6实机验收的四包：Foundation0.4.2、a5CLI0.4.0、photo-enhance0.4.1、devtools-ui0.4.0。新候选另含 `Action5-rollback-1.1.0-rc.1.zip`、独立签名的 `rollback-plan.json`；不是刷机包，不恢复出厂，不触碰Root ADB、LUT、设置或媒体。
 
@@ -11,6 +13,6 @@
 离线演练必须覆盖旧0.4→新0.5.1→安装/卸载示例→按包回退→完整四包降级，以及中断恢复/原数据保持。真实机内回滚、正常开关机/充电、前后屏及拍照仍需另行目标验收；`hardware_validated:false` 会保留在方案中。本次不操作实验机，不把离线fixture当作真机结果。
 
 
-## Target-test Phase A增补
+## Target-test Phase A增补（target.5/6）
 
-1.1.0-target.1继承同一0.5.1四包与M6回滚锚点，回滚包以target版本单独命名并由项目身份签署；不覆盖rc.1。target入口仅在实验机/备份/四包写入范围确认后开放计划页，adapters保持disabled，native/EDL/工程动作禁止。PhaseA回退须整组恢复原M6四包；可用本次迁移事务的整组rollback计划，或独立验签target回滚包。异常先核提交/挂起回执，不把未知事务盲目重做。真实迁移/回退仍由用户后续授权操作者/DSH执行，Codex本轮不代操作设备。
+target.5（`1.1.0-target.5`，Foundation0.5.3+三包0.5.2）继承M6四包回滚锚点；target.6同四包，仅Workbench USB提示。回滚包以target版本单独命名并由项目身份签署；不覆盖rc.1/target.5。target入口仅在实验机/备份/四包写入范围确认后开放计划页，adapters保持disabled，native/EDL/工程动作禁止。PhaseA回退须整组恢复原M6四包；可用本次迁移事务的整组rollback计划，或独立验签target回滚包。异常先核提交/挂起回执，不把未知事务盲目重做。真实迁移/回退仍由用户后续授权操作者/DSH执行，Codex不代操作设备。
