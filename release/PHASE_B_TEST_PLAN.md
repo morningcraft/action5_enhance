@@ -2,6 +2,8 @@
 
 > 2026-11-24 target.6候选更新：仅把USB重连提示与显式版本门带入新Workbench，四包及marker与target.5原字节相同；下方target.5 Phase A/影像、安装修复和重启A/B均保留为历史证据，不代表target.6或Phase B已上机。target.6仍test-only/default OFF/不发布，须DSH独立复核，真机另授权。
 
+> **2026-11-24 目标运行时阻塞**：target.6 Phase A冒烟通过；Phase B目标Python缺`mmap`/`resource`/`fcntl`，session未启动；target.7 WIP未解决。见`PHASE_B_TARGET_RUNTIME_BLOCKER.md`。
+>
 > **2026-11-24 步骤1修复**：target.5 Workbench 重新解包后完成 0.5.3 安装→回滚0.4冒烟，committed c7e.../a41f...；相机终态0.4、无Phase B。target.5 已签不改；target.6 任务书见 `CODEX_TARGET6_TASK.md`。Phase B 真机仍需用户明确授权。
 
 > 状态：**target.5 Phase A/影像已于 2026-11-24 执行并通过；A/B 重启对照显示 0.4 基线与 0.5.3 目标均在重启后 120s 内未自动枚举 USB/ADB，均需操作者重插并选“进充电”；非 0.5.3 独有**。Phase B 仍未授权/未执行。target.5 控制面离线复核已通过。这是 DSH/Lead 的测试计划，不是 Codex 的验收结果。target.5 Phase A 已完成 0.4→Foundation0.5.3 + 三包0.5.2→0.4；重启异常未归因。Phase B 仍须用户明确授权；执行前确认 USB 已枚举、相机已选“进充电”，会话期间不重启。相机重启后若工作台未连接，先重新插拔数据线并在相机 USB 菜单选择“仅充电/进充电”，不要据此判断系统未启动。

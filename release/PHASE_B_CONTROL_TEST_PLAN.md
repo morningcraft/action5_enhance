@@ -2,6 +2,8 @@
 
 > 2026-11-24 target.6候选更新：仅把USB重连提示与显式版本门带入新Workbench，四包及marker与target.5原字节相同；下方target.5 Phase A/影像、安装修复和重启A/B均保留为历史证据，不代表target.6或Phase B已上机。target.6仍test-only/default OFF/不发布，须DSH独立复核，真机另授权。
 
+> **2026-11-24 目标运行时阻塞**：target.6 Phase A冒烟通过；Phase B目标缺`mmap`/`resource`/`fcntl`，session未启动；target.7 WIP未解决。见`PHASE_B_TARGET_RUNTIME_BLOCKER.md`。
+>
 > **2026-11-24 更新**：target.5 Phase A/影像/重启 A/B 已完成；target.5 Workbench 安装状态已修复；target.6（仅 Workbench USB 提示）待 Codex 生成。Phase B 真机仍未授权/未执行；不要在本轮把 target.5 控制面结论当成目标已验。见 `CODEX_TARGET6_TASK.md`、`../action_reverse/action5/notes/evidence/2026-11-24_target5_phaseA/RESULT.md`。
 
 2026-11-23。实现合同为`foundation/sdk/PHASE_B_CONTROL_CONTRACT.md`；本文件是Codex控制器的专属测试交接，不替代Lead的`PHASE_B_TEST_PLAN.md`或用户设备授权。

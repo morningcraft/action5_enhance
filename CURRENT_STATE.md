@@ -1,12 +1,12 @@
 # Action 5 Enhance 当前状态
 
-## 2026-11-24 最新状态（优先于下方历史）
+## 2026-11-24 最新状态（Phase B阻塞）
 
-- 日常实验机仍为 **0.4.2 / 0.4.0 / 0.4.1 / 0.4.0**；target-test 为独立测试线。
-- 已签 **target.5**（`1.1.0-target.5`，Foundation0.5.3 + 三包0.5.2）已封存；Phase A/影像与重启A/B已完成，Phase B未授权。target.5 Workbench安装状态已修复，0.5.3安装→回滚0.4冒烟通过；最终相机0.4、pending=false、无新增媒体、无Phase B。
-- 下一步 **target.6** 由Codex生成：只把Workbench USB重启提示带入已签候选，四包载荷不变。任务书：[release/CODEX_TARGET6_TASK.md](release/CODEX_TARGET6_TASK.md)。
-- Workbench已加USB提示：重启后主机看不到设备时，重插数据线并在相机USB菜单选“仅充电/进充电”，不要据此判断系统未启动。
-- 证据：[target.5 Phase A](../action_reverse/action5/notes/evidence/2026-11-24_target5_phaseA/RESULT.md) · [安装修复](../action_reverse/action5/notes/evidence/2026-11-24_target5_workbench_repair/RESULT.md)。
+- 日常相机仍 **0.4.2/0.4.0/0.4.1/0.4.0**；target.6候选已封存。
+- target.6 **Phase A安装冒烟通过**：0.5.3安装、双屏/health/camera正常，无新增媒体，回滚0.4。
+- target.6 **Phase B真机未启动**：目标Python 3.10.13最小构建缺 `mmap`/`resource`/`fcntl`；target.6探测另有UDC/parent误判。target.7 WIP已修探测/锁但未解决缺失扩展，**未交付**。
+- 需要新Foundation/target.8解决目标运行时。[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)
+- 证据：[Phase A/Phase B尝试](../action_reverse/action5/notes/evidence/2026-11-24_target6_phaseA_phaseB_attempt/RESULT.md)
 
 ## Target-test模式（2026-11-22，仅准备）
 

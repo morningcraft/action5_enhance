@@ -1,8 +1,6 @@
 # Action 5 Enhance
 
-> **2026-11-24 当前源码/候选状态**：源码当前以 target-test 线为主。已签 **target.5**（`1.1.0-target.5`，Foundation0.5.3 + a5CLI/photo-enhance/devtools-ui 0.5.2）为 test-only；Phase A/影像与重启A/B已完成，Phase B未授权。target.5 Workbench安装状态已修复；下一步由Codex生成 **target.6**（只带Workbench USB重启提示，四包载荷不变）。任务书：[release/CODEX_TARGET6_TASK.md](release/CODEX_TARGET6_TASK.md)。
->
-> 日常实验机仍为 **0.4.2 / 0.4.0 / 0.4.1 / 0.4.0**，rc.5/rc.6未改；未公开发布。target.6尚未生成，不要把它当已验候选或正式发行物。
+> **2026-11-24 当前状态**：target.6候选已封存；Phase A安装冒烟通过。**Phase B真机被目标Python运行时阻塞**（最小Python缺`mmap`/`resource`/`fcntl`）；target.7 WIP只修了探测/父目录/锁，未交付。详见[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)。日常实验机0.4，未发布。
 
 ## SD3 历史开发基线（2026-11-22；由SD4追加）
 
