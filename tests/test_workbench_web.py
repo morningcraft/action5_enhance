@@ -44,6 +44,8 @@ class WorkbenchWebNoticeTests(unittest.TestCase):
         server = (ROOT / "workbench/local-server.mjs").read_text()
         self.assertIn("values.public && targetTest", server)
         self.assertIn("工程材料未就绪；不会打开 9008 会话", server)
+        self.assertIn("invalid journal scope", server)
+        self.assertIn("没有由本工作台保存的回退历史", server)
 
 
 if __name__ == "__main__":

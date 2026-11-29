@@ -326,7 +326,10 @@ const server = createServer(async (req, res) => {
       await bridge(action, ["plan", "apply", "engineering", "native-log"].includes(action) ? await readJson(req) : undefined);
     return respond(200, action === "state" && targetTest ? {...result,targetTest,previewPolicy:signedPreviewPolicy,previewSessionActive:false} : result);
   } catch (error) {
-    return respond(400, { error: error.message });
+    const message = error.message === "invalid journal scope"
+      ? "该能力包没有由本工作台保存的回退历史；先卸载，或使用有历史记录的更新后再回退。"
+      : error.message;
+    return respond(400, { error: message });
   } finally {
     if (mutating) writing = false;
   }
