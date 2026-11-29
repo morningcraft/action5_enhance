@@ -114,3 +114,10 @@ dialog li { margin-block: 6px; }
 .usb-reconnect-note {display:grid;gap:3px;margin-bottom:16px;padding:11px 13px;border:1px solid #b9cfd6;border-radius:6px;background:#eef7f9;color:#2b4e56;font-size:.86rem;overflow-wrap:anywhere;}
 .usb-reconnect-note strong {color:#1d3c43;}
 .usb-reconnect-note span {color:#3f6068;}
+
+
+.public-preview-note { display:flex; gap:10px; align-items:flex-start; margin:18px 0; padding:12px 14px; border:1px solid #d8c48a; border-radius:8px; background:#fff9e8; color:#4d3d16; }
+.public-preview-note strong { white-space:nowrap; }
+.intro-actions { display:flex; gap:8px; }
+.support-panel { margin-bottom:18px; }
+.support-panel p { margin:8px 0; line-height:1.55; }

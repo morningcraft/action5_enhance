@@ -16,6 +16,32 @@ class WorkbenchWebNoticeTests(unittest.TestCase):
         css = (ROOT / "workbench/web/style.css").read_text()
         self.assertIn('.usb-reconnect-note', css)
 
+    def test_public_preview_surface_is_not_target_test(self):
+        html = (ROOT / "workbench/web/index.html").read_text()
+        self.assertIn("WORKBENCH_BUILD_LABEL", html)
+        self.assertIn('id="public-preview-note"', html)
+        self.assertIn("0.4 技术预览", html)
+        self.assertIn('id="support-panel"', html)
+        self.assertIn('id="diagnostics"', html)
+        self.assertNotIn("TARGET TEST / NOT FOR PUBLICATION", html)
+        self.assertNotIn("Start-PhaseB", html)
+
+    def test_public_launchers_use_stable_bundles_and_support_matrix(self):
+        camera = (ROOT / "workbench/Start-Camera.command").read_text()
+        offline = (ROOT / "workbench/Start-Offline.command").read_text()
+        menu = (ROOT / "workbench/Start-Menu.command").read_text()
+        matrix = (ROOT / "workbench/SUPPORT_MATRIX.md").read_text()
+        self.assertIn("dist/workbench-acceptance", camera)
+        self.assertIn("0.4 技术预览", camera)
+        self.assertIn("--public", camera)
+        self.assertIn("dist/workbench-acceptance", offline)
+        self.assertIn("0.4 技术预览", offline)
+        self.assertIn("--public", offline)
+        self.assertIn("Start-Camera.command", menu)
+        self.assertIn("Start-Offline.command", menu)
+        self.assertIn("qcs8550_ac204", matrix)
+        self.assertIn("真实 EDL 写入仍需单独验收", matrix)
+
 
 if __name__ == "__main__":
     unittest.main()

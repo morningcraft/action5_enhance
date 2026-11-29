@@ -295,3 +295,10 @@ release/PHASE_B_CONTROL_TEST_PLAN.md,Phase B controller local implementation,CC-
 tests/test_executor_cleanup.py,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
 tests/test_phase_b_clock.py,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
 release/native-sdk-baseline-0.5.3.json,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
+workbench/Start-Camera.command,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/Start-Menu.command,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/README.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+workbench/SUPPORT_MATRIX.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+workbench/release-public.pem,action5_enhance release public key; no private material,GPL-3.0-or-later,local-review
+workbench/review-public.pem,action5_enhance review public key; no private material,GPL-3.0-or-later,local-review
+tools/build-public-preview.py,action5_enhance public preview assembly,GPL-3.0-or-later,local-review

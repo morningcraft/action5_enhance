@@ -10,6 +10,15 @@
 - 发布级别：technical preview / early access，不是 1.0/普通消费级。
 - 浏览器不直接做 9008 写入；本机 Node 服务 + Python `foundation/prep` 后端负责 USB/EDL，浏览器负责引导、确认、进度和恢复。
 
+## 当前进度（2026-11-29）
+
+- **解锁工具（1/4）**：公开启动器/菜单、0.4 bundles、公开模式服务端保护、技术预览 UI、支持范围、诊断导出已实现；fixture 下页面/状态/安装可用。
+- **解锁工具（2/4）**：`foundation/prep` 状态/识别/解锁/恢复仍接在设备准备面板；公开模式拒绝 test candidate；真实 9008 写入尚未在可牺牲设备复验。
+- **解锁工具（3/4）**：随包照片/工程可选包导入、四包安装/回退/卸载、诊断、恢复入口已走 fixture；真机验收未做。
+- **解锁工具（4/4）**：可从已签 0.4 Workbench 候选重组未签名外层技术预览 ZIP；正式签名/公证/真机验收未完成。
+- 预览构建：`python3 -B tools/build-public-preview.py --candidate dist/m6/Action5-1.0.0-rc.6 --output dist/workbench-public-preview-2026-11-29 --date 2026-11-29 --smoke`。
+- 说明：外层预览未签名；四包和候选 Workbench 的签名/摘要来自已签候选。真实 EDL 写入仍需单独授权与验收。
+
 ## 范围
 
 ### 必须

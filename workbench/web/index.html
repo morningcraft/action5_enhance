@@ -9,14 +9,18 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>1.1.0-rc.1</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
+  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>WORKBENCH_BUILD_LABEL</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
   <main class="wrap">
     <p id="target-test-banner" role="alert" hidden></p>
     <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="相机重启后未连接提示">
       <strong>相机重启后工作台没有连接？</strong>
       <span>如果机身已经开机，但主机看不到设备：重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电/进充电”，再点“刷新状态”。不要据此判断系统未启动。</span>
     </section>
-    <div class="intro"><h1>能力包</h1><button id="refresh" type="button">刷新状态</button></div>
+    <section id="public-preview-note" class="public-preview-note" role="note" aria-label="公开发布边界">
+      <strong>0.4 技术预览</strong>
+      <span>面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。非官方工具，操作前请阅读支持范围、恢复和备份说明。此页面不启用扩展能力/应用框架测试。</span>
+    </section>
+    <div class="intro"><h1>能力包</h1><div class="intro-actions"><button id="diagnostics" type="button">导出诊断</button><button id="refresh" type="button">刷新状态</button></div></div>
     <p id="message" role="status" aria-live="polite" hidden></p>
     <section id="prepare-panel" class="panel separated prepare-panel" aria-labelledby="prepare-title">
       <header class="panel-head">
@@ -33,6 +37,13 @@
           <button id="prepare-reset" type="button">重置准备进度</button>
         </div>
       </div>
+    </section>
+    <section id="support-panel" class="panel support-panel" aria-labelledby="support-title">
+      <header class="panel-head"><h2 id="support-title">支持范围与恢复</h2></header>
+      <p>当前技术预览：Action 5 Pro / QCS8550 / 已记录固件 profile；不承诺跨机型、跨固件、全部拍照模式或视频长录。</p>
+      <p>安装前先确认相机已 Root ADB；解锁/工程准备需要用户自备四件材料，本工具只在页面提示和 SHA-256 校验通过后执行。异常失联时先看回执，不要重复提交。</p>
+      <p>诊断文件只在本机下载，不自动上传；提交反馈前请检查是否包含序列号、路径或个人媒体信息。</p>
+      <div class="actions bundled-optional"><span>随包可选能力：</span><button id="import-photo" type="button">导入照片强化</button><button id="import-devtools" type="button">导入工程界面</button></div>
     </section>
     <div class="workspace">
       <section class="panel" aria-labelledby="packages-title">

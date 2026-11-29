@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify } from "node:crypto";
-import { access, mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readdir, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,8 @@ const { values } = parseArgs({ options: {
   images: { type: "string" },
   "native-host-fixture": { type: "boolean", default: false },
   "native-policy": { type: "string" },
+  label: { type: "string", default: "1.1.0-rc.1" },
+  public: { type: "boolean", default: false },
   port: { type: "string", default: "0" },
 }});
 const port = Number(values.port);
@@ -99,6 +101,8 @@ if (targetTest) {
   if (!isDeepStrictEqual(validated.preview_policy,signedPreviewPolicy)) throw new Error("Phase B signed policies differ");
   targetTest=validated.policy;
 }
+if (values.public && targetTest) throw new Error("Public Workbench refuses a test candidate");
+if (values.public && !signedDefaults) console.warn("Public preview is using unsigned default packages; use a signed candidate for distribution.");
 
 
 const token = randomBytes(24).toString("hex");
@@ -109,7 +113,7 @@ const assets = new Map(await Promise.all([
   ["/style.css", "style.css", "text/css"],
 ].map(async ([route, file, type]) => {
   let data = await readFile(join(scripts, "web", file), "utf8");
-  if (route === "/") data = data.replace("WORKBENCH_SESSION", token);
+  if (route === "/") data = data.replace("WORKBENCH_SESSION", token).replace("WORKBENCH_BUILD_LABEL", values.label);
   return [route, { data, type }];
 })));
 
@@ -119,7 +123,7 @@ function bridge(action, request) {
       ["-B", join(scripts, "package_bridge.py"), ...target,
        "--imports", imports, "--bundles", resolve(values.bundles),
        ...(targetTest && values.camera ? ["--operator-confirmation",resolve(values["operator-confirmation"]),"--confirmation-parent",String(process.ppid)] : []),
-       ...[...values["trust-key"], ...(releasePem ? [releasePem] : [])].flatMap(file => ["--trust-key",resolve(file)]),
+       ...(values.public ? [] : [...values["trust-key"], ...(releasePem ? [releasePem] : [])].flatMap(file => ["--trust-key",resolve(file)])),
        ...(values["native-host-fixture"] ? ["--native-host-fixture"] : []),
        ...(values["native-policy"] ? ["--native-policy",resolve(values["native-policy"])] : []), action],
       { stdio: ["pipe", "pipe", "pipe"], timeout: 220_000, env: { ...process.env, A5_NATIVE_OWNER_PID: String(process.pid) } });
@@ -239,6 +243,21 @@ async function importPackage(request) {
   }
 }
 
+async function importBundledOptional(request) {
+  if (targetTest) throw new Error("Test candidates must import optional packages through their signed cohort");
+  const body = await readJson(request);
+  const id = body.id;
+  if (!["photo-enhance", "devtools-ui"].includes(id)) throw new Error("Unsupported bundled optional capability");
+  const directory = join(bundles, "optional");
+  const names = (await readdir(directory)).filter(name => (name.startsWith(id + "-") || name.startsWith("a5-" + id + "-")) && /[.]tar[.]gz$/.test(name));
+  if (names.length !== 1) throw new Error("Bundled optional capability is missing or ambiguous: " + id);
+  const file = join(directory, names[0]);
+  const [contents, signature] = await Promise.all([readFile(file), readFile(file + ".sig")]);
+  if (!keys.some(key => verify(null, contents, key, signature))) throw new Error("Bundled optional capability signature is not trusted");
+  const digest = createHash("sha256").update(contents).digest("hex");
+  return bridge("import", { file, sha256: digest, signature: signature.toString("base64") });
+}
+
 async function applyPlan(values) {
   if (values.action === "install") {
     const plan = await bridge("plan", values);
@@ -288,17 +307,18 @@ const server = createServer(async (req, res) => {
   const prepareName = prepareRoute ? action.slice("prepare".length).replace(/^\//, "") : "";
   const allowed = route.startsWith("/api/") && (
     (req.method === "GET" && (action === "state" || action === "prepare")) ||
-    (req.method === "POST" && (["plan", "apply", "import", "engineering", "recover", "native-log"].includes(action) ||
+    (req.method === "POST" && (["plan", "apply", "import", "import-bundled", "engineering", "recover", "native-log"].includes(action) ||
       (prepareRoute && ["identify", "unlock", "restore", "reset"].includes(prepareName) &&
        route === "/api/prepare/" + prepareName))));
   if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
-  const mutating = ["apply", "import", "engineering", "recover"].includes(action) ||
+  const mutating = ["apply", "import", "import-bundled", "engineering", "recover"].includes(action) ||
     (prepareRoute && prepareName);
   if (writing && mutating) return respond(409, { error: "另一个操作尚未完成。" });
   if (mutating) writing = true;
   try {
     if (targetTest && ["engineering","native-log"].includes(action)) throw new Error("Phase A permits only four-package migration/rollback");
     const result = action === "import" ? await importPackage(req) :
+      action === "import-bundled" ? await importBundledOptional(req) :
       action === "apply" ? await applyPlan(await readJson(req)) :
       action === "prepare" ? await prepBridge("status") :
       prepareRoute ? await prepareAction(prepareName, await readJson(req)) :

@@ -208,6 +208,25 @@ async function perform(operation, notice) {
   }
 }
 
+$("diagnostics").addEventListener("click", () => {
+  if (!window.confirm("将生成一份本地诊断文本，仅供你自己保存/提交；不会自动上传。继续？")) return;
+  const report = {
+    schema: 1,
+    generated_at: new Date().toISOString(),
+    build: $("public-preview-note")?.innerText || "",
+    state,
+    preparation: prepare,
+    note: "Review for serial numbers, local paths and media details before sharing.",
+  };
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "action5-workbench-diagnostics.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  message("诊断文件已生成，请先检查内容再分享。");
+});
 $("refresh").addEventListener("click", () => perform(async () => { await refresh(); return "状态已更新。"; }, "正在读取状态…"));
 $("import").addEventListener("submit", event => {
   event.preventDefault();
@@ -331,6 +350,14 @@ $("prepare-reset").addEventListener("click", () => {
   if (!window.confirm("只重置本机准备进度记录，不会改动相机。继续？")) return;
   void prepareOperation("reset", {}, "正在重置准备进度…");
 });
+
+for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {
+  $(button).addEventListener("click", () => perform(async () => {
+    const result = await post("import-bundled", { id });
+    await refresh();
+    return `已导入随包能力 ${packageName(result.id)} ${result.version}。`;
+  }, "正在验证随包能力…"));
+}
 
 await perform(async () => { await refresh(); return ""; }, "正在读取设备…");
 await refreshPrepare();
