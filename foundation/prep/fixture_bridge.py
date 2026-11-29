@@ -71,7 +71,7 @@ def run(argv=None):
     def shell(_target, command, **_kwargs):
         if command == 'id':
             return 'uid=0(root) gid=0(root)'
-        if 'def save_json(' in command:
+        if 'def save_json(' in _kwargs.get('input_text', ''):
             simulation['repaired'] = True
             return json.dumps({'backup': '/offline/repair', 'disabled': list(boot.DROPINS),
                                'root_readonly_restored': True})

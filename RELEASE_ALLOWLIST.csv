@@ -308,3 +308,5 @@ tests/test_prep_boot.py,EDL startup and repair regression tests,GPL-3.0-or-later
 tests/workbench_edl_browser.mjs,EDL offline browser acceptance,GPL-3.0-or-later,local-review
 release/CODEX_WORKBENCH_EDL_SAFE_FLOW_TASK.md,Workbench EDL safety task,CC-BY-SA-4.0,local-review
 release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md,Workbench EDL safety implementation handoff,CC-BY-SA-4.0,local-review
+tests/test_prep_failure_recovery.py,Two-slot EDL failure recovery tests,GPL-3.0-or-later,local-review
+tests/test_prep_adb_stdin.py,ADB stdin transport regression tests,GPL-3.0-or-later,local-review

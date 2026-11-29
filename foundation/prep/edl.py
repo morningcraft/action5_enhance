@@ -4,8 +4,8 @@ Everything that touches the wire lives here: exactly one Sahara upload, one
 Firehose negotiation, GPT validation, a twice-read backup, an empty-write
 self-test, ordered writes with a per-partition readback, and a final normal
 reset.  The session is deliberately single-shot; every check runs before the
-first real write, and the active ABL is always written last so a failure can be
-rolled back with the bytes read in the backup stage.
+first real write, and both ABL slots are backed up before programming. Any attempted ABL
+write is restored on failure, including partial writes and failed readback.
 
 Safety semantics kept from the original hardware-tested implementation:
 
@@ -16,8 +16,8 @@ Safety semantics kept from the original hardware-tested implementation:
 * the program path is proven by rewriting existing bytes (empty write) before
   any real image is sent;
 * every write is read back and compared with the expected digest;
-* on failure the session stops, rolls back the active ABL when needed, and only
-  resets when a write already happened.
+* on failure the session stops and restores every attempted ABL slot; an
+  incomplete rollback keeps the device in the loader for explicit recovery.
 
 ``edlclient`` is an optional host dependency.  Importing this module does not
 import it; :func:`prepare_upstream` raises :class:`EdlDependencyError` with an
@@ -411,7 +411,7 @@ def write_verified(firehose, lun, first, count, source, expected_sha256, entry,
     return written
 
 
-def self_test(firehose, extents, origin, entry, session, userdata=None):
+def self_test(firehose, extents, origin, entry, session, userdata=None, before_abl=None):
     """Prove the program path by rewriting existing bytes before any real change.
 
     Three shapes cover LUN 4 single-sector, LUN 4 multi-chunk and LUN 0 writes.
@@ -423,6 +423,8 @@ def self_test(firehose, extents, origin, entry, session, userdata=None):
                    extents['devinfo'][2], Path(session) / 'devinfo.bin',
                    backup['devinfo.bin']['sha256'], entry, 'self_test_devinfo',
                    session, section='self_test')
+    if before_abl:
+        before_abl('abl_b', 'self-test')
     write_verified(firehose, extents['abl_b'][0], extents['abl_b'][1],
                    extents['abl_b'][2], Path(session) / 'abl_b.bin',
                    backup['abl_b.bin']['sha256'], entry, 'self_test_abl_b',
@@ -436,10 +438,10 @@ def self_test(firehose, extents, origin, entry, session, userdata=None):
 
 
 def plan_abl(current_a, current_b, factory):
-    """Return the ABL slots that still need the factory image, active slot last."""
+    """Return differing slots in deterministic order, independent of active slot."""
     slots = [name for name, current in (('abl_a', current_a), ('abl_b', current_b))
              if current != factory]
-    return sorted(slots, key=lambda name: name == 'abl_b')
+    return slots
 
 
 def _material_for_write(materials, partition, label):
@@ -502,7 +504,8 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         'extensions_installed': extensions_installed,
         'data_guard': data_guard,
         'devinfo_generation': 'pending-contract',
-        'abl_hashes': {},
+        'abl_hashes': {}, 'abl_attempts': [],
+        'abl_policy': 'restore-all-attempted-slots', 'active_slot': 'unknown',
     }
 
     def stage(name, detail=None):
@@ -513,6 +516,10 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         _write_receipt(output, entry)
         if log:
             log('[%7.2fs] %s%s' % (row['at'], name, (': %s' % (detail,)) if detail else ''))
+
+    def before_abl(slot, phase):
+        entry['abl_attempts'].append({'slot': slot, 'phase': phase})
+        stage('abl-program-attempt', {'slot': slot, 'phase': phase})
 
     handle = None
     failure = None
@@ -557,17 +564,19 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         entry['abl_hashes'] = {name: digest(origin[name]) for name in ('abl_a', 'abl_b')}
         stage('backup-verified', {name: digest(data) for name, data in origin.items()})
         # 3. Empty-write self-test proves the program path.
-        self_test(firehose, extents, origin, entry, output, userdata)
+        self_test(firehose, extents, origin, entry, output, userdata, before_abl=before_abl)
         stage('program-self-test-verified', sorted(entry['self_test']))
         # 4. Unlocked devinfo.
         write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
                        devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
         stage('devinfo-unlocked')
-        # 5. Factory ABL: only differing slots, active slot last.
+        # 5. Only differing ABL slots. Both originals are already backed up;
+        # recovery covers every attempted slot without assuming an active slot.
         if digest_file(abl['path']) != abl['sha256']:
             raise EdlError('ABL source digest changed before programming')
         factory = Path(abl['path']).read_bytes()
         for slot in plan_abl(origin['abl_a'], origin['abl_b'], factory):
+            before_abl(slot, 'engineering-image')
             write_verified(firehose, 4, extents[slot][1], extents[slot][2],
                            abl['path'], abl['sha256'], entry, slot, output)
             stage('abl-written', slot)
@@ -585,22 +594,29 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         failure = error
         entry['error'] = '%s: %s' % (type(error).__name__, error)
         stage('failed', entry['error'])
-        # Restore the active ABL when it was already replaced and the loader can
-        # still be used; without a bootable ABL the camera would not leave 9008.
-        if handle is not None and handle.firehose is not None and 'abl_b' in entry['writes']:
-            try:
-                write_verified(handle.firehose, 4, extents['abl_b'][1], extents['abl_b'][2],
-                               output / 'abl_b.bin', entry['backup']['abl_b.bin']['sha256'],
-                               entry, 'abl_b_rollback', output)
-                stage('abl-rollback-ok')
-            except Exception as rollback_error:  # noqa: BLE001 - reported, not hidden
-                entry['rollback_error'] = str(rollback_error)
-                stage('abl-rollback-failed', entry['rollback_error'])
+        # An attempted program may have changed bytes even if write_verified
+        # never returned. Restore each slot once, in reverse last-touch order.
+        attempts = dict.fromkeys(row['slot'] for row in reversed(entry['abl_attempts']))
+        if handle is not None and handle.firehose is not None:
+            for slot in attempts:
+                try:
+                    lun, first, sectors = extents[slot]
+                    write_verified(handle.firehose, lun, first, sectors,
+                                   output / (slot + '.bin'),
+                                   entry['backup'][slot + '.bin']['sha256'],
+                                   entry, slot + '_rollback', output)
+                    stage('abl-rollback-ok', slot)
+                except Exception as rollback_error:
+                    entry.setdefault('rollback_errors', {})[slot] = str(rollback_error)
+                    stage('abl-rollback-failed', {'slot': slot, 'error': str(rollback_error)})
+            if entry.get('rollback_errors'):
+                entry['rollback_error'] = 'ABL rollback incomplete; loader retained for recovery'
         raise
     finally:
         try:
             wrote_something = bool(entry['writes'])
-            should_reset = bool(reset and (failure is None or wrote_something))
+            should_reset = bool(reset and not entry.get('rollback_errors')
+                                and (failure is None or wrote_something))
             entry['reset_skipped'] = not should_reset
             if (handle is not None and handle.uploaded and handle.firehose is not None
                     and getattr(handle.firehose, 'reset_allowed', True) and should_reset):

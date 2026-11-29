@@ -11,6 +11,8 @@
 | `prepare.py` / `bridge.py` | 本地状态、排他操作锁、CLI 和 JSON 回执 |
 | `fixture_bridge.py` | 仅用于明确选择的离线测试，使用生成材料与虚拟 Firehose |
 
+ABL 处理采用两槽备份和失败时恢复所有已尝试槽的策略，活动槽没有被假定为 B。未能完整回滚时保留 loader。目标机的两段 Python 脚本通过 stdin 传送，命令行只含固定解释器参数。
+
 ## 材料与数据保护
 
 ABL 和 Firehose loader 继续由用户提供，始终验证大小与固定摘要。devinfo 自生成的设备字段合同尚缺，当前默认路径需要校验过的 `devinfo_unlocked.bin` 覆盖文件。就绪状态明确返回 `devinfo_generation=pending-contract`，不得据此声称自生成已验。

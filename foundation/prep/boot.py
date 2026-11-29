@@ -6,7 +6,6 @@ observations and a shell adapter, so the same checks run against offline tests.
 from contextlib import contextmanager
 import json
 import re
-import shlex
 import signal
 import threading
 import subprocess
@@ -211,8 +210,7 @@ print(json.dumps(receipt))
 '''
 
 
-def python_command(source):
-    return '/usr/bin/python3 -B -c ' + shlex.quote(source)
+PYTHON_STDIN = '/usr/bin/python3 -B -'
 
 
 def select_target(serial, inventory, adb_inventory, model):
@@ -241,7 +239,7 @@ def inspect(target, shell):
     identity = shell(target, 'id', timeout=4)
     if not re.search(r'\buid=0\(root\)', identity):
         raise ValueError('ADB is available but is not root')
-    result = json.loads(shell(target, python_command(SNAPSHOT_SCRIPT), timeout=18))
+    result = json.loads(shell(target, PYTHON_STDIN, input_text=SNAPSHOT_SCRIPT, timeout=18))
     if result.get('uid') != 0 or not result.get('boot_id'):
         raise ValueError('camera boot snapshot could not be verified')
     if not isinstance(result.get('services'), dict) or any(
@@ -316,9 +314,9 @@ def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
             raise VerificationDeadline('boot verification reached its time limit')
         return max(0.05, deadline - clock()) if timeout > 0 else 18
 
-    def bounded_shell(target, command, timeout=18):
+    def bounded_shell(target, command, timeout=18, **kwargs):
         budget = min(timeout, remaining())
-        output = shell(target, command, timeout=budget)
+        output = shell(target, command, timeout=budget, **kwargs)
         remaining()
         return output
 
@@ -372,7 +370,7 @@ def repair(serial, model, inventory, adb_inventory, shell):
     before = inspect(target, shell)
     if not orphaned(before):
         raise ValueError('native repair needs missing launch.sh and orphan Foundation drop-ins')
-    detail = json.loads(shell(target, python_command(REPAIR_SCRIPT), timeout=160))
+    detail = json.loads(shell(target, PYTHON_STDIN, input_text=REPAIR_SCRIPT, timeout=160))
     result = verify(serial, model, inventory, adb_inventory, shell, timeout=15)
     result['repair'] = {'before': before, 'actions': detail, 'after': result.get('snapshot')}
     if detail.get('error') or not detail.get('root_readonly_restored'):

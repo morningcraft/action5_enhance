@@ -99,10 +99,17 @@ def adb_output(timeout=15):
     return result.stdout if result.returncode == 0 else ''
 
 
-def adb_shell(target, command, timeout=20):
-    result = subprocess.run(['adb', '-t', target['transport'], 'shell', command],
-                            capture_output=True, text=True, timeout=timeout,
-                            env=dict(os.environ, ADB_LIBUSB='0'))
+def adb_shell(target, command, timeout=20, input_text=None):
+    """Keep Python source on stdin and only a fixed interpreter on argv."""
+    if input_text is not None:
+        if command != boot.PYTHON_STDIN:
+            raise BridgeError('stdin execution requires the fixed target Python command')
+        arguments = ['shell', '-T', '-x', '/usr/bin/python3', '-B', '-']
+    else:
+        arguments = ['shell', command]
+    result = subprocess.run(['adb', '-t', target['transport'], *arguments],
+                            input=input_text, capture_output=True, text=True,
+                            timeout=timeout, env=dict(os.environ, ADB_LIBUSB='0'))
     if result.returncode != 0:
         raise BridgeError('adb shell failed: ' + (result.stderr or '')[-200:])
     return result.stdout.strip()

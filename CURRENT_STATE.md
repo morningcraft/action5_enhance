@@ -1,5 +1,9 @@
 # Action 5 Enhance 当前状态
 
+## 2026-11-30 DSH 复核 R1／R2 修复（离线）
+
+同一修复分支补齐双槽 ABL 失败回滚，覆盖部分写入和读回失败；去掉 B 活跃槽假设，回滚不完整则保留 loader。启动检查与修复脚本均改为 stdin 传送，实际主机子进程已验证完整大载荷。DSH 真机执行、devinfo 合同与 R4 继续按原分工验收。 [实施说明](release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)
+
 ## 2026-11-29 Workbench EDL 安全流程修复（离线）
 
 在独立分支 `fix/workbench-edl-safe-flow` 实现默认保留 userdata、双路径材料检查、已装扩展保护、120 秒启动确认、固定范围的原厂启动修复和两步恢复计划。会话回滚与原厂恢复明确区分，恢复确认绑定展示过的来源摘要。虚拟 Firehose 与浏览器覆盖成功、超时和修复。devinfo 设备字段合同缺失，当前采用严格校验的用户文件 fallback。

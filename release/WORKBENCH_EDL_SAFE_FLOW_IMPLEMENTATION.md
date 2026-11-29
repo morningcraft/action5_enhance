@@ -2,6 +2,15 @@
 
 2026-11-29，分支 `fix/workbench-edl-safe-flow`。从 `feat/public-workbench@63651ec` 创建，该提交包含任务书指定的 `79903b6`。LUT 默认开关的 `56e64c7` 为独立分支，本次不合入该功能代码。
 
+## 2026-11-30 DSH 复核 R1／R2 修复
+
+- R1 去掉活动槽固定为 B 的假设。两槽都先做两遍备份，记录每次尝试写入，在任一阶段失败时按最后触碰顺序恢复所有尝试过的 ABL 槽，包括部分写入、写后回读失败。某槽回滚失败仍继续恢复另一槽，保留 loader 并禁止自动复位。回执的 active_slot 明确为 unknown，未声称读取过活动槽。
+- R2 将 SNAPSHOT_SCRIPT 和 REPAIR_SCRIPT 改为固定的 `adb shell -T -x /usr/bin/python3 -B -`，脚本放在 stdin。原有 root 检查、超时与结果校验保留。真实主机子进程验证两段原始脚本及更大 Unicode 载荷的字节长度与 SHA-256，目标机执行仍留待 DSH 真机验收。
+
+本轮全量 467 项（453 通过、14 条件跳过）、针对性回归 85 项及 EDL 浏览器通过，独立复核 R1／R2 PASS。
+
+[本轮回执](../../action_reverse/action5/notes/evidence/2026-11-30_workbench_edl_r1_r2/RESULT.md)
+
 ## 行为
 
 - 默认准备只处理设备引导相关分区，userdata 不读、不备份、不自检、不写入。显式 include 需要材料完整、单独输入相机序列号。两种就绪状态和已装扩展的观察结果在页面可见。
