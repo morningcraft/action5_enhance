@@ -17,7 +17,7 @@
 - **解锁工具（3/4）**：随包照片/工程可选包导入、四包安装/回退/卸载、诊断、恢复入口已走 fixture；真机验收未做。
 - **解锁工具（4/4）**：可从已签 0.4 Workbench 候选重组未签名外层技术预览 ZIP；正式签名/公证/真机验收未完成。
 - 预览构建：`python3 -B tools/build-public-preview.py --candidate dist/m6/Action5-1.0.0-rc.6 --output dist/workbench-public-preview-2026-11-29 --date 2026-11-29 --smoke`。
-- 最终预览 SHA-256：`e81d45d057069fad758479746b35855a75c9116c4f81651b871cabd99c9ef4df`。
+- 最终预览 SHA-256：`2b4203a15bc9597cd65356c211a53585c5a8c1a324248198799935644b14a170`。
 - 说明：外层预览未签名；四包和候选 Workbench 的签名/摘要来自已签候选。真实 EDL 写入仍需单独授权与验收。
 
 ## 范围
