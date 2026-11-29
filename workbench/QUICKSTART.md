@@ -1,3 +1,5 @@
+> **2026-11-29 公开技术预览**：公开入口见 [README](README.md) 和 [SUPPORT_MATRIX](SUPPORT_MATRIX.md)；本文件下方为已签候选/历史说明。技术预览外层包未正式签名，真实 EDL/真机安装仍需验收。
+
 > **2026-11-24 当前状态**：最近已签 target.5（Foundation0.5.3+三包0.5.2，test-only）已完成Phase A/影像；Phase B未授权。target.5 Workbench安装状态已修复；下一版 target.6 由Codex生成，只加入本页的USB重启提示，四包载荷不变。日常实验机仍0.4。以下SD4/SD3/rc.6条目是历史候选说明。
 
 > **SD4候选1.1.0-rc.1**：新四包0.5.1，默认离线预览，真实入口/适配开关关闭。包/清单使用项目长期Ed25519签名，macOSDeveloperID/公证未做。最新合同在完整源码foundation/sdk/SD4_OFFLINE.md和release/SIGNING.md；下方SD3及旧候选说明按日期理解。
