@@ -5,6 +5,7 @@
 - 公开入口：`Start-Menu.command`（离线/相机选择）、`Start-Camera.command`、`Start-Offline.command`
 - 能力包：默认使用 `dist/workbench-acceptance` 的 0.4 四包
 - 设备准备：页面内“设备准备”使用 `foundation/prep`；四件材料由用户自备，真实 9008 写入仍需单独验收
+- 真机已验证：0.4 四包安装、照片包卸载/重装/回退（同 boot），媒体/LUT/设置保留；冷重启和真实 EDL 待现场验收
 - 支持范围：[SUPPORT_MATRIX.md](SUPPORT_MATRIX.md)
 - 诊断：页面“导出诊断”生成本地 JSON，不自动上传
 
