@@ -1,131 +1,58 @@
-# 设备准备与恢复（host 侧）
+# 设备准备与恢复
 
-本目录是 Action 5 Pro 9008/EDL 解锁、工程准备与恢复的**主机侧后端库与 CLI**，由旧工作区的硬件验证实现迁入。它只负责主机侧逻辑：不包含网页 UI、不依赖旧工作台实现，也不内置任何镜像。
+此目录提供主机侧的普通 USB／9008 识别、单次 EDL 会话和启动确认。默认流程保留相机 `/data`，写入校验通过后继续核对同机 Root ADB 与四个原厂服务。真实设备操作由使用者显式发起。
 
-## 模块
-
-| 模块 | 职责 |
+| 模块 | 用途 |
 | --- | --- |
-| `usb_devices.py` | 普通 USB / 9008 发现、模式分类、单机唯一性、Root ADB 目标、macOS 位置富化 |
-| `edl.py` | 单次 Sahara/Firehose 会话：GPT 校验、读两遍备份、空写自检、写入并逐段回读、失败回滚、正常复位 |
-| `restore.py` | 按本机 preparation session 的备份恢复 devinfo / ABL / userdata |
-| `prepare.py` | `identify → prepare → verify_root → install` 状态机；`install` 只接受外部回调/JSON |
-| `images.py` | 用户自备四件材料的定位与 SHA-256 校验 |
-| `bridge.py` | CLI 与 Workbench API 入口：`status/identify/unlock/install/restore/reset`，单个 JSON 输出 |
+| `images.py` | 必需与可选材料的大小、SHA-256、默认／完整路径就绪检查 |
+| `edl.py` | Sahara 身份、GPT、两遍备份、自检、逐项写入回读和复位 |
+| `boot.py` | 120 秒启动确认、同机 USB/ADB 绑定、缺失扩展的原厂启动修复 |
+| `restore.py` | 带来源与摘要的恢复计划、会话回滚和显式原厂备份恢复 |
+| `prepare.py` / `bridge.py` | 本地状态、排他操作锁、CLI 和 JSON 回执 |
+| `fixture_bridge.py` | 仅用于明确选择的离线测试，使用生成材料与虚拟 Firehose |
 
-模块名为 `usb_devices.py` 而不是 `usb.py`：`bridge.py` 会把本目录加入 `sys.path`，若文件名叫
-`usb` 会遮蔽真正的 PyUSB 包（旧实现同样用 `a5_usb.py` 避免该冲突）。
+## 材料与数据保护
 
-## 红线
+ABL 和 Firehose loader 继续由用户提供，始终验证大小与固定摘要。devinfo 自生成的设备字段合同尚缺，当前默认路径需要校验过的 `devinfo_unlocked.bin` 覆盖文件。就绪状态明确返回 `devinfo_generation=pending-contract`，不得据此声称自生成已验。
 
-- **单会话**：一次 9008 会话完成全部校验与写入；复位后设备离开 9008，需重新接深刷线。
-- **写前校验**：材料 SHA-256、会话备份摘要、GPT 几何、目标身份全部通过后才开始第一次真实写入。
-- **读两遍**：每个备份分区读两次并逐字节比较，回执记录 `twice: true`。
-- **空写自检**：真实写入前，用分区自身已有字节重写并回读，先证明 program 通路可用。
-- **逐段回读**：每次写入后立即回读并比对 SHA-256；不一致即停止。
-- **原厂恢复**：只从本机 session 备份恢复；槽 A 无法证明是原厂镜像时拒绝恢复，要求显式提供。
-- **失败不继续**：任何一步失败立即停止；已写活动 ABL 时用备份回滚，绝不带着半截状态继续。
-- **不内置素材**：仓库不附带工程镜像、ABL、userdata 或 Firehose loader；只保留清单中的摘要。
+默认不读取、备份、自检或写入 userdata。只有 `--include-userdata` 配合 `--confirm-userdata 相机序列号` 才进入完整路径，届时 userdata 材料必须完整匹配。当前路径需要的材料以及 devinfo 覆盖文件继续严格校验。跳过的 userdata 文件不会阻止默认流程，完整路径会校验它。Root ADB 可用时，普通 USB 的身份确认会保存已安装扩展、固定 drop-in 与启动文件的观察结果。无法读取时按未知状态保护数据。
 
-## 依赖
+`--skip-userdata` 显式选择默认行为。回执包括 `userdata_skipped`、`userdata.written`、`extensions_installed`、`boot_verification` 和实际执行过的 `repair`。写入的 `ok` 只表示该阶段的回读已通过，完整流程另以启动结果为准。
 
-主机侧只需要 Python 3.10+ 标准库即可导入本目录并运行离线测试。真实设备操作还需要：
+## 启动确认和修复
 
-| 依赖 | 用途 | 缺失时 |
-| --- | --- | --- |
-| `pyusb` + libusb | USB/9008 枚举 | `UsbDependencyError`，提示 `pip install pyusb` |
-| `edlclient` | Sahara 上传与连接封装 | `EdlDependencyError`，提示 `pip install edlclient` |
-| `adb` | 已准备设备的 Root ADB 核对 | `status` 中 `dependencies.adb=false`，`install` 报错 |
+写入后由工作台调用 `verify-boot`，最长等待 120 秒。它绑定已选相机的物理 USB 身份和 ADB transport，检查 `id`、GUI、前屏 GUI、QMMF、相机服务及扩展启动文件。USB 拓扑缺失且 ADB 是通用序列号时拒绝配对。超时提示重插普通线、唤醒、选择仅充电，再重新检测，检测不重复写入。
 
-若某个解释器已装好依赖，可用 `A5_EDL_PYTHON=/path/to/python` 让 CLI 自动切换过去。
-可用 `python3 foundation/prep/bridge.py status` 查看三项依赖探测结果。
+缺少扩展 launch.sh 且遗留 Foundation 启动配置时提供修复。修复仅处理固定四个 `91-a5-foundation.conf` 和两个扩展 unit，先保存原字节与摘要，再停用并重启原厂服务。持久的 active journal 支持中断后继续 daemon-reload、服务启动和 remount ro。未知来源、校验不符、非 Root、其他相机或完整扩展均被拒绝。
 
-## 用户自备材料
+## 恢复与回滚
 
-准备会话需要用户自己持有的四个文件，放在 `A5_IMAGES_DIR`：
+`restore --mode session` 使用本次会话备份，包含工程引导时也可回滚。`restore --mode stock` 另需同机原始备份清单，已知工程 ABL 摘要不得标成原厂。清单由用户声明原始来源，这不构成对外部来源的加密证明。
 
-| 文件名 | 内容 | 目标 |
-| --- | --- | --- |
-| `devinfo_unlocked.bin` | 解锁后的 devinfo（1 扇区） | LUN 4 `devinfo` |
-| `abl-factory.img` | 工厂 ABL（256 扇区） | LUN 4 `abl_a`/`abl_b` |
-| `userdata.img` | 工程 userdata（25472 扇区） | LUN 0 `userdata` |
-| `prog_ufs_firehose_sm8550.elf` | 签名 UFS Firehose loader | Sahara 上传 |
+恢复先生成计划，包含会话摘要、序列号、选定分区、来源、SHA-256 与 `plan_sha256`。只有再次确认同一摘要才写入，实际写前重新校验来源和实时 GPT。默认跳过 userdata；恢复完整 userdata 需要该会话确有对应的两遍备份及几何记录。
 
-文件由用户按自己设备的授权渠道取得；本仓库只保存 `images.DEFAULT_MANIFEST` 中的摘要与
-扇区数，用于拒绝缺失、截断或被替换的材料。材料集绑定机型 `qcs8550_ac204`；其他机型/固件
-版本应使用带 `--manifest` 的自备清单，并由使用者自行确认。
+原厂清单示例使用本地文件路径，支持相对清单所在目录的路径。需要的三个原厂文件均来自同一台目标机。
 
-材料不完整或任一字节不符时，`unlock` 会在打开 9008 会话**之前**拒绝执行。
-
-## 环境变量
-
-| 变量 | 含义 |
-| --- | --- |
-| `A5_IMAGES_DIR` | 四件材料所在目录（`--images-dir` 等价） |
-| `A5_PREP_STATE_DIR` | 状态与会话根目录（默认 macOS `~/Library/Application Support/Action5 Prep`，Linux `$XDG_STATE_HOME/action5-prep`） |
-| `A5_PREP_PROFILE` | 覆盖 `foundation/runtime/profile.json` 的 profile 路径 |
-| `A5_PREP_MANIFEST` | 覆盖材料清单 JSON 路径 |
-| `A5_EDL_PYTHON` | 已安装 PyUSB/edlclient 的解释器；CLI 检测到缺依赖时自动切换 |
-| `A5_PREP_REEXEC` | 内部使用，防止重复切换解释器 |
-
-状态目录结构：
-
-```
-<state-root>/prepare-state.json         # 当前进度（identify/prepare/verify_root/install）
-<state-root>/state-history/             # reset 时归档的旧进度
-<state-root>/sessions/prepare-<time>/   # 一次准备会话：receipt.json + 备份 + 回读
-<state-root>/sessions/restore-<time>/   # 一次恢复会话
+```json
+{
+  "schema": 1,
+  "kind": "stock-backup",
+  "serial": "A1B2C3D4",
+  "sources": {
+    "devinfo": {"source": "original-devinfo.bin", "sha256": "填写原始文件的SHA256"},
+    "abl_a": {"source": "original-abl-a.bin", "sha256": "填写原始文件的SHA256"},
+    "abl_b": {"source": "original-abl-b.bin", "sha256": "填写原始文件的SHA256"}
+  }
+}
 ```
 
-## CLI
+## 环境与测试
+
+状态和会话仍由 `A5_PREP_STATE_DIR` 管理，材料目录用 `A5_IMAGES_DIR`。实际 EDL 需本机 PyUSB／libusb、edlclient，工程连接检查需 adb，替代 Python 环境可用 `A5_EDL_PYTHON` 指定。CLI 的 `reset` 只归档并清空本机进度。
+
+离线测试从项目根目录运行。浏览器模拟必须显式使用 `--fixture` 与 `--prep-fixture`，不枚举真实 USB、不调用 adb。 [工作台实施说明](../../release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)
 
 ```sh
-python3 foundation/prep/bridge.py status
-python3 foundation/prep/bridge.py identify
-A5_IMAGES_DIR=/path/to/materials python3 foundation/prep/bridge.py unlock
-python3 foundation/prep/bridge.py install --receipt /path/to/installer-receipt.json
-python3 foundation/prep/bridge.py restore --session <prep-session> --abl-a <原厂槽A> \
-        --abl-a-sha256 <sha256> --yes
-python3 foundation/prep/bridge.py reset
+PYTHONPATH=tests python3 -B -m unittest tests.test_prep_edl tests.test_prep_bridge tests.test_prep_restore tests.test_prep_images tests.test_prep_boot
+A5_PLAYWRIGHT=/本机/playwright-core/index.mjs node tests/workbench_edl_browser.mjs
 ```
-
-- 所有子命令只输出**一个 JSON 对象**；失败时 `{"ok": false, "error": ...}` 且退出码 1。
-- `restore` 默认只打印计划，必须显式 `--yes` 才写入。
-- `install` 不安装任何东西：它先核对 Root ADB，再把外部安装器给出的 JSON 回执记进状态机。
-  后续 Workbench API 可直接调用 `bridge.command_install(receipt_path=...)`。
-- `unlock`/`restore` 支持 `--no-reset` 仅用于调试，会把加载器留在运行状态。
-
-## 状态机
-
-```
-identify  普通 USB 模式唯一序列号        ── 需要普通 USB 单机
-prepare   单次 9008 会话（备份+写入）    ── 需要 identify、材料校验、9008 单机
-verify_root  Root ADB 目标（uid=0）      ── 需要 prepare、已准备的相机
-install   记录外部安装器 JSON 回执       ── 需要 verify_root
-```
-
-步骤顺序、相机序列号一致性由 `prepare.record` 强制；`reset` 只清进度，不碰相机。
-
-## 离线测试
-
-测试不依赖真实 USB、相机或私有备份：虚拟 Firehose/GPT fixture 在 `tests/prep_support.py`，
-会话在内存虚拟设备上完整排练（含失败回滚）。在仓库根目录运行：
-
-```sh
-# 只跑本目录相关用例（不需要 Zig）
-python3 -B -m unittest discover -s tests -p 'test_prep_*.py' -v
-
-# 全仓验收（构建类测试需要 Zig 0.16.0，见仓库根 README）
-A5_ZIG=/path/to/zig python3 -B -m unittest discover -s tests
-```
-
-测试还包含一条隐私约束：`foundation/prep/` 下不得出现旧机序列号、旧证据/备份路径、
-旧工作台实现依赖或任何二进制素材。
-
-## 已知缺口
-
-- 没有网页 UI；Workbench 的页面接入由前端负责，API 直接调用 `bridge.command_*`。
-- 未在真实 9008 设备上复跑迁移后的代码；本次只做离线库、CLI 与虚拟会话排练。
-- `restore` 需要 Firehose loader 与（必要时）原厂槽 A 镜像及其 SHA-256；没有内置默认备份。
-- 材料清单绑定当前 profile 机型与固件基线；跨固件使用需自备并核对清单。
-- 依赖 PyUSB/edlclient 的真实枚举路径未本次验证；缺失依赖时只保证清晰报错。

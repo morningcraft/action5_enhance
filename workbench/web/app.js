@@ -12,6 +12,7 @@ let busy = false;
 let selected = new Set();
 let firstLoad = true;
 let pendingPlan;
+let pendingRestorePlan;
 
 function packageName(id) { return names[id]?.[0] || id; }
 function nativeState() { return state?.native || {}; }
@@ -60,21 +61,43 @@ function renderPrepare() {
   const stateInfo = prepare.state || {};
   const materials = prepare.materials || {};
   const deps = prepare.dependencies || {};
-  const phases = { ordinary: "普通 USB", edl: "9008/EDL", root_adb: "Root ADB", multiple: "多台设备", unavailable: "未检测", absent: "未检测" };
-  const next = stateInfo.next || "无";
-  summary.textContent = `相机：${phases[inventory.mode] || inventory.mode || "未知"} · 准备阶段：${stateInfo.phase || "未知"} · 下一步：${next}`;
+  const phases = { ordinary: "普通 USB", edl: "9008/EDL", root_adb: "Root ADB", multiple: "多台设备", unavailable: "未检测", absent: "未检测", none: "未连接" };
+  const next = stateInfo.steps?.[stateInfo.next]?.label || stateInfo.next || "无";
+  summary.textContent = `相机：${phases[inventory.mode] || inventory.mode || "未知"} · 准备阶段：${phases[stateInfo.phase] || stateInfo.phase || "未知"} · 下一步：${next}`;
   const parts = [];
   if (stateInfo.serial) parts.push("序列号 " + stateInfo.serial);
-  parts.push("材料：" + (materials.ready ? "已就绪" : "未就绪" + (materials.missing?.length ? "（缺 " + materials.missing.join("、") + "）" : "")));
+  parts.push("材料：默认安全路径 " + (materials.ready_for_default ?? materials.ready ? "已就绪" : "未就绪") + "；含 userdata " + (materials.ready_for_full ? "已就绪" : "未就绪"));
   if (materials.directory) parts.push("目录 " + materials.directory);
+  if (materials.missing?.length) parts.push("缺少材料 " + materials.missing.join("、"));
+  if (materials.mismatched?.length) parts.push("校验未通过 " + materials.mismatched.join("、"));
+  if (materials.devinfo_generation === "pending-contract") parts.push("devinfo 使用本地覆盖文件，自动生成待验证");
   parts.push("依赖：pyusb=" + (deps.pyusb ? "有" : "无") + " edlclient=" + (deps.edlclient ? "有" : "无") + " adb=" + (deps.adb ? "有" : "无"));
   if (prepare.restore?.available) parts.push("可恢复会话：" + prepare.restore.session);
   detail.textContent = parts.join(" · ");
+  const guard = prepare.data_guard || {};
+  const extensions = prepare.extensions_installed;
+  $("prepare-guard").textContent = extensions === true
+    ? "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。"
+    : "数据保护：" + (guard.message || (guard.status === "clear" ? "未检测到已安装扩展；默认仍不写 userdata。" : "状态未知；默认不写 userdata。"));
+  const boot = prepare.boot_verification || stateInfo.boot_verification || {};
+  const bootWords = { pending: "等待启动验证（尚未完成）", ok: "启动验证通过", repaired: "已修复并通过启动验证", needs_replug: "需现场重插/唤醒后重新检测", failed: "启动验证失败；请保留回执并现场处理" };
+  $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
+  $("prepare-boot").dataset.status = boot.status || "";
+  const include = $("prepare-include-userdata");
+  const includeConfirm = $("prepare-userdata-confirm-label");
+  include.disabled = busy || !(materials.ready_for_full ?? materials.ready);
+  includeConfirm.hidden = !include.checked;
+  $("prepare-userdata-confirm").disabled = busy || !include.checked;
   $("prepare-refresh").disabled = busy;
   $("prepare-identify").disabled = busy || inventory.mode === "multiple";
-  $("prepare-unlock").disabled = busy || !materials.ready || !stateInfo.serial;
+  $("prepare-unlock").disabled = busy || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !(materials.ready_for_default ?? materials.ready) || !stateInfo.serial || (include.checked && $("prepare-userdata-confirm").value !== stateInfo.serial);
+  $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(boot.status);
+  $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
   $("prepare-restore").disabled = busy || !prepare.restore?.available;
   $("prepare-reset").disabled = busy;
+  const restoreUserdata = $("prepare-restore-userdata");
+  $("prepare-restore-userdata-confirm-label").hidden = !restoreUserdata.checked;
+  $("prepare-restore-userdata-confirm").disabled = busy || !restoreUserdata.checked;
 }
 
 async function refreshPrepare() {
@@ -92,6 +115,13 @@ async function prepareOperation(action, values, notice) {
     const result = await post("prepare/" + action, values);
     await refreshPrepare();
     await refresh();
+    if (action === "restore" && result.plan) message("恢复计划已生成，核对后再确认写入。");
+    else if (action === "verify-boot" || action === "repair") {
+      const boot = result.boot_verification || {};
+      message(boot.status === "ok" ? "启动验证通过。" : boot.status === "repaired" ? "原厂启动已修复并通过验证。" : boot.message || "启动尚未验证，请查看设备准备状态。", !result.complete);
+    } else if (action === "unlock" || action === "restore") message("写入已校验，正在继续确认启动状态。");
+    else if (action === "identify") message("已核对相机身份，进入 9008 后可继续准备。");
+    else if (action === "reset") message("本机准备进度已归档。");
     return result;
   } catch (error) {
     message(error.message, true);
@@ -100,6 +130,21 @@ async function prepareOperation(action, values, notice) {
     busy = false;
     render();
   }
+}
+
+function renderRestorePlan(plan) {
+  const holder = $("prepare-restore-plan");
+  holder.replaceChildren();
+  if (!plan) { holder.hidden = true; $("prepare-restore-confirm").hidden = true; return; }
+  const entries = Object.entries(plan.entries || {});
+  holder.append(make("strong", {}, `恢复计划：${plan.mode === "stock" ? "原厂恢复" : "会话回滚"}`));
+  if (plan.session) holder.append(make("div", {}, "会话：" + plan.session));
+  holder.append(make("div", {}, "计划 SHA-256：" + plan.plan_sha256));
+  const list = make("ul");
+  for (const [name, entry] of entries) list.append(make("li", {}, `${name} · ${entry.sha256 || "无哈希"}`));
+  holder.append(list);
+  holder.hidden = false;
+  $("prepare-restore-confirm").hidden = false;
 }
 
 function render() {
@@ -324,31 +369,72 @@ $("recover").addEventListener("click", () => perform(async () => {
 }, "正在恢复…"));
 
 $("prepare-refresh").addEventListener("click", () => void refreshPrepare());
+$("prepare-include-userdata").addEventListener("change", () => renderPrepare());
+$("prepare-userdata-confirm").addEventListener("input", () => renderPrepare());
+$("prepare-restore-mode").addEventListener("change", () => {
+  $("prepare-original-manifest-label").hidden = $("prepare-restore-mode").value !== "stock";
+  pendingRestorePlan = undefined;
+  renderRestorePlan(null);
+});
+function invalidateRestorePlan() {
+  pendingRestorePlan = undefined;
+  renderRestorePlan(null);
+  renderPrepare();
+}
+$("prepare-restore-userdata").addEventListener("change", invalidateRestorePlan);
+$("prepare-original-manifest").addEventListener("input", invalidateRestorePlan);
+$("prepare-restore-userdata-confirm").addEventListener("input", invalidateRestorePlan);
 $("prepare-identify").addEventListener("click", () => {
   void prepareOperation("identify", {}, "正在读取普通 USB 相机身份…");
 });
 $("prepare-unlock").addEventListener("click", () => {
   const serial = prepare?.state?.serial;
   if (!serial) { message("请先在普通 USB 模式下确认相机身份。", true); return; }
-  if (!prepare?.materials?.ready) { message("工程材料未就绪，请先按提示放置四件材料。", true); return; }
-  if (!window.confirm(`将向相机写入解锁 devinfo、工厂 ABL 和工程 userdata。\n\n目标序列号：${serial}\n请确认这是你的实验机，且已备份。\n\n继续？`)) return;
-  if (!window.confirm("最后一次确认：本次 9008 会话会写入并重启相机。继续执行？")) return;
-  void prepareOperation("unlock", { serial, confirm: serial }, "正在执行单次 9008 工程准备…");
+  const include_userdata = $("prepare-include-userdata").checked;
+  const confirm_userdata = $("prepare-userdata-confirm").value;
+  const dataChoice = include_userdata ? "将替换 userdata，当前扩展配置可能丢失。" : "保留当前 /data 与扩展配置。";
+  if (!window.confirm(`将备份并准备相机 ${serial} 的工程引导。\n${dataChoice}\n写入后还需验证启动。是否继续？`)) return;
+  void (async () => {
+    const result = await prepareOperation("unlock", { serial, confirm: serial, include_userdata, confirm_userdata }, "正在执行单次 9008 工程准备（默认保留数据）…");
+    if (!result) return;
+    await prepareOperation("verify-boot", { timeout: 120 }, "正在验证相机启动状态（最长 120 秒）…");
+  })();
 });
 $("prepare-restore").addEventListener("click", () => {
   void (async () => {
     if (busy) return;
-    const plan = await prepareOperation("restore", { yes: false }, "正在生成恢复计划…");
+    const mode = $("prepare-restore-mode").value;
+    const original_manifest = $("prepare-original-manifest").value.trim();
+    const include_userdata = $("prepare-restore-userdata").checked;
+    const confirm_userdata = $("prepare-restore-userdata-confirm").value;
+    const plan = await prepareOperation("restore", { yes: false, mode, original_manifest, include_userdata, confirm_userdata }, "正在生成恢复计划（不写入）…");
     if (!plan?.plan) return;
-    const summary = JSON.stringify(plan.plan, null, 2).slice(0, 1500);
-    if (!window.confirm(`恢复计划：\n${summary}\n\n确认写入原厂引导？`)) return;
-    if (!window.confirm("最后一次确认：恢复会写入并重启相机。继续？")) return;
-    await prepareOperation("restore", { yes: true, confirm: "RESTORE" }, "正在恢复原厂引导…");
+    pendingRestorePlan = { mode, original_manifest, include_userdata, confirm_userdata, plan: plan.plan };
+    renderRestorePlan(plan.plan);
+  })();
+});
+$("prepare-restore-confirm").addEventListener("click", () => {
+  if (!pendingRestorePlan?.plan?.plan_sha256) return;
+  void (async () => {
+    const values = { ...pendingRestorePlan, yes: true, confirm: "RESTORE", plan_sha256: pendingRestorePlan.plan.plan_sha256 };
+    delete values.plan;
+    const result = await prepareOperation("restore", values, "正在执行已展示的恢复计划…");
+    if (!result) return;
+    pendingRestorePlan = undefined;
+    renderRestorePlan(null);
+    await prepareOperation("verify-boot", { timeout: 120 }, "正在验证恢复后的启动状态（最长 120 秒）…");
   })();
 });
 $("prepare-reset").addEventListener("click", () => {
-  if (!window.confirm("只重置本机准备进度记录，不会改动相机。继续？")) return;
   void prepareOperation("reset", {}, "正在重置准备进度…");
+});
+$("prepare-verify-boot").addEventListener("click", () => {
+  void prepareOperation("verify-boot", { timeout: 120 }, "正在重新检测启动状态（最长 120 秒）…");
+});
+$("prepare-repair").addEventListener("click", () => {
+  const serial = prepare?.state?.serial;
+  if (!serial) { message("请先确认相机身份。", true); return; }
+  void prepareOperation("repair", { serial, confirm: serial }, "正在修复原厂启动服务…");
 });
 
 for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {

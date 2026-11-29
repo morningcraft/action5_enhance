@@ -411,7 +411,7 @@ def write_verified(firehose, lun, first, count, source, expected_sha256, entry,
     return written
 
 
-def self_test(firehose, extents, origin, userdata, entry, session):
+def self_test(firehose, extents, origin, entry, session, userdata=None):
     """Prove the program path by rewriting existing bytes before any real change.
 
     Three shapes cover LUN 4 single-sector, LUN 4 multi-chunk and LUN 0 writes.
@@ -427,11 +427,12 @@ def self_test(firehose, extents, origin, userdata, entry, session):
                    extents['abl_b'][2], Path(session) / 'abl_b.bin',
                    backup['abl_b.bin']['sha256'], entry, 'self_test_abl_b',
                    session, section='self_test')
-    sector = Path(session) / 'userdata-sector0.bin'
-    sector.write_bytes(origin['userdata'][:SECTOR])
-    write_verified(firehose, 0, userdata[0], 1, sector,
-                   digest(origin['userdata'][:SECTOR]), entry,
-                   'self_test_userdata', session, section='self_test')
+    if userdata is not None:
+        sector = Path(session) / 'userdata-sector0.bin'
+        sector.write_bytes(origin['userdata'][:SECTOR])
+        write_verified(firehose, 0, userdata[0], 1, sector,
+                       digest(origin['userdata'][:SECTOR]), entry,
+                       'self_test_userdata', session, section='self_test')
 
 
 def plan_abl(current_a, current_b, factory):
@@ -441,12 +442,40 @@ def plan_abl(current_a, current_b, factory):
     return sorted(slots, key=lambda name: name == 'abl_b')
 
 
+def _material_for_write(materials, partition, label):
+    """Re-verify a selected image before the harmless self-test or any write."""
+    try:
+        item = materials.for_partition(partition)
+    except Exception as error:  # callers must not invent missing device-specific bytes
+        if partition == 'devinfo':
+            raise EdlError('devinfo generation contract is pending; provide a pinned '
+                           'devinfo_unlocked.bin override') from error
+        raise EdlError('required material is unavailable: ' + label) from error
+    source = Path(item['path'])
+    if not source.is_file() or source.stat().st_size != item['bytes'] or digest_file(source) != item['sha256']:
+        raise EdlError('material source changed before session: ' + label)
+    return item
+
+
+def _loader_for_start(materials):
+    """Close the final verify-to-Sahara window for the Firehose loader."""
+    try:
+        _, item = materials._loader_entry()
+    except Exception as error:
+        raise EdlError('required Firehose loader is unavailable') from error
+    source = Path(item['path'])
+    if not source.is_file() or source.stat().st_size != item['bytes'] or digest_file(source) != item['sha256']:
+        raise EdlError('Firehose loader changed before session')
+    return source
+
+
 def _write_receipt(session, entry):
     target = Path(session) / 'receipt.json'
     target.write_text(json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
 
 
-def run_unlock(materials, output, target, profile=None, reset=True, start=None, log=None):
+def run_unlock(materials, output, target, profile=None, reset=True, start=None, log=None,
+               include_userdata=False, extensions_installed=None, data_guard=None):
     """Run the single preparation session for one verified 9008 target.
 
     ``materials`` is :class:`foundation.prep.images.Materials`; ``start`` is
@@ -466,6 +495,14 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         'profile': (profile or {}).get('id'),
         'materials': materials.receipt() if hasattr(materials, 'receipt') else {},
         'backup': {}, 'writes': {}, 'self_test': {}, 'readback': {}, 'stages': [],
+        'userdata_skipped': not include_userdata,
+        'userdata': ({'written': False, 'reason': 'default-safe'} if not include_userdata
+                     else {'written': False, 'reason': 'requested'}),
+        'boot_verification': {'status': 'pending'},
+        'extensions_installed': extensions_installed,
+        'data_guard': data_guard,
+        'devinfo_generation': 'pending-contract',
+        'abl_hashes': {},
     }
 
     def stage(name, detail=None):
@@ -482,7 +519,14 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
     extents = {}
     origin = {}
     try:
-        handle = (start or start_session)(materials.loader_path(), target)
+        # Re-check every selected payload before any program command, including
+        # the empty-write self-test. This closes the verify-to-write window.
+        devinfo = _material_for_write(materials, 'devinfo', 'devinfo')
+        abl = _material_for_write(materials, 'abl', 'abl')
+        user = (_material_for_write(materials, 'userdata', 'userdata')
+                if include_userdata else None)
+        loader = _loader_for_start(materials)
+        handle = (start or start_session)(loader, target)
         entry['sahara'] = handle.receipt.get('sahara', {})
         entry['configure'] = handle.receipt.get('configure', {})
         firehose = handle.firehose
@@ -490,34 +534,36 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         # 1. GPTs and geometry, before a single byte is changed.
         gpts = read_gpts(firehose, output)
         extents = boot_geometry(gpts)
-        partitions = gpt_partitions(gpts[0])
-        userdata = partitions.get('userdata')
-        if userdata is None:
-            raise EdlError('userdata partition is missing from the LUN 0 GPT')
-        expected_sectors = int(materials.sectors_for('userdata'))
-        if userdata[1] != expected_sectors:
-            raise EdlError('unexpected userdata geometry: %d sectors' % (userdata[1],))
-        entry['geometry'] = {'extents': {name: list(value) for name, value in extents.items()},
-                             'userdata': [0, userdata[0], userdata[1]]}
+        userdata = None
+        entry['geometry'] = {'extents': {name: list(value) for name, value in extents.items()}}
+        if include_userdata:
+            partitions = gpt_partitions(gpts[0])
+            userdata = partitions.get('userdata')
+            if userdata is None:
+                raise EdlError('userdata partition is missing from the LUN 0 GPT')
+            expected_sectors = int(materials.sectors_for('userdata'))
+            if userdata[1] != expected_sectors:
+                raise EdlError('unexpected userdata geometry: %d sectors' % (userdata[1],))
+            entry['geometry']['userdata'] = [0, userdata[0], userdata[1]]
         stage('geometry-validated', entry['geometry']['extents'])
         # 2. Backups, each read twice and compared.
         for name in ('devinfo', 'abl_a', 'abl_b'):
             lun, first, count = extents[name]
             origin[name] = backup_twice(firehose, lun, first, count,
                                         output / (name + '.bin'), entry)
-        origin['userdata'] = backup_twice(firehose, 0, userdata[0], userdata[1],
-                                          output / 'userdata.bin', entry)
+        if include_userdata:
+            origin['userdata'] = backup_twice(firehose, 0, userdata[0], userdata[1],
+                                              output / 'userdata.bin', entry)
+        entry['abl_hashes'] = {name: digest(origin[name]) for name in ('abl_a', 'abl_b')}
         stage('backup-verified', {name: digest(data) for name, data in origin.items()})
         # 3. Empty-write self-test proves the program path.
-        self_test(firehose, extents, origin, userdata, entry, output)
+        self_test(firehose, extents, origin, entry, output, userdata)
         stage('program-self-test-verified', sorted(entry['self_test']))
         # 4. Unlocked devinfo.
-        devinfo = materials.for_partition('devinfo')
         write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
                        devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
         stage('devinfo-unlocked')
         # 5. Factory ABL: only differing slots, active slot last.
-        abl = materials.for_partition('abl')
         if digest_file(abl['path']) != abl['sha256']:
             raise EdlError('ABL source digest changed before programming')
         factory = Path(abl['path']).read_bytes()
@@ -527,11 +573,14 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
             stage('abl-written', slot)
         if not any(name in entry['writes'] for name in ('abl_a', 'abl_b')):
             stage('abl-unchanged')
-        # 6. Engineering userdata.
-        user = materials.for_partition('userdata')
-        write_verified(firehose, 0, userdata[0], userdata[1],
-                       user['path'], user['sha256'], entry, 'userdata', output)
-        stage('userdata-written')
+        # 6. Engineering userdata is an explicit, opt-in destructive operation.
+        if include_userdata:
+            write_verified(firehose, 0, userdata[0], userdata[1],
+                           user['path'], user['sha256'], entry, 'userdata', output)
+            entry['userdata'] = {'written': True, 'sha256': user['sha256']}
+            stage('userdata-written')
+        else:
+            stage('userdata-skipped', 'default-safe')
     except Exception as error:  # noqa: BLE001 - recorded, rolled back and re-raised
         failure = error
         entry['error'] = '%s: %s' % (type(error).__name__, error)

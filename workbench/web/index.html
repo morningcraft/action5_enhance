@@ -24,24 +24,39 @@
     <p id="message" role="status" aria-live="polite" hidden></p>
     <section id="prepare-panel" class="panel separated prepare-panel" aria-labelledby="prepare-title">
       <header class="panel-head">
-        <div><h2 id="prepare-title">设备准备</h2><p>已 Root 的相机可跳过。解锁/工程准备需要用户自备四件材料。</p></div>
+        <div><h2 id="prepare-title">设备准备</h2><p>已 Root 的相机可跳过。默认保留当前 <code>/data</code> 与扩展配置；写入成功并不等于启动成功。</p></div>
         <button id="prepare-refresh" type="button">刷新</button>
       </header>
       <div class="prepare-body">
         <p id="prepare-summary">正在读取设备准备状态…</p>
         <p id="prepare-detail"></p>
+        <p id="prepare-guard" class="prepare-guard"></p>
+        <p id="prepare-boot" class="prepare-boot" role="status" aria-live="polite"></p>
+        <label class="prepare-option"><input id="prepare-include-userdata" type="checkbox"> 同时写入工程 userdata（高风险，会覆盖当前 <code>/data</code>）</label>
+        <label id="prepare-userdata-confirm-label" class="prepare-option" hidden>再次输入本机序列号才允许写入 userdata <input id="prepare-userdata-confirm" autocomplete="off" spellcheck="false"></label>
         <div class="actions">
-          <button id="prepare-identify" type="button">确认相机（普通 USB）</button>
-          <button id="prepare-unlock" type="button">备份并准备工程模式</button>
-          <button id="prepare-restore" type="button">恢复原厂引导</button>
-          <button id="prepare-reset" type="button">重置准备进度</button>
+          <button id="prepare-identify" type="button" disabled>确认相机（普通 USB）</button>
+          <button id="prepare-unlock" type="button" disabled>备份并准备工程模式（保留数据）</button>
+          <button id="prepare-verify-boot" type="button" disabled>重新检测启动状态</button>
+          <button id="prepare-repair" type="button" disabled>修复原厂启动</button>
+          <button id="prepare-reset" type="button" disabled>忘记本机准备进度</button>
         </div>
+        <section class="restore-flow" aria-labelledby="restore-title">
+          <h3 id="restore-title">恢复 / 回滚</h3>
+          <p>“会话回滚”只恢复本次 preparation 会话备份，不能称为原厂恢复。“原厂恢复”必须使用你本机保留的原始材料清单。</p>
+          <label>恢复类型 <select id="prepare-restore-mode"><option value="session">会话回滚</option><option value="stock">原厂恢复</option></select></label>
+          <label id="prepare-original-manifest-label" hidden>原始材料清单路径 <input id="prepare-original-manifest" type="text" autocomplete="off" spellcheck="false" placeholder="/本机/原始材料/manifest.json"></label>
+          <label class="prepare-option"><input id="prepare-restore-userdata" type="checkbox"> 恢复 userdata 备份</label>
+          <label id="prepare-restore-userdata-confirm-label" class="prepare-option" hidden>再次输入本机序列号才允许恢复 userdata <input id="prepare-restore-userdata-confirm" autocomplete="off" spellcheck="false"></label>
+          <div class="actions"><button id="prepare-restore" type="button" disabled>生成恢复计划（不写入）</button><button id="prepare-restore-confirm" class="danger" type="button" hidden>确认执行恢复</button></div>
+          <div id="prepare-restore-plan" class="restore-plan" hidden aria-live="polite"></div>
+        </section>
       </div>
     </section>
     <section id="support-panel" class="panel support-panel" aria-labelledby="support-title">
       <header class="panel-head"><h2 id="support-title">支持范围与恢复</h2></header>
       <p>当前技术预览：Action 5 Pro / QCS8550 / 已记录固件 profile；不承诺跨机型、跨固件、全部拍照模式或视频长录。</p>
-      <p>安装前先确认相机已 Root ADB；解锁/工程准备需要用户自备四件材料，本工具只在页面提示和 SHA-256 校验通过后执行。异常失联时先看回执，不要重复提交。</p>
+      <p>安装前先确认相机已 Root ADB；工程准备默认保留数据，用户提供的必需材料经大小和 SHA-256 校验后才能使用。异常失联时先看回执，不要重复提交。</p>
       <p>诊断文件只在本机下载，不自动上传；提交反馈前请检查是否包含序列号、路径或个人媒体信息。</p>
       <div class="actions bundled-optional"><span>随包可选能力：</span><button id="import-photo" type="button">导入照片强化</button><button id="import-devtools" type="button">导入工程界面</button></div>
     </section>

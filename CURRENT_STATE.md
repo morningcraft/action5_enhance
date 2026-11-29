@@ -1,5 +1,11 @@
 # Action 5 Enhance 当前状态
 
+## 2026-11-29 Workbench EDL 安全流程修复（离线）
+
+在独立分支 `fix/workbench-edl-safe-flow` 实现默认保留 userdata、双路径材料检查、已装扩展保护、120 秒启动确认、固定范围的原厂启动修复和两步恢复计划。会话回滚与原厂恢复明确区分，恢复确认绑定展示过的来源摘要。虚拟 Firehose 与浏览器覆盖成功、超时和修复。devinfo 设备字段合同缺失，当前采用严格校验的用户文件 fallback。
+
+此轮由 Codex 离线实现，没有连接相机或生成发行件。11 月 29 日 DSH 的 EDL 后卡 logo 已修复并重装四包，photo-enhance 0.4.2 在独立修复分支验收；历史下方的“真实 EDL 未做”仅适用于此前版本。设备状态以 DSH 实机回执为准。 [实施与验收交接](release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)
+
 ## 2026-11-29 当前优先（应用框架兼容暂停 / 解锁工具与安装工作台）
 
 - **2026-11-29 工作台技术预览**：公开入口/0.4 四包/诊断/随包可选包已接；fixture 安装/回退/卸载通过；预览包 `dist/workbench-public-preview-2026-11-29.zip`。真机同 boot 安装/卸载/重装/回退已验；冷重启后 USB 未自动枚举，需现场重插/唤醒；真实 EDL 未做。

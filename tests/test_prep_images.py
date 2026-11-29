@@ -35,7 +35,7 @@ class VerifyTests(unittest.TestCase):
         self.fixture = support.materials_fixture(Path(self.folder.name), userdata_sectors=8)
 
     def test_verified_materials_expose_paths_digests_and_partitions(self):
-        materials = images.verify(self.fixture.directory, manifest=self.fixture.manifest)
+        materials = images.verify(self.fixture.directory, manifest=self.fixture.manifest, include_userdata=True)
         self.assertEqual(sorted(materials.names), sorted(MATERIAL_NAMES))
         self.assertEqual(materials.loader_path(), self.fixture.directory / MATERIAL_NAMES[-1])
         self.assertEqual(materials.sectors_for('devinfo'), 1)
@@ -52,13 +52,21 @@ class VerifyTests(unittest.TestCase):
         with self.assertRaisesRegex(images.MaterialError, 'missing'):
             images.verify(self.fixture.directory, manifest=self.fixture.manifest)
 
+    def test_userdata_is_optional_by_default_but_required_for_full_mode(self):
+        (self.fixture.directory / 'userdata.img').unlink()
+        materials = images.verify(self.fixture.directory, manifest=self.fixture.manifest)
+        self.assertNotIn('userdata.img', materials.names)
+        with self.assertRaisesRegex(images.MaterialError, 'missing'):
+            images.verify(self.fixture.directory, manifest=self.fixture.manifest,
+                          include_userdata=True)
+
     def test_one_flipped_byte_is_rejected(self):
         target = self.fixture.directory / 'userdata.img'
         data = bytearray(target.read_bytes())
         data[0] ^= 0xff
         target.write_bytes(bytes(data))
         with self.assertRaisesRegex(images.MaterialError, 'sha256 mismatch'):
-            images.verify(self.fixture.directory, manifest=self.fixture.manifest)
+            images.verify(self.fixture.directory, manifest=self.fixture.manifest, include_userdata=True)
 
     def test_truncated_material_is_rejected(self):
         target = self.fixture.directory / 'prog_ufs_firehose_sm8550.elf'
@@ -141,9 +149,33 @@ class StatusTests(unittest.TestCase):
     def test_incomplete_directory_reports_missing_without_raising(self):
         (self.fixture.directory / 'userdata.img').unlink()
         payload = images.status(self.fixture.directory, manifest=self.fixture.manifest)
-        self.assertFalse(payload['ready'])
+        self.assertTrue(payload['ready'])
+        self.assertTrue(payload['ready_for_default'])
+        self.assertFalse(payload['ready_for_full'])
         self.assertEqual(payload['missing'], ['userdata.img'])
-        self.assertTrue(payload['error'])
+        self.assertIsNone(payload['error'])
+
+    def test_skipped_userdata_mismatch_does_not_block_default(self):
+        userdata = self.fixture.directory / 'userdata.img'
+        userdata.write_bytes(b'X' * userdata.stat().st_size)
+        payload = images.status(self.fixture.directory, manifest=self.fixture.manifest)
+        self.assertTrue(payload['ready_for_default'])
+        self.assertFalse(payload['ready_for_full'])
+        self.assertIn('userdata.img', payload['mismatched'])
+        self.assertNotIn('userdata.img', images.verify(self.fixture.directory,
+                         manifest=self.fixture.manifest).names)
+        with self.assertRaisesRegex(images.MaterialError, 'sha256 mismatch'):
+            images.verify(self.fixture.directory, manifest=self.fixture.manifest,
+                          include_userdata=True)
+
+    def test_default_status_allows_manifest_without_optional_userdata(self):
+        manifest = json.loads(json.dumps(self.fixture.manifest))
+        del manifest['materials']['userdata.img']
+        (self.fixture.directory / 'userdata.img').unlink()
+        payload = images.status(self.fixture.directory, manifest=manifest)
+        self.assertTrue(payload['ready_for_default'])
+        self.assertFalse(payload['ready_for_full'])
+        self.assertTrue(images.verify(self.fixture.directory, manifest=manifest))
 
     def test_absent_directory_is_reported_without_raising(self):
         payload = images.status(Path(self.folder.name) / 'absent', manifest=self.fixture.manifest)

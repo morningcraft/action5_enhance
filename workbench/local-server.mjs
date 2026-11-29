@@ -16,6 +16,7 @@ const { values } = parseArgs({ options: {
   "operator-confirmation": { type: "string" },
   "prep-python": { type: "string" },
   "prep-state": { type: "string" },
+  "prep-fixture": { type: "boolean", default: false },
   images: { type: "string" },
   "native-host-fixture": { type: "boolean", default: false },
   "native-policy": { type: "string" },
@@ -29,6 +30,7 @@ if (Boolean(values.fixture) === Boolean(values.camera) || !/^\d+$/.test(values.p
   throw new Error("Use one of --fixture or --camera, with an optional local port");
 }
 if (values["native-host-fixture"] && !values.fixture) throw new Error("Host native fixtures cannot target a camera");
+if (values["prep-fixture"] && !values.fixture) throw new Error("Preparation fixture requires --fixture");
 const target = values.fixture ? ["--fixture", resolve(values.fixture)] : ["--camera", values.camera];
 const imports = resolve(values.imports ?? join(homedir(), "Library/Application Support/Action5 Workbench/Packages"));
 const prepPython = values["prep-python"] ?? process.env.A5_PREP_PYTHON ?? process.env.A5_PYTHON ?? "python3";
@@ -147,19 +149,33 @@ function bridge(action, request) {
 }
 
 function prepBridge(action, payload = {}) {
-  // Offline Workbench must never enumerate or command physical USB/ADB devices.
-  if (values.fixture || targetTest) {
-    if (action !== "status") return Promise.reject(new Error("模拟设备不访问物理 USB；设备准备请使用相机模式。"));
+  // A fixture is explicit and uses a separate bridge.  The normal bridge is
+  // never invoked by an offline Workbench, which keeps browser tests unable to
+  // enumerate USB/ADB or open an EDL session.
+  if (values.fixture && !values["prep-fixture"])
     return Promise.resolve({ ok: true, inventory: { mode: "fixture" },
-      state: { phase: "offline", next: "离线验证" }, materials: { ready: false },
+      state: { phase: "offline", next: "离线验证" }, materials: { ready: false,
+        ready_for_default: false, ready_for_full: false },
       dependencies: { pyusb: false, edlclient: false, adb: false }, restore: { available: false } });
-  }
+  if (targetTest) return Promise.reject(new Error("Phase A forbids USB preparation/EDL actions"));
   return new Promise((resolveResult, reject) => {
-    const args = ["-B", join(root, "foundation/prep/bridge.py"), action,
+    const args = ["-B", join(root, values["prep-fixture"] ? "foundation/prep/fixture_bridge.py" : "foundation/prep/bridge.py"), action,
       "--state-dir", prepState, "--images-dir", prepImages];
     if (action === "unlock" && payload.serial) args.push("--serial", payload.serial);
-    if (action === "restore" && payload.yes === true) args.push("--yes");
-    const timeout = action === "unlock" || (action === "restore" && payload.yes === true)
+    if (action === "unlock") {
+      args.push(payload.include_userdata ? "--include-userdata" : "--skip-userdata");
+      if (payload.include_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
+    }
+    if (action === "verify-boot") args.push("--timeout", String(payload.timeout ?? 120));
+    if (action === "repair" && payload.serial) args.push("--confirm-serial", payload.serial);
+    if (action === "restore") {
+      args.push("--mode", payload.mode ?? "session", payload.include_userdata ? "--include-userdata" : "--skip-userdata");
+      if (payload.original_manifest) args.push("--original-manifest", payload.original_manifest);
+      if (payload.plan_sha256) args.push("--plan-sha256", payload.plan_sha256);
+      if (payload.include_userdata && payload.confirm_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
+      if (payload.yes === true) args.push("--yes");
+    }
+    const timeout = action === "unlock" || action === "verify-boot" || action === "repair" || (action === "restore" && payload.yes === true)
       ? 300_000 : 30_000;
     const child = spawn(prepPython, args, {
       env: { ...process.env, A5_PREP_PYTHON: prepPython, A5_EDL_PYTHON: prepPython,
@@ -183,22 +199,64 @@ function prepBridge(action, payload = {}) {
   });
 }
 
-async function prepareAction(action, values) {
+const restorePlans = new Map();
+async function prepareAction(action, request) {
   if (targetTest) throw new Error("Phase A forbids USB preparation/EDL actions");
   if (action === "identify" || action === "reset") return prepBridge(action);
   if (action === "unlock") {
     const snapshot = await prepBridge("status");
     const serial = snapshot.state?.serial;
     if (!serial) throw new Error("请先在普通 USB 模式下确认相机身份。");
-    if (!snapshot.materials?.ready) throw new Error("工程材料未就绪；不会打开 9008 会话或写入相机。");
-    if (values.confirm !== serial || values.serial !== serial) {
+    if (request.confirm !== serial || request.serial !== serial) {
       throw new Error("解锁确认与已记录的相机序列号不一致。");
     }
-    return prepBridge("unlock", { serial });
+    if (Object.hasOwn(request, "include_userdata") && typeof request.include_userdata !== "boolean")
+      throw new Error("include_userdata 必须是布尔值。");
+    const includeUserdata = request.include_userdata === true;
+    const materialsReady = includeUserdata ? snapshot.materials?.ready_for_full :
+      (snapshot.materials?.ready_for_default ?? snapshot.materials?.ready);
+    if (!materialsReady) throw new Error("所选 userdata 写入方式的工程材料未就绪；不会打开 9008 会话或写入相机。");
+    if (includeUserdata && request.confirm_userdata !== serial)
+      throw new Error("写入 userdata 需要单独确认相机序列号。");
+    const receipt = await prepBridge("unlock", { serial, include_userdata: includeUserdata,
+      confirm_userdata: request.confirm_userdata });
+    return { ...receipt, complete: false, boot_verification: { status: "pending" } };
+  }
+  if (action === "verify-boot") return prepBridge("verify-boot", { timeout: request.timeout ?? 120 });
+  if (action === "repair") {
+    const serial = (await prepBridge("status")).state?.serial;
+    if (!serial || request.serial !== serial || request.confirm !== serial)
+      throw new Error("修复确认与已记录的相机序列号不一致。");
+    return prepBridge("repair", { serial });
   }
   if (action === "restore") {
-    if (values.yes === true && values.confirm !== "RESTORE") throw new Error("恢复确认缺失。");
-    return prepBridge("restore", { yes: values.yes === true });
+    const mode = request.mode === "stock" ? "stock" : request.mode === "session" ? "session" : null;
+    if (!mode) throw new Error("恢复模式必须是 session 或 stock。");
+    if (Object.hasOwn(request, "include_userdata") && typeof request.include_userdata !== "boolean")
+      throw new Error("include_userdata 必须是布尔值。");
+    const includeUserdata = request.include_userdata === true;
+    const currentSerial = includeUserdata ? (await prepBridge("status")).state?.serial : null;
+    if (includeUserdata && (!currentSerial || request.confirm_userdata !== currentSerial))
+      throw new Error("恢复 userdata 需要再次输入已记录的相机序列号。");
+    const params = { mode, include_userdata: includeUserdata,
+      original_manifest: request.original_manifest || null };
+    if (mode === "stock" && !params.original_manifest)
+      throw new Error("原厂恢复需要选择本机自己的原始材料清单。");
+    if (request.yes !== true) {
+      const result = await prepBridge("restore", { ...params, yes: false });
+      const digest = result.plan?.plan_sha256;
+      if (!/^[a-f0-9]{64}$/.test(digest || "")) throw new Error("恢复计划缺少 SHA-256。");
+      restorePlans.set(digest, { params, plan: result.plan });
+      return result;
+    }
+    if (request.confirm !== "RESTORE") throw new Error("恢复确认缺失。");
+    const cached = restorePlans.get(request.plan_sha256);
+    if (!cached || !isDeepStrictEqual(cached.params, params))
+      throw new Error("恢复计划已变化或不属于本次工作台；请重新生成计划。");
+    restorePlans.delete(request.plan_sha256);
+    const result = await prepBridge("restore", { ...params, yes: true, plan_sha256: request.plan_sha256,
+      confirm_userdata: includeUserdata ? request.confirm_userdata : undefined });
+    return { ...result, complete: false, boot_verification: { status: "pending" } };
   }
   throw new Error("Unsupported preparation action");
 }
@@ -309,7 +367,7 @@ const server = createServer(async (req, res) => {
   const allowed = route.startsWith("/api/") && (
     (req.method === "GET" && (action === "state" || action === "prepare")) ||
     (req.method === "POST" && (["plan", "apply", "import", "import-bundled", "engineering", "recover", "native-log"].includes(action) ||
-      (prepareRoute && ["identify", "unlock", "restore", "reset"].includes(prepareName) &&
+      (prepareRoute && ["identify", "unlock", "verify-boot", "repair", "restore", "reset"].includes(prepareName) &&
        route === "/api/prepare/" + prepareName))));
   if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
   const mutating = ["apply", "import", "import-bundled", "engineering", "recover"].includes(action) ||

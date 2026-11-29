@@ -135,9 +135,9 @@ class UnlockTests(BridgeCase):
         receipt = {'ok': True, 'reset_ack': True, 'mode': 'engineering-preparation'}
         calls = []
 
-        def fake_unlock(materials, output, target, profile=None, reset=True):
+        def fake_unlock(materials, output, target, profile=None, reset=True, **options):
             calls.append({'materials': materials, 'output': Path(output),
-                          'target': target, 'profile': profile, 'reset': reset})
+                          'target': target, 'profile': profile, 'reset': reset, **options})
             return receipt
 
         with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock',
@@ -238,24 +238,24 @@ class RestoreTests(BridgeCase):
         payload = bridge.command_restore(**self.common())
         self.assertTrue(payload['ok'])
         self.assertEqual(sorted(payload['plan']['entries']),
-                         ['abl_a', 'abl_b', 'devinfo', 'userdata'])
+                         ['abl_a', 'abl_b', 'devinfo'])
         self.assertIn('nothing has been changed', payload['note'])
         self.assertEqual([path.name for path in
                           (self.state_dir / 'sessions').iterdir()],
                          ['prepare-20260101-000000'])
 
-    def test_restore_requires_an_original_slot_a_when_the_session_captured_engineering(self):
+    def test_stock_restore_requires_an_original_manifest_for_engineering_session(self):
         engineering = support.build_prep_session(
             self.state_dir / 'sessions' / 'prepare-20260102-000000',
             userdata_sectors=8, abl_a=self.factory, factory_sha=support.sha(self.factory))
-        with self.assertRaisesRegex(restore.RestoreError, 'engineering ABL'):
-            bridge.command_restore(**self.common(session=engineering.root))
+        with self.assertRaisesRegex(restore.RestoreError, 'original|manifest|stock'):
+            bridge.command_restore(**self.common(session=engineering.root, mode='stock'))
 
     def test_restore_writes_in_one_session_and_resets_progress(self):
         self.seed('identify', 'prepare', 'verify_root', 'install')
         recorded = {}
 
-        def fake_restore(plan, output, target, loader, reset=True, include_userdata=True):
+        def fake_restore(plan, output, target, loader, reset=True, include_userdata=False):
             recorded.update(plan=plan, output=Path(output), target=target,
                             loader=Path(loader), reset=reset,
                             include_userdata=include_userdata)
@@ -263,19 +263,21 @@ class RestoreTests(BridgeCase):
 
         with self.inventory(EDL_INVENTORY), mock.patch.object(
                 bridge.restore, 'run_restore', side_effect=fake_restore):
-            payload = bridge.command_restore(**self.common(yes=True))
+            plan = bridge.command_restore(**self.common())['plan']
+            payload = bridge.command_restore(**self.common(yes=True, plan_sha256=plan['plan_sha256']))
         self.assertTrue(payload['ok'])
         self.assertEqual(recorded['target'].serial, support.DEVICE_SERIAL)
         self.assertEqual(recorded['loader'].name, 'prog_ufs_firehose_sm8550.elf')
         self.assertTrue(recorded['output'].name.startswith('restore-'))
         self.assertTrue(recorded['output'].parent == self.state_dir / 'sessions')
-        self.assertTrue(recorded['include_userdata'])
+        self.assertFalse(recorded['include_userdata'])
         self.assertEqual(prepare.load(self.path)['steps'], {})
 
     def test_restore_can_skip_userdata(self):
         with self.inventory(EDL_INVENTORY), mock.patch.object(
                 bridge.restore, 'run_restore', return_value={'ok': True}) as runner:
-            bridge.command_restore(**self.common(yes=True, include_userdata=False))
+            plan = bridge.command_restore(**self.common())['plan']
+            bridge.command_restore(**self.common(yes=True, include_userdata=False, plan_sha256=plan['plan_sha256']))
         self.assertFalse(runner.call_args.kwargs['include_userdata'])
 
 
@@ -349,6 +351,123 @@ class CliTests(BridgeCase):
         restore_result = self.run_cli('restore', '--state-dir', str(self.state_dir))
         self.assertEqual(restore_result.returncode, 1)
         self.assertIn('no preparation session', json.loads(restore_result.stdout)['error'])
+
+
+class SafetyFlowTests(BridgeCase):
+    def test_default_unlock_passes_explicit_skip_and_pending_is_not_complete(self):
+        self.seed('identify')
+        with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock',
+                return_value={'ok': True, 'reset_ack': True}) as runner:
+            result = bridge.command_unlock(**self.common())
+        self.assertFalse(runner.call_args.kwargs['include_userdata'])
+        self.assertFalse(result['complete'])
+        self.assertEqual(result['boot_verification']['status'], 'pending')
+        state = prepare.load(self.path)
+        self.assertEqual(state['boot_session'], result['session'])
+        self.assertNotIn('verify_root', state['steps'])
+
+    def test_include_userdata_requires_second_confirmation_even_when_guard_unknown(self):
+        self.seed('identify')
+        with mock.patch.object(bridge.edl, 'run_unlock') as runner:
+            with self.assertRaisesRegex(bridge.BridgeError, 'second'):
+                bridge.command_unlock(**self.common(include_userdata=True))
+        runner.assert_not_called()
+        with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock',
+                return_value={'ok': True}) as runner:
+            bridge.command_unlock(**self.common(include_userdata=True,
+                                                 confirm_userdata=support.DEVICE_SERIAL))
+        self.assertTrue(runner.call_args.kwargs['include_userdata'])
+
+    def test_write_success_cannot_be_submitted_again_or_installed_before_boot_check(self):
+        self.seed('identify', 'prepare')
+        with mock.patch.object(bridge.edl, 'run_unlock') as runner:
+            with self.assertRaisesRegex(bridge.BridgeError, 'already submitted'):
+                bridge.command_unlock(**self.common())
+        runner.assert_not_called()
+        state = prepare.load(self.path)
+        state['boot_verification'] = {'status': 'pending'}
+        prepare.save(self.path, state)
+        with self.assertRaisesRegex(bridge.BridgeError, 'verify camera startup'):
+            bridge.command_install(**self.common(), receipt_json='{"ok":true}')
+
+    def test_boot_failure_is_recorded_and_retry_only_observes(self):
+        self.seed('identify', 'prepare')
+        state = prepare.load(self.path)
+        state['boot_session'] = str(self.root / 'session')
+        prepare.save(self.path, state)
+        with mock.patch.object(bridge.boot, 'verify', return_value={'status':'needs_replug'}), \
+                mock.patch.object(bridge.edl, 'run_unlock') as writer:
+            result = bridge.command_verify_boot(**self.common(timeout=0))
+        writer.assert_not_called()
+        self.assertTrue(result['ok'])
+        self.assertFalse(result['complete'])
+        self.assertEqual(prepare.load(self.path)['boot_verification']['status'], 'needs_replug')
+        self.assertNotIn('verify_root', prepare.load(self.path)['steps'])
+
+    def test_boot_success_marks_root_but_failed_repair_does_not(self):
+        self.seed('identify', 'prepare')
+        state = prepare.load(self.path)
+        state['boot_session'] = str(self.root / 'session')
+        prepare.save(self.path, state)
+        with mock.patch.object(bridge.boot, 'repair', return_value={'status':'failed'}):
+            result = bridge.command_repair(**self.common(confirm_serial=support.DEVICE_SERIAL))
+        self.assertFalse(result['complete'])
+        self.assertNotIn('verify_root', prepare.load(self.path)['steps'])
+        with mock.patch.object(bridge.boot, 'verify', return_value={'status':'ok'}):
+            result = bridge.command_verify_boot(**self.common(timeout=0))
+        self.assertTrue(result['complete'])
+        self.assertEqual(prepare.load(self.path)['steps']['verify_root']['status'], 'ok')
+
+    def test_cli_defaults_and_explicit_include_are_forwarded(self):
+        for flags, expected in [((), False), (('--skip-userdata',), False),
+                                (('--include-userdata','--confirm-userdata',support.DEVICE_SERIAL),True)]:
+            with mock.patch.object(bridge, 'ensure_runtime'), \
+                    mock.patch.object(bridge, 'command_unlock', return_value={'ok':True}) as call, \
+                    mock.patch('builtins.print'):
+                self.assertEqual(bridge.main(['unlock', *flags]), 0)
+            self.assertEqual(call.call_args.kwargs['include_userdata'], expected)
+
+    def test_readonly_status_does_not_overwrite_concurrent_prepare_state(self):
+        self.seed('identify')
+        before = self.path.read_bytes()
+        with self.inventory(ORDINARY_INVENTORY):
+            payload = bridge.command_status(**self.common())
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertIn('extensions_installed', payload)
+        self.assertIn('data_guard', payload)
+
+
+class RestoreConfirmationTests(RestoreTests):
+    def test_restore_needs_the_current_plan_digest_before_opening_usb(self):
+        with mock.patch.object(bridge.usb, 'discover_with_location') as inventory:
+            with self.assertRaisesRegex(bridge.BridgeError, 'plan'):
+                bridge.command_restore(**self.common(yes=True))
+            with self.assertRaisesRegex(bridge.BridgeError, 'plan'):
+                bridge.command_restore(**self.common(yes=True, plan_sha256='0'*64))
+        inventory.assert_not_called()
+
+
+class HostLockTests(BridgeCase):
+    def test_identify_and_install_cannot_overwrite_a_locked_preparation(self):
+        self.seed('identify', 'prepare')
+        before = self.path.read_bytes()
+        with bridge.mutation(self.state_dir), mock.patch.object(bridge.usb, 'discover_with_location') as discover:
+            for call in (bridge.command_identify, bridge.command_install):
+                with self.assertRaisesRegex(bridge.BridgeError, 'in progress'):
+                    call(**self.common())
+        self.assertEqual(self.path.read_bytes(), before)
+        discover.assert_not_called()
+
+    def test_identify_caches_the_root_observed_extension_guard(self):
+        snapshot = {'boot_id': 'same-boot', 'base_exists': True, 'ledger_exists': True,
+                    'files': {bridge.boot.DROPINS[0]: {'references_launch': True}}}
+        with self.inventory(ORDINARY_INVENTORY), \
+                mock.patch.object(bridge.boot, 'select_target', return_value={'transport':'7'}), \
+                mock.patch.object(bridge.boot, 'inspect', return_value=snapshot):
+            bridge.command_identify(**self.common())
+        guard = prepare.load(self.path)['data_guard']
+        self.assertTrue(guard['extensions_installed'])
+        self.assertEqual(guard['dropins'], [bridge.boot.DROPINS[0]])
 
 
 if __name__ == '__main__':

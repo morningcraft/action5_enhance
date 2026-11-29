@@ -302,3 +302,9 @@ workbench/SUPPORT_MATRIX.md,action5_enhance local implementation,CC-BY-SA-4.0,lo
 workbench/release-public.pem,action5_enhance release public key; no private material,GPL-3.0-or-later,local-review
 workbench/review-public.pem,action5_enhance review public key; no private material,GPL-3.0-or-later,local-review
 tools/build-public-preview.py,action5_enhance public preview assembly,GPL-3.0-or-later,local-review
+foundation/prep/boot.py,EDL startup verification and bounded recovery,GPL-3.0-or-later,local-review
+foundation/prep/fixture_bridge.py,EDL offline virtual session bridge,GPL-3.0-or-later,local-review
+tests/test_prep_boot.py,EDL startup and repair regression tests,GPL-3.0-or-later,local-review
+tests/workbench_edl_browser.mjs,EDL offline browser acceptance,GPL-3.0-or-later,local-review
+release/CODEX_WORKBENCH_EDL_SAFE_FLOW_TASK.md,Workbench EDL safety task,CC-BY-SA-4.0,local-review
+release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md,Workbench EDL safety implementation handoff,CC-BY-SA-4.0,local-review

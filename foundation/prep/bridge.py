@@ -5,9 +5,11 @@ browser, a camera UI or the retired host-tools tree:
 
     status    device phase, recorded progress, materials, sessions, dependencies
     identify  record the camera seen in normal USB mode
-    unlock    run the single 9008 session (backup + devinfo + ABL + userdata)
+    unlock    run a single 9008 session, preserving userdata by default
+    verify-boot  wait for the same camera and verify Root ADB/services
+    repair    recover fixed orphan Foundation service redirects with Root ADB
     install   record an external installer's JSON receipt (Root ADB checked first)
-    restore   return the boot state to stock from a local session backup
+    restore   preview/confirm session rollback or explicitly supplied stock backups
     reset     forget recorded progress (does not touch the camera)
 
 Device state is never re-interpreted by a UI: the same ordering, identity and
@@ -18,6 +20,7 @@ Optional host dependencies (PyUSB, edlclient, adb) are probed and reported, and
 ``A5_EDL_PYTHON`` can point at an interpreter that already has them.
 """
 import argparse
+from contextlib import contextmanager
 import importlib.util
 import json
 import os
@@ -32,6 +35,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import edl
+import boot
 import images
 import prepare
 import restore
@@ -89,7 +93,7 @@ def _manifest(manifest_path=None):
 def adb_output(timeout=15):
     try:
         result = subprocess.run(['adb', 'devices', '-l'], capture_output=True,
-                                text=True, timeout=timeout)
+                                text=True, timeout=timeout, env=dict(os.environ, ADB_LIBUSB='0'))
     except (OSError, subprocess.SubprocessError):
         return ''
     return result.stdout if result.returncode == 0 else ''
@@ -97,7 +101,8 @@ def adb_output(timeout=15):
 
 def adb_shell(target, command, timeout=20):
     result = subprocess.run(['adb', '-t', target['transport'], 'shell', command],
-                            capture_output=True, text=True, timeout=timeout)
+                            capture_output=True, text=True, timeout=timeout,
+                            env=dict(os.environ, ADB_LIBUSB='0'))
     if result.returncode != 0:
         raise BridgeError('adb shell failed: ' + (result.stderr or '')[-200:])
     return result.stdout.strip()
@@ -129,6 +134,79 @@ def _inventory(profile):
         return usb.discover_with_location(ids=usb.ordinary_ids(profile))
     except usb.UsbDependencyError as error:
         return {'mode': 'unavailable', 'ordinary': [], 'edl': [], 'error': str(error)}
+
+
+@contextmanager
+def mutation(root):
+    """Serialize host preparation writes across separate bridge processes."""
+    import fcntl
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / 'operation.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise BridgeError('another preparation operation is in progress') from error
+        try:
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def serialized(function):
+    from functools import wraps
+    @wraps(function)
+    def call(*args, **kwargs):
+        root = state_root(kwargs.get('state_dir', args[0] if args else None))
+        with mutation(root):
+            return function(*args, **kwargs)
+    return call
+
+
+def observed_guard(profile, state, inventory, adb_inventory):
+    """Read extension ownership only on the exact already-selected camera."""
+    guard = state.get('data_guard') or boot.data_guard()
+    if state.get('serial') and inventory.get('mode') == 'ordinary':
+        try:
+            target = boot.select_target(state['serial'], inventory, adb_inventory, profile['model'])
+            if target:
+                return boot.data_guard(boot.inspect(target, adb_shell))
+        except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
+            # Unknown means preserve /data and require explicit destructive consent.
+            return boot.data_guard()
+    return guard
+
+
+def boot_result(state):
+    return state.get('boot_verification') or {'status': 'pending'}
+
+
+def save_boot(path, result, session=None):
+    state = prepare.load(path)
+    state['boot_verification'] = result
+    if session:
+        state['boot_session'] = str(session)
+    if result.get('snapshot'):
+        state['data_guard'] = boot.data_guard(result['snapshot'])
+    prepare.save(path, state)
+    target = Path(state.get('boot_session', '')) / 'receipt.json'
+    if state.get('boot_session') and target.is_file():
+        receipt = json.loads(target.read_text())
+        receipt['boot_verification'] = result
+        receipt['complete'] = result['status'] in ('ok', 'repaired')
+        if result.get('repair'):
+            receipt['repair'] = result['repair']
+        temporary = target.with_suffix('.tmp')
+        temporary.write_text(json.dumps(receipt, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
+        temporary.replace(target)
+    return state
+
+
+def require_userdata_confirmation(include_userdata, confirmation, serial):
+    if not isinstance(include_userdata, bool):
+        raise BridgeError('include_userdata must be a boolean')
+    if include_userdata and confirmation != serial:
+        raise BridgeError('userdata replacement requires a second camera-serial confirmation')
 
 
 def command_status(state_dir=None, images_dir_override=None, profile_path=None,
@@ -165,6 +243,11 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
                                              profile=profile)
     except images.MaterialError as error:
         payload['materials'] = {'ready': False, 'error': str(error)}
+    state = prepare.load(path)
+    guard = observed_guard(profile, state, inventory, adb_inventory) if profile else boot.data_guard()
+    payload['data_guard'] = guard
+    payload['extensions_installed'] = guard['extensions_installed']
+    payload['boot_verification'] = boot_result(state)
     latest = latest_session(sessions_root(root))
     payload['sessions'] = {'root': str(sessions_root(root)),
                            'latest_prepare': str(latest) if latest else None}
@@ -173,6 +256,7 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
     return payload
 
 
+@serialized
 def command_identify(state_dir=None, images_dir_override=None, profile_path=None,
                      manifest_path=None):
     profile = usb.load_profile(profile_path)
@@ -190,43 +274,110 @@ def command_identify(state_dir=None, images_dir_override=None, profile_path=None
     if records[0].get('location'):
         record['location'] = records[0]['location']
     prepare.record(path, prepare.load(path), 'identify', 'ok', record, serial=serial)
+    state = prepare.load(path)
+    state['data_guard'] = observed_guard(profile, state, inventory, adb_output())
+    prepare.save(path, state)
     return {'ok': True, 'serial': serial,
             'state': prepare.status(path, inventory, adb_output(), profile['model'])}
 
 
 def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
-                   manifest_path=None, serial=None, no_reset=False):
-    profile = usb.load_profile(profile_path)
-    path = prepare.state_path(state_root(state_dir))
-    state = prepare.load(path)
-    if (state['steps'].get('identify') or {}).get('status') != 'ok':
-        raise BridgeError('identify the camera in normal USB mode before preparing it')
-    materials = images.verify(images_dir(images_dir_override),
-                              manifest=_manifest(manifest_path), profile=profile)
-    inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
-    record = usb.require_edl(serial or state.get('serial'), inventory)
-    target = usb.target_from_record(record)
-    if state.get('serial') and state['serial'] != target.serial:
-        raise BridgeError('the 9008 camera is not the camera recorded by identify')
-    root = sessions_root(state_root(state_dir))
-    output = unique_session(root, 'prepare')
-    try:
-        receipt = edl.run_unlock(materials, output, target, profile=profile,
-                                 reset=not no_reset)
-    except Exception as error:  # noqa: BLE001 - recorded before the JSON error is returned
-        prepare.record(path, prepare.load(path), 'prepare', 'failed',
-                       {'session': str(output), 'error': '%s: %s'
-                        % (type(error).__name__, error)}, serial=target.serial)
-        raise
-    prepare.record(path, prepare.load(path), 'prepare', 'ok',
-                   {'session': str(output),
-                    'materials': {name: item['sha256']
-                                  for name, item in materials.receipt()['items'].items()}},
-                   serial=target.serial)
-    return {'ok': True, 'session': str(output), 'receipt': receipt,
-            'state': prepare.status(path, inventory, adb_output(), profile['model'])}
+                   manifest_path=None, serial=None, no_reset=False,
+                   include_userdata=False, confirm_userdata=None):
+    root = state_root(state_dir)
+    with mutation(root):
+        profile = usb.load_profile(profile_path)
+        path = prepare.state_path(root)
+        state = prepare.load(path)
+        if (state['steps'].get('identify') or {}).get('status') != 'ok':
+            raise BridgeError('identify the camera in normal USB mode before preparing it')
+        existing = state['steps'].get('prepare') or {}
+        if existing.get('status') in ('ok', 'in-progress'):
+            raise BridgeError('preparation was already submitted; check boot or restore the session before retrying')
+        if existing.get('status') == 'failed' and existing.get('receipt', {}).get('session'):
+            raise BridgeError('a failed preparation session is recorded; review it before another write')
+        require_userdata_confirmation(include_userdata, confirm_userdata, state['serial'])
+        materials = images.verify(images_dir(images_dir_override),
+                                  manifest=_manifest(manifest_path), profile=profile,
+                                  include_userdata=include_userdata)
+        inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
+        record = usb.require_edl(serial or state.get('serial'), inventory)
+        target = usb.target_from_record(record)
+        if state['serial'] != target.serial:
+            raise BridgeError('the 9008 camera is not the camera recorded by identify')
+        output = unique_session(sessions_root(root), 'prepare')
+        guard = state.get('data_guard') or boot.data_guard()
+        prepare.record(path, state, 'prepare', 'in-progress', {'session': str(output)},
+                       serial=target.serial)
+        try:
+            receipt = edl.run_unlock(materials, output, target, profile=profile,
+                                     reset=not no_reset, include_userdata=include_userdata,
+                                     extensions_installed=guard['extensions_installed'],
+                                     data_guard=guard)
+            if not receipt.get('ok'):
+                raise BridgeError('EDL writes did not verify; inspect the saved session')
+        except Exception as error:
+            prepare.record(path, prepare.load(path), 'prepare', 'failed',
+                           {'session': str(output), 'error': '%s: %s' % (type(error).__name__, error)},
+                           serial=target.serial)
+            save_boot(path, {'status': 'failed', 'message': str(error)}, output)
+            raise
+        prepare.record(path, prepare.load(path), 'prepare', 'ok',
+                       {'session': str(output),
+                        'materials': {name: item['sha256']
+                                      for name, item in materials.receipt()['items'].items()}},
+                       serial=target.serial)
+        verification = {'status': 'pending', 'serial': target.serial,
+                        'message': '写入已校验，启动尚待确认。请换普通数据线并唤醒相机。'}
+        save_boot(path, verification, output)
+        return {'ok': True, 'complete': False, 'session': str(output), 'receipt': receipt,
+                'userdata_skipped': not include_userdata,
+                'extensions_installed': guard['extensions_installed'],
+                'boot_verification': verification,
+                'state': prepare.status(path, inventory, '', profile['model'])}
 
 
+def command_verify_boot(state_dir=None, images_dir_override=None, profile_path=None,
+                        manifest_path=None, timeout=120):
+    root = state_root(state_dir)
+    with mutation(root):
+        profile = usb.load_profile(profile_path)
+        path = prepare.state_path(root)
+        state = prepare.load(path)
+        if not state.get('serial') or not state.get('boot_session'):
+            raise BridgeError('no preparation or restore session is awaiting boot verification')
+        result = boot.verify(state['serial'], profile['model'], lambda: _inventory(profile),
+                             lambda: adb_output(timeout=3), adb_shell, timeout=timeout)
+        save_boot(path, result)
+        if result['status'] == 'ok' and (state['steps'].get('prepare') or {}).get('status') == 'ok':
+            prepare.record(path, prepare.load(path), 'verify_root', 'ok',
+                           result, serial=state['serial'])
+        return {'ok': True, 'complete': result['status'] in ('ok', 'repaired'),
+                'boot_verification': result, 'session': state['boot_session'],
+                'state': prepare.status(path)}
+
+
+def command_repair(state_dir=None, images_dir_override=None, profile_path=None,
+                   manifest_path=None, confirm_serial=None):
+    root = state_root(state_dir)
+    with mutation(root):
+        profile = usb.load_profile(profile_path)
+        path = prepare.state_path(root)
+        state = prepare.load(path)
+        if not state.get('serial') or confirm_serial != state['serial'] or not state.get('boot_session'):
+            raise BridgeError('startup repair requires confirmation of the selected session camera')
+        result = boot.repair(state['serial'], profile['model'], lambda: _inventory(profile),
+                             lambda: adb_output(timeout=3), adb_shell)
+        save_boot(path, result)
+        if result['status'] == 'repaired' and (state['steps'].get('prepare') or {}).get('status') == 'ok':
+            prepare.record(path, prepare.load(path), 'verify_root', 'ok', result,
+                           serial=state['serial'])
+        return {'ok': True, 'complete': result['status'] == 'repaired',
+                'boot_verification': result, 'session': state['boot_session'],
+                'state': prepare.status(path)}
+
+
+@serialized
 def command_install(state_dir=None, images_dir_override=None, profile_path=None,
                     manifest_path=None, receipt_path=None, receipt_json=None):
     """Record an external installer result; this bridge never installs anything."""
@@ -256,6 +407,8 @@ def command_install(state_dir=None, images_dir_override=None, profile_path=None,
         raise BridgeError('install needs an external installer receipt (--receipt PATH or "-")')
     if not isinstance(payload, dict):
         raise BridgeError('install receipt must be a JSON object')
+    if state.get('boot_verification', {}).get('status') in ('pending', 'needs_replug', 'failed'):
+        raise BridgeError('verify camera startup before installing extensions')
     root = verify_root(adb_output(), profile['model'])
     prepare.record(path, prepare.load(path), 'verify_root', 'ok', root,
                    serial=state.get('serial'))
@@ -266,37 +419,66 @@ def command_install(state_dir=None, images_dir_override=None, profile_path=None,
 
 def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
                     manifest_path=None, session=None, abl_a=None, abl_a_sha256=None,
-                    yes=False, include_userdata=True, no_reset=False, loader=None):
-    profile = usb.load_profile(profile_path)
+                    yes=False, include_userdata=False, no_reset=False, loader=None,
+                    mode='session', original_manifest=None, plan_sha256=None,
+                    confirm_userdata=None):
     root = state_root(state_dir)
-    session_path = Path(session) if session else latest_session(sessions_root(root))
-    if session_path is None:
-        raise BridgeError('no preparation session backup is available to restore from')
-    plan = restore.load_plan(session_path, abl_a=abl_a, abl_a_sha256=abl_a_sha256)
-    if not yes:
-        return {'ok': True, 'plan': plan,
-                'note': 'pass --yes to write; nothing has been changed'}
-    loader_path = images.resolve_loader(directory=images_dir(images_dir_override),
-                                        path=loader, manifest=_manifest(manifest_path),
-                                        profile=profile)
-    inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
-    record = usb.require_edl(plan.get('serial'), inventory)
-    target = usb.target_from_record(record)
-    if plan.get('serial') and target.serial != plan['serial']:
-        raise BridgeError('the 9008 camera does not match the recorded session serial')
-    output = unique_session(sessions_root(root), 'restore')
-    receipt = restore.run_restore(plan, output, target, loader_path,
-                                  reset=not no_reset, include_userdata=include_userdata)
-    state = prepare.reset(prepare.state_path(root))
-    return {'ok': True, 'session': str(output), 'receipt': receipt,
-            'state': prepare.status(prepare.state_path(root))}
+    with mutation(root):
+        profile = usb.load_profile(profile_path)
+        session_path = Path(session) if session else latest_session(sessions_root(root))
+        if session_path is None:
+            raise BridgeError('no preparation session backup is available to restore from')
+        plan = restore.load_plan(session_path, abl_a=abl_a, abl_a_sha256=abl_a_sha256,
+                                 mode=mode, include_userdata=include_userdata,
+                                 original_manifest=original_manifest)
+        if not yes:
+            return {'ok': True, 'plan': plan,
+                    'note': 'nothing has been changed; confirm this exact plan to write'}
+        if not plan_sha256 or plan_sha256 != plan['plan_sha256']:
+            raise BridgeError('restore plan changed or was not confirmed; preview a fresh plan')
+        require_userdata_confirmation(include_userdata, confirm_userdata, plan['serial'])
+        loader_path = images.resolve_loader(directory=images_dir(images_dir_override),
+                                            path=loader, manifest=_manifest(manifest_path), profile=profile)
+        inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
+        record = usb.require_edl(plan.get('serial'), inventory)
+        target = usb.target_from_record(record)
+        if not plan.get('serial') or target.serial != plan['serial']:
+            raise BridgeError('the 9008 camera does not match the recorded session serial')
+        output = unique_session(sessions_root(root), 'restore')
+        path = prepare.state_path(root)
+        state = prepare.load(path)
+        if state.get('serial') and state['serial'] != target.serial:
+            raise BridgeError('restore differs from the camera selected in this workbench')
+        state['serial'] = target.serial
+        state['boot_session'] = str(output)
+        state['boot_verification'] = {'status': 'pending', 'serial': target.serial}
+        prepare.save(path, state)
+        try:
+            receipt = restore.run_restore(plan, output, target, loader_path,
+                                          reset=not no_reset, include_userdata=include_userdata)
+            if not receipt.get('ok'):
+                raise BridgeError('restore writes did not verify')
+        except Exception as error:
+            save_boot(path, {'status': 'failed', 'message': str(error)}, output)
+            raise
+        state = prepare.load(path)
+        # A restore invalidates all prepare/Root/install achievements from before it.
+        state['steps'] = {}
+        prepare.save(path, state)
+        verification = {'status': 'pending', 'serial': target.serial,
+                        'message': '恢复写入已校验，启动尚待确认。'}
+        save_boot(path, verification, output)
+        return {'ok': True, 'complete': False, 'session': str(output), 'receipt': receipt,
+                'boot_verification': verification, 'state': prepare.status(path)}
 
 
 def command_reset(state_dir=None, images_dir_override=None, profile_path=None,
                   manifest_path=None):
-    path = prepare.state_path(state_root(state_dir))
-    prepare.reset(path)
-    return {'ok': True, 'state': prepare.status(path)}
+    root = state_root(state_dir)
+    with mutation(root):
+        path = prepare.state_path(root)
+        prepare.reset(path)
+        return {'ok': True, 'state': prepare.status(path)}
 
 
 def ensure_runtime():
@@ -326,7 +508,7 @@ def _common(parser):
                         help='state/session root (default: %s or platform app data)'
                              % STATE_DIR_ENV)
     parser.add_argument('--images-dir', type=Path,
-                        help='directory with the four user-supplied materials (%s)'
+                        help='directory containing verified user-supplied engineering materials (%s)'
                              % IMAGES_DIR_ENV)
     parser.add_argument('--profile', type=Path, help='firmware profile JSON override')
     parser.add_argument('--manifest', type=Path, help='materials manifest JSON override')
@@ -340,15 +522,30 @@ def _dispatch(args):
     if args.action == 'identify':
         return command_identify(**common)
     if args.action == 'unlock':
-        return command_unlock(**common, serial=args.serial, no_reset=args.no_reset)
+        return command_unlock(**common, serial=args.serial, no_reset=args.no_reset,
+                              include_userdata=args.include_userdata, confirm_userdata=args.confirm_userdata)
+    if args.action == 'verify-boot':
+        return command_verify_boot(**common, timeout=args.timeout)
+    if args.action == 'repair':
+        return command_repair(**common, confirm_serial=args.confirm_serial)
     if args.action == 'install':
         return command_install(**common, receipt_path=args.receipt)
     if args.action == 'restore':
         return command_restore(**common, session=args.session, abl_a=args.abl_a,
                                abl_a_sha256=args.abl_a_sha256, yes=args.yes,
-                               include_userdata=not args.skip_userdata,
-                               no_reset=args.no_reset, loader=args.loader)
+                               include_userdata=args.include_userdata,
+                               no_reset=args.no_reset, loader=args.loader, mode=args.mode,
+                               original_manifest=args.original_manifest, plan_sha256=args.plan_sha256,
+                               confirm_userdata=args.confirm_userdata)
     return command_reset(**common)
+
+
+def _userdata_options(parser):
+    choices = parser.add_mutually_exclusive_group()
+    choices.add_argument('--skip-userdata', dest='include_userdata', action='store_false')
+    choices.add_argument('--include-userdata', dest='include_userdata', action='store_true')
+    parser.set_defaults(include_userdata=False)
+    parser.add_argument('--confirm-userdata', help='second explicit serial confirmation for userdata replacement')
 
 
 def main(argv=None):
@@ -362,15 +559,23 @@ def main(argv=None):
 
     unlock = subparsers.add_parser('unlock', help='run the single 9008 preparation session')
     _common(unlock)
+    _userdata_options(unlock)
     unlock.add_argument('--serial', help='expected 9008 serial (default: the identified camera)')
     unlock.add_argument('--no-reset', action='store_true', help='leave the loader running (debug)')
+
+    verify_boot = subparsers.add_parser('verify-boot', help='verify boot without repeating EDL writes')
+    _common(verify_boot)
+    verify_boot.add_argument('--timeout', type=float, default=120)
+    repair_boot = subparsers.add_parser('repair', help='repair orphan Foundation service redirects')
+    _common(repair_boot)
+    repair_boot.add_argument('--confirm-serial', required=True)
 
     install = subparsers.add_parser('install', help='record an external installer JSON receipt')
     _common(install)
     install.add_argument('--receipt', required=True,
                          help='installer receipt JSON path, or "-" for stdin')
 
-    restore_cmd = subparsers.add_parser('restore', help='return the boot state to stock')
+    restore_cmd = subparsers.add_parser('restore', help='preview and confirm session rollback or original backups')
     _common(restore_cmd)
     restore_cmd.add_argument('--session', type=Path,
                              help='preparation session directory (default: newest)')
@@ -379,8 +584,10 @@ def main(argv=None):
     restore_cmd.add_argument('--abl-a-sha256', help='SHA-256 of the original slot-A ABL image')
     restore_cmd.add_argument('--loader', type=Path,
                              help='Firehose loader override (default: from --images-dir)')
-    restore_cmd.add_argument('--skip-userdata', action='store_true',
-                             help='do not write the userdata backup back')
+    _userdata_options(restore_cmd)
+    restore_cmd.add_argument('--mode', choices=('session','stock'), default='session')
+    restore_cmd.add_argument('--original-manifest', type=Path)
+    restore_cmd.add_argument('--plan-sha256')
     restore_cmd.add_argument('--no-reset', action='store_true', help='leave the loader running (debug)')
     restore_cmd.add_argument('--yes', action='store_true', help='actually write (default: print the plan)')
 
