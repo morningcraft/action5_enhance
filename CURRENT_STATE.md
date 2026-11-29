@@ -1,9 +1,9 @@
 # Action 5 Enhance 当前状态
 
-## 2026-11-29 当前优先（target.8暂停 / 工作台优先）
+## 2026-11-29 当前优先（应用框架兼容暂停 / 解锁工具与安装工作台）
 
-- target.8 compat 已保存：分支 `spike/foundation-python-compat` @`32cc52b`，标签 `checkpoint-target8-compat-20261129`；离线复核通过，但 target helper 权限/目标验收未完成，构建门继续关闭。
-- 当前暂停 target.8，优先 **0.4 稳定线解锁 + 安装一站式 Web 工作台**：[工作台计划](release/PUBLIC_WORKBENCH_PLAN.md)。
+- 应用框架兼容已保存：分支 `spike/foundation-python-compat` @`32cc52b`，标签 `2026-11-29-app-framework-compat`；离线复核通过，但 target helper 权限/目标验收未完成，构建门继续关闭。
+- 当前暂停应用框架兼容，优先 **0.4 稳定线解锁 + 安装一站式 Web 工作台**：[工作台计划](release/PUBLIC_WORKBENCH_PLAN.md)。
 - 日常相机基线仍为 0.4.2/0.4.0/0.4.1/0.4.0；未发布。
 
 ## 2026-11-24 最新状态（Phase B阻塞）
@@ -11,7 +11,7 @@
 - 日常相机仍 **0.4.2/0.4.0/0.4.1/0.4.0**；target.6候选已封存。
 - target.6 **Phase A安装冒烟通过**：0.5.3安装、双屏/health/camera正常，无新增媒体，回滚0.4。
 - target.6 **Phase B真机未启动**：目标Python 3.10.13最小构建缺 `mmap`/`resource`/`fcntl`；target.6探测另有UDC/parent误判。target.7 WIP已修探测/锁但未解决缺失扩展，**未交付**。
-- 需要新Foundation/target.8解决目标运行时。[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)
+- 需要新 Foundation 解决应用框架兼容运行时。[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)
 - 证据：[Phase A/Phase B尝试](../action_reverse/action5/notes/evidence/2026-11-24_target6_phaseA_phaseB_attempt/RESULT.md)
 
 ## Target-test模式（2026-11-22，仅准备）

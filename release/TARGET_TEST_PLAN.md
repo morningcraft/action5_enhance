@@ -1,4 +1,4 @@
-> **2026-11-29：target.8/Phase B 暂停**。compat 快照保存于 `spike/foundation-python-compat` @32cc52b（标签 checkpoint-target8-compat-20261129）；不合并、不构建、不上机。当前优先解锁/安装 Web 工作台，见 `PUBLIC_WORKBENCH_PLAN.md`。
+> **2026-11-29：应用框架兼容暂停**。compat 快照保存于 `spike/foundation-python-compat` @32cc52b（标签 2026-11-29-app-framework-compat）；不合并、不构建、不上机。当前优先解锁/安装 Web 工作台，见 `PUBLIC_WORKBENCH_PLAN.md`。
 
 # TARGET TEST / NOT FOR PUBLICATION
 

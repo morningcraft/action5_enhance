@@ -1,4 +1,4 @@
-> **2026-11-29：Phase B/target.8 暂停**。compat 快照在 `spike/foundation-python-compat` @32cc52b；不合并/构建/上机。当前先做解锁/安装 Web 工作台。
+> **2026-11-29：应用框架兼容暂停**。compat 快照在 `spike/foundation-python-compat` @32cc52b；不合并/构建/上机。当前先做解锁/安装 Web 工作台。
 
 # Phase B控制面离线验收与目标授权门
 
