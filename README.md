@@ -1,3 +1,5 @@
+> **2026-11-29 当前优先**：target.8/Foundation compat 暂停（分支 `spike/foundation-python-compat` @32cc52b，标签 `checkpoint-target8-compat-20261129`），当前先做 0.4 稳定线的解锁/安装一站式 Web 工作台。target.8 不合并、不构建、不签名。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
+
 # Action 5 Enhance
 
 > **2026-11-24 当前状态**：target.6候选已封存；Phase A安装冒烟通过。**Phase B真机被目标Python运行时阻塞**（最小Python缺`mmap`/`resource`/`fcntl`）；target.7 WIP只修了探测/父目录/锁，未交付。详见[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)。日常实验机0.4，未发布。

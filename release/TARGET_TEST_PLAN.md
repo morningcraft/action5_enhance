@@ -1,3 +1,5 @@
+> **2026-11-29：target.8/Phase B 暂停**。compat 快照保存于 `spike/foundation-python-compat` @32cc52b（标签 checkpoint-target8-compat-20261129）；不合并、不构建、不上机。当前优先解锁/安装 Web 工作台，见 `PUBLIC_WORKBENCH_PLAN.md`。
+
 # TARGET TEST / NOT FOR PUBLICATION
 
 > 2026-11-24 target.6候选更新：仅把USB重连提示与显式版本门带入新Workbench，四包及marker与target.5原字节相同；下方target.5 Phase A/影像、安装修复和重启A/B均保留为历史证据，不代表target.6或Phase B已上机。target.6仍test-only/default OFF/不发布，须DSH独立复核，真机另授权。

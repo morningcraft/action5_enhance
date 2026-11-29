@@ -1,3 +1,5 @@
+> **2026-11-29：Phase B/target.8 暂停**。compat 快照在 `spike/foundation-python-compat` @32cc52b；不合并/构建/上机。当前先做解锁/安装 Web 工作台。
+
 # PHASE B TEST PLAN / NOT FOR PUBLICATION
 
 > 2026-11-24 target.6候选更新：仅把USB重连提示与显式版本门带入新Workbench，四包及marker与target.5原字节相同；下方target.5 Phase A/影像、安装修复和重启A/B均保留为历史证据，不代表target.6或Phase B已上机。target.6仍test-only/default OFF/不发布，须DSH独立复核，真机另授权。

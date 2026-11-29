@@ -1,5 +1,11 @@
 # Action 5 Enhance 当前状态
 
+## 2026-11-29 当前优先（target.8暂停 / 工作台优先）
+
+- target.8 compat 已保存：分支 `spike/foundation-python-compat` @`32cc52b`，标签 `checkpoint-target8-compat-20261129`；离线复核通过，但 target helper 权限/目标验收未完成，构建门继续关闭。
+- 当前暂停 target.8，优先 **0.4 稳定线解锁 + 安装一站式 Web 工作台**：[工作台计划](release/PUBLIC_WORKBENCH_PLAN.md)。
+- 日常相机基线仍为 0.4.2/0.4.0/0.4.1/0.4.0；未发布。
+
 ## 2026-11-24 最新状态（Phase B阻塞）
 
 - 日常相机仍 **0.4.2/0.4.0/0.4.1/0.4.0**；target.6候选已封存。
