@@ -1,4 +1,4 @@
-> **2026-11-29 当前优先**：target.8/Foundation compat 暂停（分支 `spike/foundation-python-compat` @32cc52b，标签 `checkpoint-target8-compat-20261129`），当前先做 0.4 稳定线的解锁/安装一站式 Web 工作台。target.8 不合并、不构建、不签名。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
+> **2026-11-29 当前优先**：应用框架兼容暂停（分支 `spike/foundation-python-compat` @32cc52b，标签 `2026-11-29-app-framework-compat`），当前先做 0.4 稳定线的解锁/安装一站式 Web 工作台。应用框架兼容不合并、不构建、不签名。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
 
 # Action 5 Enhance
 
