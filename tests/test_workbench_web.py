@@ -41,6 +41,9 @@ class WorkbenchWebNoticeTests(unittest.TestCase):
         self.assertIn("Start-Offline.command", menu)
         self.assertIn("qcs8550_ac204", matrix)
         self.assertIn("真实 EDL 写入仍需单独验收", matrix)
+        server = (ROOT / "workbench/local-server.mjs").read_text()
+        self.assertIn("values.public && targetTest", server)
+        self.assertIn("工程材料未就绪；不会打开 9008 会话", server)
 
 
 if __name__ == "__main__":

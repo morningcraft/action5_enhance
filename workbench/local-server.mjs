@@ -190,6 +190,7 @@ async function prepareAction(action, values) {
     const snapshot = await prepBridge("status");
     const serial = snapshot.state?.serial;
     if (!serial) throw new Error("请先在普通 USB 模式下确认相机身份。");
+    if (!snapshot.materials?.ready) throw new Error("工程材料未就绪；不会打开 9008 会话或写入相机。");
     if (values.confirm !== serial || values.serial !== serial) {
       throw new Error("解锁确认与已记录的相机序列号不一致。");
     }
