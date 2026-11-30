@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { parseArgs, isDeepStrictEqual } from "node:util";
+import { runPrepProcess, PrepProcessError, logRequestFailure } from "./prep-process.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { values } = parseArgs({ options: {
@@ -35,7 +36,8 @@ const target = values.fixture ? ["--fixture", resolve(values.fixture)] : ["--cam
 const imports = resolve(values.imports ?? join(homedir(), "Library/Application Support/Action5 Workbench/Packages"));
 const prepPython = values["prep-python"] ?? process.env.A5_PREP_PYTHON ?? process.env.A5_PYTHON ?? "python3";
 const prepState = resolve(values["prep-state"] ?? process.env.A5_PREP_STATE_DIR ??
-  join(homedir(), "Library/Application Support/Action5 Workbench/Prep"));
+  (values.fixture ? join(tmpdir(), `a5-workbench-prep-${process.pid}`) :
+    join(homedir(), "Library/Application Support/Action5 Workbench/Prep")));
 const prepImages = resolve(values.images ?? process.env.A5_IMAGES_DIR ??
   join(homedir(), "Library/Application Support/Action5 Workbench/Images"));
 const bundles = resolve(values.bundles);
@@ -158,50 +160,32 @@ function prepBridge(action, payload = {}) {
         ready_for_default: false, ready_for_full: false },
       dependencies: { pyusb: false, edlclient: false, adb: false }, restore: { available: false } });
   if (targetTest) return Promise.reject(new Error("Phase A forbids USB preparation/EDL actions"));
-  return new Promise((resolveResult, reject) => {
-    const args = ["-B", join(root, values["prep-fixture"] ? "foundation/prep/fixture_bridge.py" : "foundation/prep/bridge.py"), action,
-      "--state-dir", prepState, "--images-dir", prepImages];
-    if (action === "unlock" && payload.serial) args.push("--serial", payload.serial);
-    if (action === "unlock" && payload.expected_route) args.push("--expected-route", payload.expected_route);
-    if (action === "route") {
-      if (typeof payload.route !== "string") return reject(new Error("路线标识无效。"));
-      args.push("--route", payload.route);
-    }
-    if (action === "unlock") {
-      args.push(payload.include_userdata ? "--include-userdata" : "--skip-userdata");
-      if (payload.include_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
-    }
-    if (action === "verify-boot") args.push("--timeout", String(payload.timeout ?? 120));
-    if (action === "repair" && payload.serial) args.push("--confirm-serial", payload.serial);
-    if (action === "restore") {
-      args.push("--mode", payload.mode ?? "session", payload.include_userdata ? "--include-userdata" : "--skip-userdata");
-      if (payload.original_manifest) args.push("--original-manifest", payload.original_manifest);
-      if (payload.plan_sha256) args.push("--plan-sha256", payload.plan_sha256);
-      if (payload.include_userdata && payload.confirm_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
-      if (payload.yes === true) args.push("--yes");
-    }
-    const timeout = action === "unlock" || action === "verify-boot" || action === "repair" || (action === "restore" && payload.yes === true)
-      ? 300_000 : 30_000;
-    const child = spawn(prepPython, args, {
-      env: { ...process.env, A5_PREP_PYTHON: prepPython, A5_EDL_PYTHON: prepPython,
-             A5_IMAGES_DIR: prepImages, A5_PREP_STATE_DIR: prepState },
-      stdio: ["ignore", "pipe", "pipe"], timeout,
-    });
-    let output = "", stderr = "";
-    child.stdout.on("data", data => {
-      output += data.toString();
-      if (output.length > 256_000) child.kill();
-    });
-    child.stderr.on("data", data => { stderr = (stderr + data.toString()).slice(-800); });
-    child.on("error", reject);
-    child.on("close", () => {
-      let result;
-      try { result = JSON.parse(output); }
-      catch { return reject(new Error(stderr || "设备准备工具没有返回 JSON 回执。")); }
-      if (!result.ok) return reject(new Error(result.error || "设备准备操作失败。"));
-      return resolveResult(result);
-    });
-  });
+  const args = ["-B", join(root, values["prep-fixture"] ? "foundation/prep/fixture_bridge.py" : "foundation/prep/bridge.py"), action,
+    "--state-dir", prepState, "--images-dir", prepImages];
+  if (action === "unlock" && payload.serial) args.push("--serial", payload.serial);
+  if (action === "unlock" && payload.expected_route) args.push("--expected-route", payload.expected_route);
+  if (action === "route") {
+    if (typeof payload.route !== "string") return Promise.reject(new Error("路线标识无效。"));
+    args.push("--route", payload.route);
+  }
+  if (action === "unlock") {
+    args.push(payload.include_userdata ? "--include-userdata" : "--skip-userdata");
+    if (payload.include_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
+  }
+  if (action === "verify-boot") args.push("--timeout", String(payload.timeout ?? 120));
+  if (action === "repair" && payload.serial) args.push("--confirm-serial", payload.serial);
+  if (action === "restore") {
+    args.push("--mode", payload.mode ?? "session", payload.include_userdata ? "--include-userdata" : "--skip-userdata");
+    if (payload.original_manifest) args.push("--original-manifest", payload.original_manifest);
+    if (payload.plan_sha256) args.push("--plan-sha256", payload.plan_sha256);
+    if (payload.include_userdata && payload.confirm_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
+    if (payload.yes === true) args.push("--yes");
+  }
+  const timeout = action === "unlock" || action === "verify-boot" || action === "repair" || (action === "restore" && payload.yes === true)
+    ? 300_000 : 30_000;
+  return runPrepProcess({ python: prepPython, args, action, stateDir: prepState, timeout,
+    env: { ...process.env, A5_PREP_PYTHON: prepPython, A5_EDL_PYTHON: prepPython,
+           A5_IMAGES_DIR: prepImages, A5_PREP_STATE_DIR: prepState } });
 }
 
 const restorePlans = new Map();
@@ -239,7 +223,7 @@ async function prepareAction(action, request) {
       throw new Error("写入 userdata 需要单独确认相机序列号。");
     const receipt = await prepBridge("unlock", { serial, include_userdata: includeUserdata,
       confirm_userdata: request.confirm_userdata, expected_route: selectedRoute });
-    return { ...receipt, complete: false, boot_verification: { status: "pending" } };
+    return { ...receipt, complete: false, boot_verification: receipt.boot_verification || { status: "pending" } };
   }
   if (action === "verify-boot") return prepBridge("verify-boot", { timeout: request.timeout ?? 120 });
   if (action === "repair") {
@@ -275,7 +259,7 @@ async function prepareAction(action, request) {
     restorePlans.delete(request.plan_sha256);
     const result = await prepBridge("restore", { ...params, yes: true, plan_sha256: request.plan_sha256,
       confirm_userdata: includeUserdata ? request.confirm_userdata : undefined });
-    return { ...result, complete: false, boot_verification: { status: "pending" } };
+    return { ...result, complete: false, boot_verification: result.boot_verification || { status: "pending" } };
   }
   throw new Error("Unsupported preparation action");
 }
@@ -364,6 +348,14 @@ const server = createServer(async (req, res) => {
   res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader("Referrer-Policy", "no-referrer");
   function respond(code, result) {
+    if (code >= 400) {
+      const sessionHeader = req.headers["x-a5-session"];
+      void logRequestFailure({ stateDir: prepState, method: req.method,
+        path: (req.url || "").split("?")[0], host: req.headers.host || "",
+        origin: req.headers.origin || "", sessionPresent: typeof sessionHeader === "string",
+        sessionLength: typeof sessionHeader === "string" ? sessionHeader.length : 0,
+        status: code, error: result }).catch(() => {});
+    }
     res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(result));
   }
@@ -376,6 +368,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { "content-type": asset.type + "; charset=utf-8" });
     return res.end(asset.data);
   }
+  if (req.method === "GET" && route === "/favicon.ico") {
+    res.writeHead(204);
+    return res.end();
+  }
+  if (!route.startsWith("/api/")) return respond(404, { error: "This Workbench resource is unavailable" });
   const provided = Buffer.from(typeof req.headers["x-a5-session"] === "string" ? req.headers["x-a5-session"] : "");
   if (provided.length !== token.length || !timingSafeEqual(provided, Buffer.from(token))) {
     return respond(403, { error: "Invalid Workbench session" });
@@ -407,7 +404,8 @@ const server = createServer(async (req, res) => {
     const message = error.message === "invalid journal scope"
       ? "该能力包没有由本工作台保存的回退历史；先卸载，或使用有历史记录的更新后再回退。"
       : error.message;
-    return respond(400, { error: message });
+    return respond(400, { error: message, ...(error instanceof PrepProcessError ?
+      { diagnostics: error.diagnostics, log_path: error.logPath, outcome: "needs-check" } : {}) });
   } finally {
     if (mutating) writing = false;
   }

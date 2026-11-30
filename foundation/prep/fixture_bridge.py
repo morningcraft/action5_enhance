@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from contextlib import nullcontext
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +32,11 @@ def run(argv=None):
     parser.add_argument('--images-dir')
     args, _ = parser.parse_known_args(argv)
     scenario = os.environ.get('A5_PREP_FIXTURE_SCENARIO', 'success')
+    if args.action == 'status' and scenario == 'stdout-empty':
+        return 0
+    if args.action == 'status' and scenario == 'stdout-nonzero':
+        print(json.dumps({'ok': True, 'note': 'fixture nonzero exit'}))
+        return 9
     state = args.state_dir
     state.mkdir(parents=True, exist_ok=True)
     simulation_path = state / 'simulation.json'
@@ -95,6 +101,9 @@ def run(argv=None):
         return json.dumps(snapshot())
 
     def start(_loader, selected):
+        if scenario == 'protocol-noise':
+            print('fixture dependency stdout noise')
+            os.write(1, b'fixture native stdout noise\n')
         if scenario == 'write-failed':
             device.fail_on = 'devinfo_unlocked'
         return support.session_for(device, selected)
@@ -140,7 +149,9 @@ def run(argv=None):
         kwargs.update(inventory=inventory(), adb_text=adb_output(), fastboot_text='', auth_log='')
         return pure_usb_status(**kwargs)
 
-    with mock.patch.object(bridge, 'ensure_runtime'), \
+    status_fault = (mock.patch.object(bridge.prepare, 'status', side_effect=RuntimeError('fixture post status failed'))
+                    if scenario == 'post-status-failed' and args.action == 'unlock' else nullcontext())
+    with status_fault, mock.patch.object(bridge, 'ensure_runtime'), \
             mock.patch.object(bridge, 'dependencies', return_value={'pyusb': True, 'edlclient': True, 'adb': True}), \
             mock.patch.object(routes, 'SELF_BUILT_MANIFEST', route_manifest), \
             mock.patch.object(bridge.usb_state, 'status', side_effect=observe_usb), \

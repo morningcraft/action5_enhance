@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
-const session = document.querySelector('meta[name="a5-session"]').content;
+const sessionMeta = document.querySelector('meta[name="a5-session"]');
+let session = sessionMeta?.content || "";
 const names = {
   foundation: ["Foundation", "启动、依赖与安装恢复"],
   a5CLI: ["a5CLI", "命令行与双屏诊断"],
@@ -16,6 +17,8 @@ let pendingRestorePlan;
 let usbPollTimer;
 let usbPollGeneration = 0;
 let usbPollInFlight = false;
+let prepareWarning;
+let prepareWarningSession;
 
 function packageName(id) { return names[id]?.[0] || id; }
 function nativeState() { return state?.native || {}; }
@@ -27,14 +30,67 @@ function nativeEntries() {
 function isNative(id) { return nativeEntries().some(entry => entry.id === id); }
 function selectedKinds() { return new Set([...selected].map(id => isNative(id) ? "native" : "four")); }
 
-async function request(action, options = {}) {
+function errorBody(data, text, fallback) {
+  if (data && typeof data.error === "string" && data.error) {
+    return Object.keys(data).some(key => key !== "error") ? text.trim() : data.error;
+  }
+  return text.trim() || fallback || "工作台操作失败。";
+}
+
+async function apiResponse(action, options) {
   const response = await fetch("/api/" + action, {
     ...options,
-    headers: { "x-a5-session": session, ...options.headers },
+    headers: { ...options.headers, "x-a5-session": session },
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "工作台操作失败。");
-  return data;
+  const text = await response.text();
+  let data;
+  try { data = text ? JSON.parse(text) : undefined; } catch { /* Errors may be plain text. */ }
+  return { response, data, body: errorBody(data, text, response.statusText) };
+}
+
+async function refreshSession() {
+  const response = await fetch("/", { cache: "no-store" });
+  if (!response.ok) throw new Error(`会话刷新返回 HTTP ${response.status}`);
+  const html = await response.text();
+  const token = new DOMParser().parseFromString(html, "text/html")
+    .querySelector('meta[name="a5-session"]')?.content;
+  if (!token) throw new Error("会话刷新页面未提供 Workbench session。");
+  session = token;
+  if (sessionMeta) sessionMeta.content = token;
+}
+
+function apiError(status, body, isWrite) {
+  const suffix = isWrite && status === 403
+    ? " 未自动重试写入；请刷新页面并检查当前状态。"
+    : "";
+  return new Error(`API ${status}: ${body}${suffix}`);
+}
+
+async function request(action, options = {}) {
+  const isRead = (options.method || "GET").toUpperCase() === "GET";
+  let result = await apiResponse(action, options);
+  if (!result.response.ok && isRead && result.response.status === 403 && result.data?.error === "Invalid Workbench session") {
+    try {
+      await refreshSession();
+      result = await apiResponse(action, options);
+    } catch (error) {
+      const failure = apiError(403, result.body, false);
+      failure.message += `（刷新会话失败：${error.message}）`;
+      message(failure.message, true);
+      throw failure;
+    }
+  }
+  if (!result.response.ok) {
+    const failure = apiError(result.response.status, result.body, !isRead);
+    message(failure.message, true);
+    throw failure;
+  }
+  if (!result.data || typeof result.data !== "object" || Array.isArray(result.data)) {
+    const failure = apiError(result.response.status, "响应不是有效的 JSON 回执。", !isRead);
+    message(failure.message, true);
+    throw failure;
+  }
+  return result.data;
 }
 
 function post(action, values) {
@@ -115,6 +171,10 @@ function renderPrepare() {
   const rawCmdline = boot.cmdline || preparation.cmdline || "";
   const cmdlineValidity = boot.cmdline_valid ?? boot.cmdline_ok ?? preparation.cmdline_valid;
   const evidence = [];
+  const warning = prepareWarning || prepare.warning;
+  const warningSession = prepareWarningSession || prepare.session || preparation.session;
+  if (warning) evidence.push(`状态整理警告：${warning}`);
+  if (warningSession) evidence.push(`会话：${warningSession}`);
   if (preparation.route || route.id) evidence.push(`路线：${preparation.route || route.id}`);
   if (typeof preparation.devinfo_generated === "boolean") evidence.push(`D1：${preparation.devinfo_generated ? "已从本机备份生成" : "未生成/已存在"}`);
   if (preparation.devinfo_sha256) evidence.push(`D1 SHA-256：${preparation.devinfo_sha256}`);
@@ -132,7 +192,7 @@ function renderPrepare() {
   $("prepare-userdata-confirm").disabled = busy || !include.checked;
   $("prepare-refresh").disabled = busy;
   $("prepare-identify").disabled = busy || inventory.mode === "multiple";
-  $("prepare-unlock").disabled = busy || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !(materials.ready_for_default ?? materials.ready) || !stateInfo.serial || (include.checked && $("prepare-userdata-confirm").value !== stateInfo.serial);
+  $("prepare-unlock").disabled = busy || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !!prepareWarning || !(materials.ready_for_default ?? materials.ready) || !stateInfo.serial || (include.checked && $("prepare-userdata-confirm").value !== stateInfo.serial);
   $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(boot.status);
   $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
   $("prepare-restore").disabled = busy || !prepare.restore?.available;
@@ -184,6 +244,13 @@ async function prepareOperation(action, values, notice) {
   message(notice);
   try {
     const result = await post("prepare/" + action, values);
+    if (action === "unlock" && result.written === false) {
+      throw new Error("设备准备回执明确表示尚未写入；请检查当前状态，切勿重复写入。");
+    }
+    if (result.ok === true && result.warning) {
+      prepareWarning = result.warning;
+      prepareWarningSession = result.session;
+    }
     await refreshPrepare();
     // Package status needs Root ADB, which may still be returning after reset.
     // A missing package readback must not cancel the preparation boot check.
@@ -192,7 +259,11 @@ async function prepareOperation(action, values, notice) {
     else if (action === "verify-boot" || action === "repair") {
       const boot = result.boot_verification || {};
       message(boot.status === "ok" ? "启动验证通过。" : boot.status === "repaired" ? "原厂启动已修复并通过验证。" : boot.message || "启动尚未验证，请查看设备准备状态。", !result.complete);
-    } else if (action === "unlock" || action === "restore") message("写入已校验，正在继续确认启动状态。");
+    } else if (action === "unlock" || action === "restore") {
+      if (result.ok === true && result.warning) {
+        message(`写入已完成，但后续状态整理出现警告：${result.warning}${result.session ? `（会话：${result.session}）` : ""}。请继续启动验证或检查当前状态。`, true);
+      } else message("写入已校验，正在继续确认启动状态。");
+    }
     else if (action === "identify") message("已核对相机身份，进入 9008 后可继续准备。");
     else if (action === "reset") message("本机准备进度已归档。");
     return result;

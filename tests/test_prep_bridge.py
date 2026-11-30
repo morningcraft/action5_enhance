@@ -1,4 +1,6 @@
 """Offline tests for foundation/prep/bridge.py (JSON CLI and API surface)."""
+import copy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ from unittest import mock
 import prep_support as support
 from prep_support import (PROFILE, SECTOR, bridge, edl, images, prepare, restore,
                           usb_devices)
+import routes
 
 EDL_RECORD = {'serial': support.DEVICE_SERIAL, 'cid': support.EDL_CID,
               'location': '01110000'}
@@ -119,6 +122,22 @@ class IdentifyTests(BridgeCase):
 
 
 class UnlockTests(BridgeCase):
+    def self_built_materials(self, devinfo):
+        """A pinned D1/ABL fixture for bridge post-processing regressions."""
+        folder = self.root / ('self-built-' + hashlib.sha256(devinfo).hexdigest()[:8])
+        folder.mkdir(exist_ok=True)
+        abl = b'C' * (SECTOR * 256)
+        loader = b'L' * 4096
+        (folder / 'self-built-abl-2026-11-30.img').write_bytes(abl)
+        (folder / 'RedMagicCommon_8Gen2_devprg').write_bytes(loader)
+        manifest = copy.deepcopy(routes.SELF_BUILT_MANIFEST)
+        manifest['materials']['abl'].update(sha256=hashlib.sha256(abl).hexdigest(), bytes=len(abl))
+        manifest['materials']['loader'].update(sha256=hashlib.sha256(loader).hexdigest(), bytes=len(loader))
+        state = prepare.load(self.path)
+        state['route'] = routes.SELF_BUILT_ROUTE
+        prepare.save(self.path, state)
+        return folder, manifest
+
     def test_unlock_requires_a_recorded_identify(self):
         with self.inventory(EDL_INVENTORY):
             with self.assertRaisesRegex(bridge.BridgeError, 'identify'):
@@ -183,6 +202,122 @@ class UnlockTests(BridgeCase):
                 bridge.edl, 'run_unlock', return_value={'ok': True}) as runner:
             bridge.command_unlock(**self.common(no_reset=True))
         self.assertFalse(runner.call_args.kwargs['reset'])
+
+    def test_verified_virtual_firehose_write_survives_follow_up_status_failure(self):
+        """A completed, readback-verified write must not invite a retry."""
+        self.seed('identify')
+        factory = self.materials.contents['abl-factory.img']
+        device = support.VirtualDevice(abl_a=factory)
+        real_unlock = edl.run_unlock
+
+        def virtual_unlock(materials, output, target, profile=None, **options):
+            return real_unlock(materials, output, target, profile=profile,
+                               start=lambda _loader, selected: support.session_for(device, selected),
+                               **options)
+
+        with self.inventory(EDL_INVENTORY), \
+                mock.patch.object(bridge.edl, 'run_unlock', side_effect=virtual_unlock), \
+                mock.patch.object(bridge.prepare, 'status', side_effect=prepare.PrepError('status store unavailable')):
+            payload = bridge.command_unlock(**self.common())
+        self.assertTrue(payload['ok'])
+        self.assertFalse(payload['complete'])
+        self.assertIn('writes verified, follow-up status failed', payload['warning'])
+        self.assertEqual(len(device.writes), 4)
+        state = prepare.load(self.path)
+        self.assertEqual(state['boot_session'], payload['session'])
+        self.assertEqual(state['steps']['prepare']['status'], 'ok')
+        self.assertIn('status store unavailable', state['postprocess_warning'])
+        writes_before_retry = list(device.writes)
+        with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock') as runner:
+            with self.assertRaisesRegex(bridge.BridgeError, 'already submitted'):
+                bridge.command_unlock(**self.common())
+        runner.assert_not_called()
+        self.assertEqual(device.writes, writes_before_retry)
+
+    def test_already_unlocked_d1_virtual_write_survives_status_failure(self):
+        self.seed('identify')
+        unlocked = bytearray(SECTOR)
+        unlocked[:13] = b'ANDROID-BOOT!'
+        unlocked[0x10] = unlocked[0x18] = 1
+        folder, manifest = self.self_built_materials(bytes(unlocked))
+        device = support.VirtualDevice(devinfo=bytes(unlocked))
+        real_unlock = edl.run_unlock
+
+        def virtual_unlock(materials, output, target, profile=None, **options):
+            return real_unlock(materials, output, target, profile=profile,
+                               start=lambda _loader, selected: support.session_for(device, selected),
+                               **options)
+
+        with self.inventory(EDL_INVENTORY), \
+                mock.patch.object(routes, 'SELF_BUILT_MANIFEST', manifest), \
+                mock.patch.object(bridge.edl, 'run_unlock', side_effect=virtual_unlock), \
+                mock.patch.object(bridge.prepare, 'status', side_effect=prepare.PrepError('status store unavailable')):
+            payload = bridge.command_unlock(**self.common(images_dir_override=folder, manifest_path=None))
+        self.assertTrue(payload['ok'])
+        self.assertIn('writes verified, follow-up status failed', payload['warning'])
+        self.assertNotIn('devinfo.bin', [row[0] for row in device.writes])
+        self.assertEqual(prepare.load(self.path)['steps']['prepare']['status'], 'ok')
+
+    def test_userdata_post_write_fallback_requires_its_verified_receipt_entry(self):
+        self.seed('identify')
+        device = support.VirtualDevice()
+        real_unlock = edl.run_unlock
+
+        def virtual_unlock(materials, output, target, profile=None, **options):
+            return real_unlock(materials, output, target, profile=profile,
+                               start=lambda _loader, selected: support.session_for(device, selected),
+                               **options)
+
+        with self.inventory(EDL_INVENTORY), \
+                mock.patch.object(bridge.edl, 'run_unlock', side_effect=virtual_unlock), \
+                mock.patch.object(bridge.prepare, 'status', side_effect=prepare.PrepError('status store unavailable')):
+            payload = bridge.command_unlock(**self.common(include_userdata=True,
+                                                          confirm_userdata=support.DEVICE_SERIAL))
+        self.assertTrue(payload['ok'])
+        self.assertTrue(payload['receipt']['writes']['userdata']['verified'])
+        receipt = dict(payload['receipt'])
+        receipt['writes'] = dict(receipt['writes'])
+        receipt['writes'].pop('userdata')
+        self.assertFalse(bridge._verified_unlock_receipt(
+            receipt, support.DEVICE_SERIAL,
+            hashlib.sha256(self.materials.contents['abl-factory.img']).hexdigest(),
+            hashlib.sha256(self.materials.contents['devinfo_unlocked.bin']).hexdigest(),
+            hashlib.sha256(self.materials.contents['userdata.img']).hexdigest()))
+
+    def test_post_write_failure_without_readbacks_is_not_reported_as_success(self):
+        self.seed('identify')
+        with self.inventory(EDL_INVENTORY), \
+                mock.patch.object(bridge.edl, 'run_unlock', return_value={'ok': True}), \
+                mock.patch.object(bridge.prepare, 'status', side_effect=prepare.PrepError('status store unavailable')):
+            with self.assertRaisesRegex(prepare.PrepError, 'status store unavailable'):
+                bridge.command_unlock(**self.common())
+        self.assertEqual(prepare.load(self.path)['steps']['prepare']['status'], 'ok')
+
+    def test_verified_virtual_firehose_write_survives_save_boot_failure(self):
+        self.seed('identify')
+        device = support.VirtualDevice()
+        real_unlock = edl.run_unlock
+
+        def virtual_unlock(materials, output, target, profile=None, **options):
+            return real_unlock(materials, output, target, profile=profile,
+                               start=lambda _loader, selected: support.session_for(device, selected),
+                               **options)
+
+        with self.inventory(EDL_INVENTORY), \
+                mock.patch.object(bridge.edl, 'run_unlock', side_effect=virtual_unlock), \
+                mock.patch.object(bridge, 'save_boot', side_effect=OSError('receipt follow-up unavailable')):
+            payload = bridge.command_unlock(**self.common())
+        self.assertTrue(payload['ok'])
+        self.assertFalse(payload['complete'])
+        self.assertIn('receipt follow-up unavailable', payload['warning'])
+        self.assertEqual(len(device.writes), 5)
+        state = prepare.load(self.path)
+        self.assertEqual(state['boot_session'], payload['session'])
+        self.assertEqual(state['steps']['prepare']['status'], 'ok')
+        with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock') as runner:
+            with self.assertRaisesRegex(bridge.BridgeError, 'already submitted'):
+                bridge.command_unlock(**self.common())
+        runner.assert_not_called()
 
 
 class InstallTests(BridgeCase):
@@ -276,6 +411,9 @@ class RestoreTests(BridgeCase):
         self.assertTrue(recorded['output'].parent == self.state_dir / 'sessions')
         self.assertFalse(recorded['include_userdata'])
         self.assertEqual(prepare.load(self.path)['steps'], {})
+        retry_plan = bridge.command_restore(**self.common())['plan']
+        with self.assertRaisesRegex(bridge.BridgeError, 'do not repeat'):
+            bridge.command_restore(**self.common(yes=True, plan_sha256=retry_plan['plan_sha256']))
 
     def test_restore_can_skip_userdata(self):
         with self.inventory(EDL_INVENTORY), mock.patch.object(
@@ -283,6 +421,32 @@ class RestoreTests(BridgeCase):
             plan = bridge.command_restore(**self.common())['plan']
             bridge.command_restore(**self.common(yes=True, include_userdata=False, plan_sha256=plan['plan_sha256']))
         self.assertFalse(runner.call_args.kwargs['include_userdata'])
+
+    def test_verified_virtual_restore_survives_follow_up_status_failure(self):
+        device = support.VirtualDevice()
+        real_restore = restore.run_restore
+
+        def virtual_restore(plan, output, target, loader, **options):
+            return real_restore(plan, output, target, loader,
+                                start=lambda _loader, selected: support.session_for(device, selected),
+                                **options)
+
+        plan = bridge.command_restore(**self.common())['plan']
+        with self.inventory(EDL_INVENTORY), \
+                mock.patch.object(bridge.restore, 'run_restore', side_effect=virtual_restore), \
+                mock.patch.object(bridge.prepare, 'status', side_effect=prepare.PrepError('status store unavailable')):
+            payload = bridge.command_restore(**self.common(yes=True, plan_sha256=plan['plan_sha256']))
+        self.assertTrue(payload['ok'])
+        self.assertFalse(payload['complete'])
+        self.assertIn('writes verified, follow-up status failed', payload['warning'])
+        state = prepare.load(self.path)
+        self.assertEqual(state['boot_session'], payload['session'])
+        self.assertEqual(state['postprocess_operation'], 'restore')
+        writes_before_retry = list(device.writes)
+        retry_plan = bridge.command_restore(**self.common())['plan']
+        with self.assertRaisesRegex(bridge.BridgeError, 'do not repeat'):
+            bridge.command_restore(**self.common(yes=True, plan_sha256=retry_plan['plan_sha256']))
+        self.assertEqual(device.writes, writes_before_retry)
 
 
 class SessionDirectoryTests(BridgeCase):

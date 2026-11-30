@@ -1,5 +1,11 @@
 # Action 5 Enhance 当前状态
 
+## 2026-12-01 真机验收反馈修复（代码）
+
+纳入 DSH 实机对照的 stdin 去 `-x` 修正；dispatch stdout 隔离、单 JSON 回执、写后状态故障警告、严格回读证明和 restore 写前防重已补齐。Node 记录退出／输出／请求失败诊断，页面支持只读过期会话恢复并展示错误，写入不自动重试。 [实施记录](release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
+
+此前设备会话已验证实际 stock→自研 Root 写入和 Root／cmdline／服务；原有 UI 400／403 尚待用当前修复版重新验收，真实回滚及第二台仍待独立设备会话。本次只改代码与离线测试。
+
 ## 2026-12-01 自研 root 路线工作台（代码与离线验收）
 
 分支 `feat/workbench-root-flow-20261201` 基于 `fc6819a`。已实现计划工作包 1–5 和文档 8，旧路线保持默认，新路线显式选择，固定候选 ABL 和 loader，从本机会话备份生成 D1，失败恢复 devinfo 与 ABL，严格校验 Root／cmdline／四服务。USB 状态区分 9008、900e、普通 USB、ADB、fastboot、未连接和其他设备，网页有材料、D1 与启动证据。Root 前能力包状态不可读也能完成准备流程。

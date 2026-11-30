@@ -20,7 +20,7 @@ Optional host dependencies (PyUSB, edlclient, adb) are probed and reported, and
 ``A5_EDL_PYTHON`` can point at an interpreter that already has them.
 """
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 import importlib.util
 import json
 import os
@@ -106,7 +106,11 @@ def adb_shell(target, command, timeout=20, input_text=None):
     if input_text is not None:
         if command != boot.PYTHON_STDIN:
             raise BridgeError('stdin execution requires the fixed target Python command')
-        arguments = ['shell', '-T', '-x', '/usr/bin/python3', '-B', '-']
+        # On this target/tool combination, ``-T -x`` entered the remote
+        # Python REPL and the boot snapshot hung until timeout.  ``-T`` alone
+        # was verified to provide the required non-PTY stdin pipe and exits
+        # after EOF; do not add ``-x`` to this fixed invocation.
+        arguments = ['shell', '-T', '/usr/bin/python3', '-B', '-']
     else:
         arguments = ['shell', command]
     result = subprocess.run(['adb', '-t', target['transport'], *arguments],
@@ -180,6 +184,133 @@ def preparation_result(session):
     fields = ('route', 'devinfo_generated', 'devinfo_sha256', 'abl_sha256',
               'devinfo', 'userdata_skipped', 'rollback_errors', 'rollback_error')
     return {name: receipt.get(name) for name in fields}
+
+
+def _material_hash(materials, partition):
+    items = (materials or {}).get('items') if isinstance(materials, dict) else None
+    if not isinstance(items, dict):
+        return None
+    matches = [item.get('sha256') for item in items.values()
+               if isinstance(item, dict) and item.get('partition') == partition]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _verified_entry(writes, name, expected):
+    item = writes.get(name)
+    return (isinstance(item, dict) and item.get('verified') is True
+            and _sha256(expected) and item.get('sha256') == expected)
+
+
+def _twice_backup(receipt, name, expected):
+    item = (receipt.get('backup') or {}).get(name + '.bin')
+    return (isinstance(item, dict) and item.get('twice') is True
+            and _sha256(expected) and item.get('sha256') == expected)
+
+
+def _sha256(value):
+    return isinstance(value, str) and len(value) == 64 and all(char in '0123456789abcdef' for char in value)
+
+
+def _verified_unlock_receipt(receipt, serial, expected_abl, expected_devinfo, expected_userdata=None):
+    """Prove writes/no-ops from the actual EDL receipt, never booleans alone."""
+    target = receipt.get('target') if isinstance(receipt, dict) else None
+    if (not isinstance(receipt, dict) or receipt.get('ok') is not True
+            or receipt.get('serial') != serial or not isinstance(target, dict)
+            or target.get('serial') != serial or 'error' in receipt
+            or 'rollback_errors' in receipt or 'rollback_error' in receipt):
+        return False
+    writes = receipt.get('writes')
+    if not isinstance(writes, dict) or not _sha256(expected_abl):
+        return False
+    # The receipt's pinned material identity must agree with the exact
+    # verified input selected before opening this session.
+    if receipt.get('abl_sha256') != expected_abl or _material_hash(receipt.get('materials'), 'abl') != expected_abl:
+        return False
+    for name in ('abl_a', 'abl_b'):
+        if _verified_entry(writes, name, expected_abl):
+            continue
+        # A no-op slot is acceptable only when the twice-read original hash is
+        # recorded as already equal to the pinned engineering ABL.
+        if receipt.get('abl_hashes', {}).get(name) == expected_abl and _twice_backup(receipt, name, expected_abl):
+            continue
+        return False
+    # Legacy routes must remain bound to the operator-selected material.  D1
+    # has no devinfo material, so it instead proves its generated receipt hash.
+    if expected_devinfo is not None and receipt.get('devinfo_sha256') not in (None, expected_devinfo):
+        return False
+    devinfo_expected = expected_devinfo or receipt.get('devinfo_sha256')
+    if not _sha256(devinfo_expected):
+        return False
+    devinfo_ok = _verified_entry(writes, 'devinfo', devinfo_expected)
+    # Minimal D1 can be already unlocked; its before/after digest and the
+    # independently twice-read backup must all agree.
+    if not devinfo_ok:
+        devinfo_ok = (receipt.get('devinfo_status') == 'already-unlocked'
+                      and receipt.get('devinfo_before_sha256') == devinfo_expected
+                      and receipt.get('devinfo_after_sha256') == devinfo_expected
+                      and _twice_backup(receipt, 'devinfo', devinfo_expected))
+    if not devinfo_ok:
+        return False
+    if expected_userdata is not None:
+        return (_sha256(expected_userdata)
+                and _material_hash(receipt.get('materials'), 'userdata') == expected_userdata
+                and _verified_entry(writes, 'userdata', expected_userdata))
+    return True
+
+
+def _verified_restore_receipt(receipt, serial, entries):
+    target = receipt.get('target') if isinstance(receipt, dict) else None
+    if (not isinstance(receipt, dict) or receipt.get('ok') is not True
+            or receipt.get('serial') != serial or not isinstance(target, dict)
+            or target.get('serial') != serial or 'error' in receipt
+            or 'rollback_errors' in receipt or 'rollback_error' in receipt
+            or not isinstance(receipt.get('writes'), dict)):
+        return False
+    for name, item in entries.items():
+        expected = item.get('sha256')
+        if not _verified_entry(receipt['writes'], name, expected):
+            return False
+        source = (receipt.get('sources') or {}).get(name, {})
+        if not isinstance(source, dict) or source.get('sha256') != expected:
+            return False
+    return True
+
+
+def _post_write_warning(path, session, serial, warning, operation=None):
+    """Best-effort state preservation after a verified write completed."""
+    state = prepare.load(path)
+    state['boot_session'] = str(session)
+    state['boot_verification'] = {'status': 'pending', 'serial': serial,
+                                  'message': '写入已校验，启动尚待确认。请换普通数据线并唤醒相机。',
+                                  'warning': warning}
+    state['postprocess_warning'] = warning
+    if operation:
+        state['postprocess_operation'] = operation
+    prepare.save(path, state)
+
+
+@contextmanager
+def _dispatch_stdout_to_stderr():
+    """Keep dependency chatter out of the bridge's one-object stdout contract."""
+    stdout, stderr = sys.stdout, sys.stderr
+    try:
+        stdout.flush()
+        stdout_fd, stderr_fd = stdout.fileno(), stderr.fileno()
+    except (AttributeError, OSError):
+        with redirect_stdout(stderr):
+            yield
+        return
+    saved_fd = os.dup(stdout_fd)
+    try:
+        os.dup2(stderr_fd, stdout_fd)
+        with redirect_stdout(stderr):
+            yield
+    finally:
+        try:
+            sys.stdout.flush()
+        finally:
+            os.dup2(saved_fd, stdout_fd)
+            os.close(saved_fd)
 
 
 
@@ -380,6 +511,10 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
         materials = images.verify(images_dir(images_dir_override),
                                   include_userdata=include_userdata,
                                   **material_options(state, profile, manifest_path))
+        material_receipt = materials.receipt()
+        expected_abl = _material_hash(material_receipt, 'abl')
+        expected_devinfo = _material_hash(material_receipt, 'devinfo')
+        expected_userdata = _material_hash(material_receipt, 'userdata') if include_userdata else None
         inventory = _inventory(profile)
         record = usb.require_edl(serial or state.get('serial'), inventory)
         target = usb.target_from_record(record)
@@ -402,14 +537,39 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
                            serial=target.serial)
             save_boot(path, {'status': 'failed', 'message': str(error)}, output)
             raise
-        prepare.record(path, prepare.load(path), 'prepare', 'ok',
-                       {'session': str(output),
-                        'materials': {name: item['sha256']
-                                      for name, item in materials.receipt()['items'].items()}},
-                       serial=target.serial)
         verification = {'status': 'pending', 'serial': target.serial,
                         'message': '写入已校验，启动尚待确认。请换普通数据线并唤醒相机。'}
-        save_boot(path, verification, output)
+        try:
+            prepare.record(path, prepare.load(path), 'prepare', 'ok',
+                           {'session': str(output),
+                            'materials': {name: item['sha256']
+                                          for name, item in materials.receipt()['items'].items()}},
+                           serial=target.serial)
+            save_boot(path, verification, output)
+            current = prepare.status(path, inventory, '', profile['model'])
+        except Exception as error:
+            # The EDL session has already returned.  Only a receipt with each
+            # required readback can make a bookkeeping failure non-fatal.
+            if not _verified_unlock_receipt(receipt, target.serial, expected_abl,
+                                            expected_devinfo, expected_userdata):
+                raise
+            warning = 'writes verified, follow-up status failed: %s: %s' % (
+                type(error).__name__, error)
+            try:
+                _post_write_warning(path, output, target.serial, warning, operation='unlock')
+            except Exception:
+                # The in-progress record predates the write and deliberately
+                # remains a retry barrier even if persistence is unavailable.
+                pass
+            return {'ok': True, 'complete': False, 'warning': warning,
+                    'session': str(output), 'receipt': receipt,
+                    'userdata_skipped': not include_userdata,
+                    'extensions_installed': guard['extensions_installed'],
+                    'boot_verification': dict(verification, warning=warning),
+                    'route': route, 'devinfo_generated': receipt.get('devinfo_generated'),
+                    'devinfo_sha256': receipt.get('devinfo_sha256'),
+                    'abl_sha256': receipt.get('abl_sha256'), 'cmdline': None,
+                    'state': None}
         return {'ok': True, 'complete': False, 'session': str(output), 'receipt': receipt,
                 'userdata_skipped': not include_userdata,
                 'extensions_installed': guard['extensions_installed'],
@@ -417,7 +577,7 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
                 'devinfo_generated': receipt.get('devinfo_generated'),
                 'devinfo_sha256': receipt.get('devinfo_sha256'),
                 'abl_sha256': receipt.get('abl_sha256'), 'cmdline': None,
-                'state': prepare.status(path, inventory, '', profile['model'])}
+                'state': current}
 
 
 def command_verify_boot(state_dir=None, images_dir_override=None, profile_path=None,
@@ -433,6 +593,12 @@ def command_verify_boot(state_dir=None, images_dir_override=None, profile_path=N
                              lambda: adb_output(timeout=3), adb_shell, timeout=timeout,
                              require_cmdline=selected_route(state)['requires_cmdline'])
         save_boot(path, result)
+        if result['status'] in ('ok', 'repaired'):
+            updated = prepare.load(path)
+            if updated.get('restore_pending') == state.get('boot_session'):
+                updated.pop('restore_pending', None)
+                updated.pop('postprocess_operation', None)
+                prepare.save(path, updated)
         if result['status'] == 'ok' and (state['steps'].get('prepare') or {}).get('status') == 'ok':
             prepare.record(path, prepare.load(path), 'verify_root', 'ok',
                            result, serial=state['serial'])
@@ -514,6 +680,7 @@ def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
     root = state_root(state_dir)
     with mutation(root):
         profile = usb.load_profile(profile_path)
+        existing_state = prepare.load(prepare.state_path(root))
         session_path = Path(session) if session else latest_session(sessions_root(root))
         if session_path is None:
             raise BridgeError('no preparation session backup is available to restore from')
@@ -523,6 +690,8 @@ def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
         if not yes:
             return {'ok': True, 'plan': plan,
                     'note': 'nothing has been changed; confirm this exact plan to write'}
+        if existing_state.get('restore_pending'):
+            raise BridgeError('a restore is awaiting boot verification; do not repeat the write')
         if not plan_sha256 or plan_sha256 != plan['plan_sha256']:
             raise BridgeError('restore plan changed or was not confirmed; preview a fresh plan')
         require_userdata_confirmation(include_userdata, confirm_userdata, plan['serial'])
@@ -543,6 +712,7 @@ def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
         state['route'] = source_route['id']
         state['boot_session'] = str(output)
         state['boot_verification'] = {'status': 'pending', 'serial': target.serial}
+        state['restore_pending'] = str(output)
         prepare.save(path, state)
         try:
             receipt = restore.run_restore(plan, output, target, loader_path,
@@ -552,15 +722,29 @@ def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
         except Exception as error:
             save_boot(path, {'status': 'failed', 'message': str(error)}, output)
             raise
-        state = prepare.load(path)
-        # A restore invalidates all prepare/Root/install achievements from before it.
-        state['steps'] = {}
-        prepare.save(path, state)
         verification = {'status': 'pending', 'serial': target.serial,
                         'message': '恢复写入已校验，启动尚待确认。'}
-        save_boot(path, verification, output)
+        try:
+            state = prepare.load(path)
+            # A restore invalidates all prepare/Root/install achievements from before it.
+            state['steps'] = {}
+            prepare.save(path, state)
+            save_boot(path, verification, output)
+            current = prepare.status(path)
+        except Exception as error:
+            if not _verified_restore_receipt(receipt, target.serial, plan['entries']):
+                raise
+            warning = 'writes verified, follow-up status failed: %s: %s' % (
+                type(error).__name__, error)
+            try:
+                _post_write_warning(path, output, target.serial, warning, operation='restore')
+            except Exception:
+                pass
+            return {'ok': True, 'complete': False, 'warning': warning,
+                    'session': str(output), 'receipt': receipt,
+                    'boot_verification': dict(verification, warning=warning), 'state': None}
         return {'ok': True, 'complete': False, 'session': str(output), 'receipt': receipt,
-                'boot_verification': verification, 'state': prepare.status(path)}
+                'boot_verification': verification, 'state': current}
 
 
 def command_reset(state_dir=None, images_dir_override=None, profile_path=None,
@@ -695,7 +879,8 @@ def main(argv=None):
     _common(subparsers.add_parser('reset', help='forget recorded progress (not the camera)'))
     args = parser.parse_args(argv)
     try:
-        payload = _dispatch(args)
+        with _dispatch_stdout_to_stderr():
+            payload = _dispatch(args)
         code = 0 if payload.get('ok', True) else 1
     except (BridgeError, usb.UsbError, images.MaterialError, edl.EdlError,
             restore.RestoreError, prepare.PrepError, OSError, ValueError) as error:

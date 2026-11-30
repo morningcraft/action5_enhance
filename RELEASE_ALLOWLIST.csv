@@ -318,3 +318,8 @@ tests/test_prep_root_route.py,Root material and D1 fixture tests,GPL-3.0-or-late
 tests/test_prep_usb_state.py,Host USB classification fixture tests,GPL-3.0-or-later,local-review
 tests/workbench_root_browser.mjs,Root route browser fixture acceptance,GPL-3.0-or-later,local-review
 release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md,Root flow code implementation handoff,CC-BY-SA-4.0,local-review
+workbench/prep-process.mjs,Bounded prep process JSON and local diagnostics,GPL-3.0-or-later,local-review
+tests/workbench_prep_process.test.mjs,Prep process protocol and redaction tests,GPL-3.0-or-later,local-review
+tests/workbench_prep_http.test.mjs,Offline prep HTTP diagnostics acceptance,GPL-3.0-or-later,local-review
+tests/workbench_session_browser.mjs,Workbench session and initialization browser tests,GPL-3.0-or-later,local-review
+tests/test_prep_bridge_output.py,Prep stdout and verified postwrite warning regressions,GPL-3.0-or-later,local-review

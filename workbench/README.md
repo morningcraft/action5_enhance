@@ -11,3 +11,5 @@
 - 0.4 四包安装、照片包卸载、重装和回退已有真机回执。11 月 29 日的旧 EDL 流程写 userdata 后曾丢失扩展载荷并卡 logo，经 DSH 修复。此分支的新流程仅做离线和浏览器模拟，真机验收由 DSH 接续。
 
 源码模式使用 Node.js 22、Python 3.10+、adb。浏览器、CLI 和模拟验收方法见 [安全流程实施说明](../release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)，支持边界见 [支持范围](SUPPORT_MATRIX.md)。诊断导出保存在本机。
+
+设备准备错误现在显示 API 状态和可读原因，进程诊断日志保存在本机 Prep/logs。过期会话的只读请求可刷新后恢复，写入错误后先核对会话和启动状态。 [最新验收修复](../release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)

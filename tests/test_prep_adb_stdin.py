@@ -21,7 +21,7 @@ class StdinTransportTests(unittest.TestCase):
                     bridge.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '{}', '')) as run:
                 bridge.adb_shell({'transport': '7'}, boot.PYTHON_STDIN, input_text=source)
                 arguments = run.call_args.args[0]
-                self.assertEqual(arguments, ['adb', '-t', '7', 'shell', '-T', '-x',
+                self.assertEqual(arguments, ['adb', '-t', '7', 'shell', '-T',
                                              '/usr/bin/python3', '-B', '-'])
                 self.assertLess(len(' '.join(arguments)), 128)
                 self.assertEqual(run.call_args.kwargs['input'], source)
@@ -46,7 +46,7 @@ class StdinTransportTests(unittest.TestCase):
                 raw = source.encode()
                 self.assertEqual(reply['sha256'], hashlib.sha256(raw).hexdigest())
                 self.assertEqual(reply['bytes'], len(raw))
-                self.assertEqual(reply['args'][-6:], ['shell', '-T', '-x', '/usr/bin/python3', '-B', '-'])
+                self.assertEqual(reply['args'][-5:], ['shell', '-T', '/usr/bin/python3', '-B', '-'])
 
     def test_other_stdin_commands_are_rejected_before_process_start(self):
         with mock.patch.object(bridge.subprocess, 'run') as run:

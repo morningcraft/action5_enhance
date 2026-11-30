@@ -1,5 +1,7 @@
 # Workbench EDL 安全流程实施与交接
 
+> 2026-12-01 目标 stdin 参数已按设备对照改为 `adb shell -T /usr/bin/python3 -B -`。下文 R2 的 `-x` 是此前离线版本，最新修复见 [Root 流程实施记录](WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)。
+
 2026-11-29，分支 `fix/workbench-edl-safe-flow`。从 `feat/public-workbench@63651ec` 创建，该提交包含任务书指定的 `79903b6`。LUT 默认开关的 `56e64c7` 为独立分支，本次不合入该功能代码。
 
 ## 2026-11-30 DSH 复核 R1／R2 修复
