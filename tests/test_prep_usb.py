@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import unittest
+import json
 from unittest import mock
 
 import prep_support as support
@@ -171,6 +172,15 @@ class PrivacyTests(unittest.TestCase):
         entries = [path for path in PREP.iterdir()
                    if path.is_file() or (path.is_dir() and path.name != '__pycache__')]
         for path in entries:
+            if path.name == 'manifests':
+                self.assertTrue(path.is_dir())
+                self.assertFalse(path.is_symlink())
+                contents = list(path.iterdir())
+                self.assertEqual([item.name for item in contents],
+                                 ['self-built-engineering-2026-12-01.json'])
+                self.assertFalse(contents[0].is_symlink())
+                self.assertIsInstance(json.loads(contents[0].read_text()), dict)
+                continue
             self.assertIn(path.suffix, {'.py', '.md'}, 'unexpected prep payload: ' + path.name)
             self.assertFalse(path.is_symlink())
 

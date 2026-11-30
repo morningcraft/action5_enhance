@@ -30,8 +30,12 @@
       <div class="prepare-body">
         <p id="prepare-summary">正在读取设备准备状态…</p>
         <p id="prepare-detail"></p>
+        <label class="prepare-route">准备路线 <select id="prepare-route" aria-label="准备路线"></select></label>
+        <p id="prepare-materials" class="prepare-materials"></p>
+        <p id="prepare-usb" class="prepare-usb" role="status" aria-live="polite"></p>
         <p id="prepare-guard" class="prepare-guard"></p>
         <p id="prepare-boot" class="prepare-boot" role="status" aria-live="polite"></p>
+        <details id="prepare-result" class="prepare-result"><summary>本次准备与启动证据</summary><pre id="prepare-result-detail">尚无写入回执。</pre></details>
         <label class="prepare-option"><input id="prepare-include-userdata" type="checkbox"> 同时写入工程 userdata（高风险，会覆盖当前 <code>/data</code>）</label>
         <label id="prepare-userdata-confirm-label" class="prepare-option" hidden>再次输入本机序列号才允许写入 userdata <input id="prepare-userdata-confirm" autocomplete="off" spellcheck="false"></label>
         <div class="actions">

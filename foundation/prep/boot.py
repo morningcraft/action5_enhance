@@ -45,7 +45,7 @@ pointer=Path('/data/local/a5-prep-repair/active.json')
 if pointer.is_file() and not pointer.is_symlink() and pointer.stat().st_uid==0 and pointer.stat().st_size<=16384:
  repair_pending=json.loads(pointer.read_text()).get('phase') in ('prepared','repairing','failed')
 launch=Path('/data/local/a5-2x/foundation/launch.sh')
-print(json.dumps({'uid':os.geteuid(),'boot_id':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),'services':status,'launch_exists':launch.is_file(),'base_exists':Path('/data/local/a5-2x').exists(),'ledger_exists':Path('/data/local/a5-2x/active-packages.json').is_file(),'repair_pending':repair_pending,'files':files}))
+print(json.dumps({'uid':os.geteuid(),'boot_id':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),'cmdline':Path('/proc/cmdline').read_text().strip(),'services':status,'launch_exists':launch.is_file(),'base_exists':Path('/data/local/a5-2x').exists(),'ledger_exists':Path('/data/local/a5-2x/active-packages.json').is_file(),'repair_pending':repair_pending,'files':files}))
 '''
 
 REPAIR_SCRIPT = r'''
@@ -274,6 +274,29 @@ def orphaned(snapshot):
         for name in DROPINS))
 
 
+def cmdline_valid(snapshot):
+    """Whether the raw kernel argument vector proves the engineering route."""
+    raw = snapshot.get('cmdline')
+    if not isinstance(raw, str):
+        return None
+    expected = {'mp_state': 'engineering', 'androidboot.secure_debug': '1'}
+    observed = {name: set() for name in expected}
+    for field in raw.split():
+        name, separator, value = field.partition('=')
+        if separator and name in observed:
+            observed[name].add(value)
+    # A token set subset check would accept both engineering and production.
+    # The boot proof is valid only when each required key occurs with exactly
+    # its expected value (duplicate identical values are harmless).
+    return all(observed[name] == {value} for name, value in expected.items())
+
+
+def _result_snapshot(result, snapshot):
+    result.update(snapshot=snapshot, root=snapshot.get('uid') == 0,
+                  services=snapshot.get('services'), cmdline=snapshot.get('cmdline'),
+                  cmdline_valid=cmdline_valid(snapshot))
+
+
 class VerificationDeadline(TimeoutError):
     """The host boot-check deadline expired inside a blocking observation."""
 
@@ -301,13 +324,14 @@ def verification_budget(seconds):
 
 
 def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
-           clock=time.monotonic, sleep=time.sleep):
+           clock=time.monotonic, sleep=time.sleep, require_cmdline=False):
     """Check the selected camera within a hard host deadline, without EDL writes."""
     if isinstance(timeout, bool) or not 0 <= timeout <= 120:
         raise ValueError('boot verification timeout must be 0–120 seconds')
     deadline = clock() + timeout
     result = {'status': 'pending', 'serial': serial, 'snapshot': None,
-              'repair_available': False}
+              'repair_available': False, 'root': None, 'services': None,
+              'cmdline': None, 'cmdline_valid': None}
 
     def remaining():
         if timeout > 0 and clock() >= deadline:
@@ -328,12 +352,22 @@ def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
                     remaining()
                     current_adb = adb_inventory()
                     remaining()
+                    mode = current_inventory.get('mode')
+                    if mode == 'qdl':
+                        result.update(status='failed', reason='qdl-900e',
+                                      message='检测到 Qualcomm 900e/QDL 中间态；请断电长按电源 10–20 秒。')
+                        return result
                     target = select_target(serial, current_inventory, current_adb, model)
                     if target:
                         snapshot = inspect(target, bounded_shell)
                         remaining()
-                        result.update(snapshot=snapshot, target=target,
+                        _result_snapshot(result, snapshot)
+                        result.update(target=target,
                                       repair_available=orphaned(snapshot))
+                        if require_cmdline and result['cmdline_valid'] is not True:
+                            result.update(status='failed', reason='cmdline-mismatch', repair_available=False,
+                                          message='Root ADB 已就绪，但内核 cmdline 未证明 engineering + secure_debug。')
+                            return result
                         if healthy(snapshot) and not result['repair_available']:
                             result['status'] = 'ok'
                             return result
@@ -345,7 +379,9 @@ def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
                 except VerificationDeadline:
                     raise
                 except (ValueError, usb.UsbError) as error:
-                    result.update(status='failed', reason='identity-or-root', message=str(error))
+                    message = str(error)
+                    result.update(status='failed', reason='not-root' if 'not root' in message else 'identity-or-root',
+                                  root=False if 'not root' in message else result['root'], message=message)
                     return result
                 except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                     result['message'] = str(error)
@@ -356,22 +392,33 @@ def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
     except VerificationDeadline:
         pass
     result['status'] = 'failed' if result['snapshot'] else 'needs_replug'
-    result.setdefault('reason', 'adb-unavailable')
+    if not result['snapshot']:
+        try:
+            last_mode = current_inventory.get('mode')
+        except UnboundLocalError:
+            last_mode = None
+        result.setdefault('reason', {'none': 'absent', 'ordinary': 'dji-normal-no-adb',
+                                     'qdl': 'qdl-900e'}.get(last_mode, 'adb-unavailable'))
+    else:
+        result.setdefault('reason', 'services-not-running')
     if not result['snapshot']:
         result['message'] = '请重插普通数据线，唤醒相机并选择仅充电，再重新检测启动；不会重复写入。'
     return result
 
 
-def repair(serial, model, inventory, adb_inventory, shell):
+def repair(serial, model, inventory, adb_inventory, shell, require_cmdline=False):
     """Disable only fixed, backed-up Foundation files when the launcher is gone."""
     target = select_target(serial, inventory(), adb_inventory(), model)
     if target is None:
         raise ValueError('Root ADB camera is required for native startup repair')
     before = inspect(target, shell)
+    if require_cmdline and cmdline_valid(before) is not True:
+        raise ValueError('native repair cannot correct an engineering cmdline mismatch')
     if not orphaned(before):
         raise ValueError('native repair needs missing launch.sh and orphan Foundation drop-ins')
     detail = json.loads(shell(target, PYTHON_STDIN, input_text=REPAIR_SCRIPT, timeout=160))
-    result = verify(serial, model, inventory, adb_inventory, shell, timeout=15)
+    result = verify(serial, model, inventory, adb_inventory, shell, timeout=15,
+                    require_cmdline=require_cmdline)
     result['repair'] = {'before': before, 'actions': detail, 'after': result.get('snapshot')}
     if detail.get('error') or not detail.get('root_readonly_restored'):
         result.update(status='failed', message=detail.get('error') or '无法确认根分区恢复只读。')

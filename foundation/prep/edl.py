@@ -411,7 +411,8 @@ def write_verified(firehose, lun, first, count, source, expected_sha256, entry,
     return written
 
 
-def self_test(firehose, extents, origin, entry, session, userdata=None, before_abl=None):
+def self_test(firehose, extents, origin, entry, session, userdata=None, before_abl=None,
+              test_devinfo=True):
     """Prove the program path by rewriting existing bytes before any real change.
 
     Three shapes cover LUN 4 single-sector, LUN 4 multi-chunk and LUN 0 writes.
@@ -419,10 +420,11 @@ def self_test(firehose, extents, origin, entry, session, userdata=None, before_a
     already there, and each write is read back and compared.
     """
     backup = entry['backup']
-    write_verified(firehose, extents['devinfo'][0], extents['devinfo'][1],
-                   extents['devinfo'][2], Path(session) / 'devinfo.bin',
-                   backup['devinfo.bin']['sha256'], entry, 'self_test_devinfo',
-                   session, section='self_test')
+    if test_devinfo:
+        write_verified(firehose, extents['devinfo'][0], extents['devinfo'][1],
+                       extents['devinfo'][2], Path(session) / 'devinfo.bin',
+                       backup['devinfo.bin']['sha256'], entry, 'self_test_devinfo',
+                       session, section='self_test')
     if before_abl:
         before_abl('abl_b', 'self-test')
     write_verified(firehose, extents['abl_b'][0], extents['abl_b'][1],
@@ -471,6 +473,42 @@ def _loader_for_start(materials):
     return source
 
 
+def _minimal_unlock_devinfo(origin, output, entry):
+    """Build the D1 payload from this device's backed-up devinfo only."""
+    if len(origin) != SECTOR:
+        raise EdlError('minimal-unlock devinfo must be exactly 4096 bytes')
+    if origin[:13] != b'ANDROID-BOOT!':
+        raise EdlError('minimal-unlock devinfo magic mismatch')
+    flags = (origin[0x10], origin[0x18])
+    before = digest(origin)
+    entry['devinfo_before_sha256'] = before
+    entry['devinfo_flags_before'] = {'0x10': flags[0], '0x18': flags[1]}
+    if flags == (1, 1):
+        entry.update({'devinfo_generated': False, 'devinfo_status': 'already-unlocked',
+                      'devinfo_after_sha256': before,
+                      'devinfo_sha256': before,
+                      'devinfo_flags_after': {'0x10': 1, '0x18': 1}})
+        entry['devinfo'] = {'mode': 'minimal-unlock', 'status': 'already-unlocked',
+                            'before_sha256': before, 'after_sha256': before}
+        return None
+    if flags != (0, 0):
+        raise EdlError('minimal-unlock devinfo flags must both be 0 or both be 1')
+    generated = bytearray(origin)
+    generated[0x10] = generated[0x18] = 1
+    changed = [index for index, (old, new) in enumerate(zip(origin, generated)) if old != new]
+    if changed != [0x10, 0x18]:
+        raise EdlError('minimal-unlock devinfo would modify bytes beyond unlock flags')
+    path = Path(output) / 'devinfo-minimal-unlocked.bin'
+    path.write_bytes(generated)
+    after = digest(generated)
+    entry.update({'devinfo_generated': True, 'devinfo_status': 'generated',
+                  'devinfo_after_sha256': after, 'devinfo_sha256': after,
+                  'devinfo_flags_after': {'0x10': 1, '0x18': 1}})
+    entry['devinfo'] = {'mode': 'minimal-unlock', 'status': 'generated',
+                        'before_sha256': before, 'after_sha256': after}
+    return {'path': path, 'sha256': after, 'bytes': len(generated), 'sectors': 1}
+
+
 def _write_receipt(session, entry):
     target = Path(session) / 'receipt.json'
     target.write_text(json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
@@ -503,7 +541,10 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         'boot_verification': {'status': 'pending'},
         'extensions_installed': extensions_installed,
         'data_guard': data_guard,
-        'devinfo_generation': 'pending-contract',
+        'devinfo_generation': ('target-backup-minimal-unlock'
+                               if getattr(materials, 'devinfo_mode', None) == 'minimal-unlock'
+                               else 'pending-contract'),
+        'route': getattr(materials, 'route', 'legacy-engineering'),
         'abl_hashes': {}, 'abl_attempts': [],
         'abl_policy': 'restore-all-attempted-slots', 'active_slot': 'unknown',
     }
@@ -528,7 +569,10 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
     try:
         # Re-check every selected payload before any program command, including
         # the empty-write self-test. This closes the verify-to-write window.
-        devinfo = _material_for_write(materials, 'devinfo', 'devinfo')
+        minimal_unlock = getattr(materials, 'devinfo_mode', None) == 'minimal-unlock'
+        if minimal_unlock and include_userdata:
+            raise EdlError('self-built route never permits userdata')
+        devinfo = None if minimal_unlock else _material_for_write(materials, 'devinfo', 'devinfo')
         abl = _material_for_write(materials, 'abl', 'abl')
         user = (_material_for_write(materials, 'userdata', 'userdata')
                 if include_userdata else None)
@@ -563,17 +607,34 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
                                               output / 'userdata.bin', entry)
         entry['abl_hashes'] = {name: digest(origin[name]) for name in ('abl_a', 'abl_b')}
         stage('backup-verified', {name: digest(data) for name, data in origin.items()})
+        if minimal_unlock:
+            # Validate and construct D1 before *any* program command, including
+            # the otherwise harmless devinfo self-test.
+            devinfo = _minimal_unlock_devinfo(origin['devinfo'], output, entry)
+            stage('devinfo-minimal-validated', entry['devinfo_status'])
+        else:
+            # The legacy self-test is still a program command. Mark it before
+            # issuing it so a partial transport failure also restores devinfo.
+            entry['devinfo_program_attempted'] = True
+            stage('devinfo-self-test-attempt')
         # 3. Empty-write self-test proves the program path.
-        self_test(firehose, extents, origin, entry, output, userdata, before_abl=before_abl)
+        self_test(firehose, extents, origin, entry, output, userdata, before_abl=before_abl,
+                  test_devinfo=not minimal_unlock)
         stage('program-self-test-verified', sorted(entry['self_test']))
         # 4. Unlocked devinfo.
-        write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
-                       devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
-        stage('devinfo-unlocked')
+        if devinfo is not None:
+            entry['devinfo_program_attempted'] = True
+            stage('devinfo-program-attempt')
+            write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
+                           devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
+            stage('devinfo-unlocked')
+        else:
+            stage('devinfo-already-unlocked')
         # 5. Only differing ABL slots. Both originals are already backed up;
         # recovery covers every attempted slot without assuming an active slot.
         if digest_file(abl['path']) != abl['sha256']:
             raise EdlError('ABL source digest changed before programming')
+        entry['abl_sha256'] = abl['sha256']
         factory = Path(abl['path']).read_bytes()
         for slot in plan_abl(origin['abl_a'], origin['abl_b'], factory):
             before_abl(slot, 'engineering-image')
@@ -611,6 +672,19 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
                     stage('abl-rollback-failed', {'slot': slot, 'error': str(rollback_error)})
             if entry.get('rollback_errors'):
                 entry['rollback_error'] = 'ABL rollback incomplete; loader retained for recovery'
+            if entry.get('devinfo_program_attempted'):
+                try:
+                    lun, first, sectors = extents['devinfo']
+                    write_verified(handle.firehose, lun, first, sectors,
+                                   output / 'devinfo.bin',
+                                   entry['backup']['devinfo.bin']['sha256'], entry,
+                                   'devinfo_rollback', output)
+                    stage('devinfo-rollback-ok')
+                except Exception as rollback_error:
+                    entry.setdefault('rollback_errors', {})['devinfo'] = str(rollback_error)
+                    stage('devinfo-rollback-failed', {'error': str(rollback_error)})
+            if entry.get('rollback_errors'):
+                entry['rollback_error'] = 'rollback incomplete; loader retained for recovery'
         raise
     finally:
         try:

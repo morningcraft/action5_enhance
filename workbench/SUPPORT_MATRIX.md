@@ -5,12 +5,12 @@
 - 设备：DJI Action 5 Pro，机内产品名 `qcs8550_ac204` / profile `ac204-b4deabe-5.15.123-ab602`
 - 基线：Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.1、devtools-ui 0.4.0
 - 前提：相机已 Root ADB；安装/回退/卸载需在本机 Node/Python/adb 环境
-- 未 Root 相机使用设备准备页。默认保留 userdata，材料需有 ABL、loader 和当前 fallback 所需的 devinfo 覆盖文件。userdata 仅在显式选择时需要。新流程等待 DSH 真机验收。
+- 未 Root 相机使用设备准备页。旧路线保持默认。显式选择自研路线后，需要固定候选 ABL 和 loader，D1 从本机备份生成，userdata 固定保留。新流程等待 DSH 真机验收。
 
 ## 暂不承诺
 
 - 其他机型、其他固件、其他 profile
-- 新 EDL 安全流程的跨设备解锁、自动启动和原厂恢复尚待真机验收；devinfo 自生成仍缺设备字段合同
+- 新 Workbench 的 stock→自研 root→回滚、第二台设备、真实 USB 授权和冷启动尚待设备验收。D1 生成规则已实现并做离线验证。
 - 全部拍照模式、录像/视频 LUT、RAW 全组合、长时间热稳定
 - Windows/Linux 完整流程；当前技术预览以 macOS 为主
 - 自动上传日志/媒体；诊断只在本机生成
@@ -29,3 +29,5 @@
 - 会话回滚可能回到工程态，原厂恢复需明确提供同一台相机的原始备份及 SHA-256。生成计划不写设备，确认绑定所展示的计划摘要。
 - 原厂启动修复只在同机 Root ADB 可用、扩展 launch.sh 缺失且固定 Foundation 配置残留时可用。修复有备份，恢复后重读服务与只读状态。
 - `--fixture --prep-fixture` 是独立离线测试入口，使用生成的测试材料和虚拟 Firehose，全程不调用物理 USB 或 ADB。
+
+自研路线只支持 `ac204-b4deabe-5.15.123-ab602`。候选为非官方 ABL，PH2 ECDSA 未重签；此前 XBL 未强制校验的观察仅覆盖实验机配置。900e 单独提示物理处理，fastboot 不用于这条路线。 [自研路线实施记录](../release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)

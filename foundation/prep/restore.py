@@ -15,6 +15,7 @@ import time
 
 import edl
 import images
+import routes
 
 SECTOR = edl.SECTOR
 BOOT_NAMES = ('devinfo', 'abl_a', 'abl_b')
@@ -115,6 +116,10 @@ def _known_engineering_abl_digests(receipt):
     default = images.DEFAULT_MANIFEST.get('materials', {}).get('abl-factory.img', {})
     if isinstance(default.get('sha256'), str) and SHA256.match(default['sha256']):
         known.add(default['sha256'])
+    self_built = routes.manifest_for_route(routes.SELF_BUILT_ROUTE)
+    for item in self_built.get('materials', {}).values():
+        if item.get('partition') == 'abl' and isinstance(item.get('sha256'), str) and SHA256.match(item['sha256']):
+            known.add(item['sha256'])
     materials = receipt.get('materials')
     if isinstance(materials, dict):
         # Current receipts nest metadata under items; early receipts used direct entries.

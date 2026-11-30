@@ -40,6 +40,8 @@ import images
 import prepare
 import restore
 import usb_devices as usb
+import routes
+import usb_state
 
 STATE_DIR_ENV = 'A5_PREP_STATE_DIR'
 IMAGES_DIR_ENV = 'A5_IMAGES_DIR'
@@ -138,9 +140,47 @@ def dependencies():
 
 def _inventory(profile):
     try:
-        return usb.discover_with_location(ids=usb.ordinary_ids(profile))
-    except usb.UsbDependencyError as error:
-        return {'mode': 'unavailable', 'ordinary': [], 'edl': [], 'error': str(error)}
+        return usb_state.inventory(profile=profile)
+    except (usb.UsbDependencyError, OSError, RuntimeError, ValueError) as error:
+        return {'mode': 'unavailable', 'ordinary': [], 'edl': [], 'qdl': [], 'error': str(error)}
+
+
+def selected_route(state):
+    return routes.route_info(state.get('route', routes.LEGACY_ROUTE))
+
+
+def route_locked(state):
+    return bool((state.get('boot_session') and state.get('boot_verification', {}).get('status')
+                 in ('pending', 'needs_replug', 'failed'))
+                or state.get('steps', {}).get('prepare', {}).get('status')
+                in ('ok', 'failed', 'in-progress'))
+
+
+def material_options(state, profile, manifest_path=None):
+    route = selected_route(state)['id']
+    if route == routes.SELF_BUILT_ROUTE and manifest_path is not None:
+        raise BridgeError('self-built route uses its pinned built-in manifest')
+    return {'route': route, 'profile': profile,
+            'manifest': _manifest(manifest_path) if route == routes.LEGACY_ROUTE else None}
+
+
+def session_route(session):
+    path = Path(session) / 'receipt.json'
+    receipt = json.loads(path.read_text())
+    return routes.route_info(receipt.get('route', routes.LEGACY_ROUTE))
+
+
+def preparation_result(session):
+    if not session:
+        return None
+    path = Path(session) / 'receipt.json'
+    if not path.is_file():
+        return None
+    receipt = json.loads(path.read_text())
+    fields = ('route', 'devinfo_generated', 'devinfo_sha256', 'abl_sha256',
+              'devinfo', 'userdata_skipped', 'rollback_errors', 'rollback_error')
+    return {name: receipt.get(name) for name in fields}
+
 
 
 @contextmanager
@@ -231,6 +271,11 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
         payload['profile'] = {'error': str(error)}
     root = state_root(state_dir)
     path = prepare.state_path(root)
+    state = prepare.load(path)
+    route = selected_route(state)
+    payload['route'] = route
+    payload['route_change_allowed'] = not route_locked(state)
+    payload['routes'] = routes.list_routes()
     inventory = _inventory(profile) if profile else {'mode': 'unavailable'}
     payload['inventory'] = inventory
     adb_inventory = adb_output()
@@ -246,8 +291,7 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
         payload['state'] = {'error': str(error)}
     try:
         payload['materials'] = images.status(images_dir(images_dir_override),
-                                             manifest=_manifest(manifest_path),
-                                             profile=profile)
+                                             **material_options(state, profile, manifest_path))
     except images.MaterialError as error:
         payload['materials'] = {'ready': False, 'error': str(error)}
     state = prepare.load(path)
@@ -255,19 +299,43 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
     payload['data_guard'] = guard
     payload['extensions_installed'] = guard['extensions_installed']
     payload['boot_verification'] = boot_result(state)
+    payload['usb_state'] = usb_state.status(profile=profile, serial=state.get('serial'),
+                                           inventory=inventory, adb_text=adb_inventory)
     latest = latest_session(sessions_root(root))
     payload['sessions'] = {'root': str(sessions_root(root)),
                            'latest_prepare': str(latest) if latest else None}
+    payload['preparation_result'] = preparation_result(latest)
     payload['restore'] = {'session': str(latest) if latest else None,
                           'available': bool(latest and (latest / 'receipt.json').is_file())}
     return payload
+
+
+def command_usb_state(state_dir=None, images_dir_override=None, profile_path=None,
+                      manifest_path=None):
+    profile = usb.load_profile(profile_path)
+    state = prepare.load(prepare.state_path(state_root(state_dir)))
+    return {'ok': True, 'usb_state': usb_state.status(profile=profile, serial=state.get('serial'))}
+
+
+@serialized
+def command_route(state_dir=None, images_dir_override=None, profile_path=None,
+                  manifest_path=None, route=None):
+    info = routes.route_info(route)
+    path = prepare.state_path(state_root(state_dir))
+    state = prepare.load(path)
+    if route_locked(state):
+        raise BridgeError('a preparation session exists; finish verification or explicitly reset progress before changing route')
+    state['route'] = info['id']
+    prepare.save(path, state)
+    return {'ok': True, 'route': info, 'routes': routes.list_routes(),
+            'state': prepare.status(path)}
 
 
 @serialized
 def command_identify(state_dir=None, images_dir_override=None, profile_path=None,
                      manifest_path=None):
     profile = usb.load_profile(profile_path)
-    inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
+    inventory = _inventory(profile)
     if inventory['mode'] == 'multiple':
         raise BridgeError('multiple matching USB devices are attached; keep only the camera')
     if inventory['mode'] != 'ordinary':
@@ -290,7 +358,7 @@ def command_identify(state_dir=None, images_dir_override=None, profile_path=None
 
 def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
                    manifest_path=None, serial=None, no_reset=False,
-                   include_userdata=False, confirm_userdata=None):
+                   include_userdata=False, confirm_userdata=None, expected_route=None):
     root = state_root(state_dir)
     with mutation(root):
         profile = usb.load_profile(profile_path)
@@ -303,11 +371,16 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
             raise BridgeError('preparation was already submitted; check boot or restore the session before retrying')
         if existing.get('status') == 'failed' and existing.get('receipt', {}).get('session'):
             raise BridgeError('a failed preparation session is recorded; review it before another write')
+        route = selected_route(state)
+        if expected_route is not None and expected_route != route['id']:
+            raise BridgeError('selected route changed; refresh the preparation page before writing')
+        if route['id'] == routes.SELF_BUILT_ROUTE and include_userdata:
+            raise BridgeError('self-built route preserves userdata and does not permit include-userdata')
         require_userdata_confirmation(include_userdata, confirm_userdata, state['serial'])
         materials = images.verify(images_dir(images_dir_override),
-                                  manifest=_manifest(manifest_path), profile=profile,
-                                  include_userdata=include_userdata)
-        inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
+                                  include_userdata=include_userdata,
+                                  **material_options(state, profile, manifest_path))
+        inventory = _inventory(profile)
         record = usb.require_edl(serial or state.get('serial'), inventory)
         target = usb.target_from_record(record)
         if state['serial'] != target.serial:
@@ -340,7 +413,10 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
         return {'ok': True, 'complete': False, 'session': str(output), 'receipt': receipt,
                 'userdata_skipped': not include_userdata,
                 'extensions_installed': guard['extensions_installed'],
-                'boot_verification': verification,
+                'boot_verification': verification, 'route': route,
+                'devinfo_generated': receipt.get('devinfo_generated'),
+                'devinfo_sha256': receipt.get('devinfo_sha256'),
+                'abl_sha256': receipt.get('abl_sha256'), 'cmdline': None,
                 'state': prepare.status(path, inventory, '', profile['model'])}
 
 
@@ -354,13 +430,16 @@ def command_verify_boot(state_dir=None, images_dir_override=None, profile_path=N
         if not state.get('serial') or not state.get('boot_session'):
             raise BridgeError('no preparation or restore session is awaiting boot verification')
         result = boot.verify(state['serial'], profile['model'], lambda: _inventory(profile),
-                             lambda: adb_output(timeout=3), adb_shell, timeout=timeout)
+                             lambda: adb_output(timeout=3), adb_shell, timeout=timeout,
+                             require_cmdline=selected_route(state)['requires_cmdline'])
         save_boot(path, result)
         if result['status'] == 'ok' and (state['steps'].get('prepare') or {}).get('status') == 'ok':
             prepare.record(path, prepare.load(path), 'verify_root', 'ok',
                            result, serial=state['serial'])
         return {'ok': True, 'complete': result['status'] in ('ok', 'repaired'),
                 'boot_verification': result, 'session': state['boot_session'],
+                'route': selected_route(state), 'cmdline': result.get('cmdline'),
+                'root': result.get('root'), 'services': result.get('services'),
                 'state': prepare.status(path)}
 
 
@@ -374,13 +453,16 @@ def command_repair(state_dir=None, images_dir_override=None, profile_path=None,
         if not state.get('serial') or confirm_serial != state['serial'] or not state.get('boot_session'):
             raise BridgeError('startup repair requires confirmation of the selected session camera')
         result = boot.repair(state['serial'], profile['model'], lambda: _inventory(profile),
-                             lambda: adb_output(timeout=3), adb_shell)
+                             lambda: adb_output(timeout=3), adb_shell,
+                             require_cmdline=selected_route(state)['requires_cmdline'])
         save_boot(path, result)
         if result['status'] == 'repaired' and (state['steps'].get('prepare') or {}).get('status') == 'ok':
             prepare.record(path, prepare.load(path), 'verify_root', 'ok', result,
                            serial=state['serial'])
         return {'ok': True, 'complete': result['status'] == 'repaired',
                 'boot_verification': result, 'session': state['boot_session'],
+                'route': selected_route(state), 'cmdline': result.get('cmdline'),
+                'root': result.get('root'), 'services': result.get('services'),
                 'state': prepare.status(path)}
 
 
@@ -444,9 +526,10 @@ def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
         if not plan_sha256 or plan_sha256 != plan['plan_sha256']:
             raise BridgeError('restore plan changed or was not confirmed; preview a fresh plan')
         require_userdata_confirmation(include_userdata, confirm_userdata, plan['serial'])
-        loader_path = images.resolve_loader(directory=images_dir(images_dir_override),
-                                            path=loader, manifest=_manifest(manifest_path), profile=profile)
-        inventory = usb.discover_with_location(ids=usb.ordinary_ids(profile))
+        source_route = session_route(session_path)
+        loader_path = images.resolve_loader(directory=images_dir(images_dir_override), path=loader,
+                                            **material_options({'route': source_route['id']}, profile, manifest_path))
+        inventory = _inventory(profile)
         record = usb.require_edl(plan.get('serial'), inventory)
         target = usb.target_from_record(record)
         if not plan.get('serial') or target.serial != plan['serial']:
@@ -457,6 +540,7 @@ def command_restore(state_dir=None, images_dir_override=None, profile_path=None,
         if state.get('serial') and state['serial'] != target.serial:
             raise BridgeError('restore differs from the camera selected in this workbench')
         state['serial'] = target.serial
+        state['route'] = source_route['id']
         state['boot_session'] = str(output)
         state['boot_verification'] = {'status': 'pending', 'serial': target.serial}
         prepare.save(path, state)
@@ -526,11 +610,16 @@ def _dispatch(args):
                   profile_path=args.profile, manifest_path=args.manifest)
     if args.action == 'status':
         return command_status(**common)
+    if args.action == 'route':
+        return command_route(**common, route=args.route)
+    if args.action == 'usb-state':
+        return command_usb_state(**common)
     if args.action == 'identify':
         return command_identify(**common)
     if args.action == 'unlock':
         return command_unlock(**common, serial=args.serial, no_reset=args.no_reset,
-                              include_userdata=args.include_userdata, confirm_userdata=args.confirm_userdata)
+                              include_userdata=args.include_userdata, confirm_userdata=args.confirm_userdata,
+                              expected_route=args.expected_route)
     if args.action == 'verify-boot':
         return command_verify_boot(**common, timeout=args.timeout)
     if args.action == 'repair':
@@ -563,10 +652,15 @@ def main(argv=None):
 
     _common(subparsers.add_parser('status', help='device phase, progress, materials, sessions'))
     _common(subparsers.add_parser('identify', help='record the camera in normal USB mode'))
+    _common(subparsers.add_parser('usb-state', help='read-only host USB and authorization classification'))
+    select_route = subparsers.add_parser('route', help='select a registered local preparation route')
+    _common(select_route)
+    select_route.add_argument('--route', required=True)
 
     unlock = subparsers.add_parser('unlock', help='run the single 9008 preparation session')
     _common(unlock)
     _userdata_options(unlock)
+    unlock.add_argument('--expected-route', help='require the route displayed by the caller')
     unlock.add_argument('--serial', help='expected 9008 serial (default: the identified camera)')
     unlock.add_argument('--no-reset', action='store_true', help='leave the loader running (debug)')
 

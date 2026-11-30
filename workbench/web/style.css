@@ -107,6 +107,11 @@ dialog li { margin-block: 6px; }
 .prepare-option { display:flex; align-items:center; flex-wrap:wrap; gap:7px; font-size:.84rem; }
 .prepare-option input[type="text"], .prepare-option input:not([type]) { max-width:240px; }
 .prepare-guard { padding:8px 10px; border-left:3px solid #b67b13; background:#fff8e7; color:#5d481f; }
+.prepare-route { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.84rem; font-weight:650; }
+.prepare-materials { padding:8px 10px; border:1px solid var(--rule); border-radius:5px; background:#fafcfc; color:#35434a; overflow-wrap:anywhere; }
+.prepare-usb { padding:8px 10px; border-left:3px solid #648a94; background:#eef7f9; color:#284c56; }
+.prepare-usb[data-state="edl-9008"], .prepare-usb[data-state="adb-ready"] { border-color:#39745b; background:#edf8f1; color:#1e5c41; }
+.prepare-usb[data-state="qdl-900e"] { border-color:#b04d42; background:#fff1ef; color:#7d3028; font-weight:650; }
 .prepare-boot { padding:8px 10px; border-left:3px solid #648a94; background:#eef7f9; }
 .prepare-boot[data-status="ok"], .prepare-boot[data-status="repaired"] { border-color:#39745b; background:#edf8f1; color:#1e5c41; }
 .prepare-boot[data-status="needs_replug"], .prepare-boot[data-status="failed"] { border-color:#b04d42; background:#fff1ef; color:#7d3028; }
@@ -117,6 +122,9 @@ dialog li { margin-block: 6px; }
 .restore-flow input[type="text"] { min-width:min(100%, 300px); }
 .restore-plan { padding:10px; border:1px solid #bdcfd4; border-radius:5px; background:#fff; font-size:.82rem; overflow-wrap:anywhere; }
 .restore-plan ul { margin:7px 0 0; padding-left:20px; }
+.prepare-result { border:1px solid var(--rule); border-radius:5px; background:#fafcfc; padding:8px 10px; font-size:.82rem; }
+.prepare-result summary { cursor:pointer; color:#35434a; font-weight:650; }
+.prepare-result pre { margin-top:8px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; color:#435057; }
 button.danger { color:#7d3028; border-color:#c88780; background:#fff7f6; }
 
 #native-packages .feature { grid-template-columns: 22px minmax(0, 1fr); align-items: start; }

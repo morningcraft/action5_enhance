@@ -13,6 +13,9 @@ let selected = new Set();
 let firstLoad = true;
 let pendingPlan;
 let pendingRestorePlan;
+let usbPollTimer;
+let usbPollGeneration = 0;
+let usbPollInFlight = false;
 
 function packageName(id) { return names[id]?.[0] || id; }
 function nativeState() { return state?.native || {}; }
@@ -60,13 +63,14 @@ function renderPrepare() {
   const inventory = prepare.inventory || {};
   const stateInfo = prepare.state || {};
   const materials = prepare.materials || {};
+  const route = prepare.route || {};
   const deps = prepare.dependencies || {};
   const phases = { ordinary: "普通 USB", edl: "9008/EDL", root_adb: "Root ADB", multiple: "多台设备", unavailable: "未检测", absent: "未检测", none: "未连接" };
   const next = stateInfo.steps?.[stateInfo.next]?.label || stateInfo.next || "无";
   summary.textContent = `相机：${phases[inventory.mode] || inventory.mode || "未知"} · 准备阶段：${phases[stateInfo.phase] || stateInfo.phase || "未知"} · 下一步：${next}`;
   const parts = [];
   if (stateInfo.serial) parts.push("序列号 " + stateInfo.serial);
-  parts.push("材料：默认安全路径 " + (materials.ready_for_default ?? materials.ready ? "已就绪" : "未就绪") + "；含 userdata " + (materials.ready_for_full ? "已就绪" : "未就绪"));
+  parts.push("材料：默认安全路径 " + (materials.ready_for_default ?? materials.ready ? "已就绪" : "未就绪") + (route.allows_userdata === false ? "；本路线保留 userdata" : "；含 userdata " + (materials.ready_for_full ? "已就绪" : "未就绪")));
   if (materials.directory) parts.push("目录 " + materials.directory);
   if (materials.missing?.length) parts.push("缺少材料 " + materials.missing.join("、"));
   if (materials.mismatched?.length) parts.push("校验未通过 " + materials.mismatched.join("、"));
@@ -74,6 +78,30 @@ function renderPrepare() {
   parts.push("依赖：pyusb=" + (deps.pyusb ? "有" : "无") + " edlclient=" + (deps.edlclient ? "有" : "无") + " adb=" + (deps.adb ? "有" : "无"));
   if (prepare.restore?.available) parts.push("可恢复会话：" + prepare.restore.session);
   detail.textContent = parts.join(" · ");
+  const routeSelect = $("prepare-route");
+  const routes = Array.isArray(prepare.routes) ? prepare.routes : [];
+  routeSelect.replaceChildren(...routes.map(item => make("option", { value: item.id }, item.label || item.id)));
+  routeSelect.value = route.id || "";
+  routeSelect.disabled = busy || !routes.length || prepare.route_change_allowed === false;
+  const hashes = materials.hashes || {};
+  const expected = materials.expected || {};
+  const ablHash = hashes.abl || hashes.abl_sha256 || hashes["self-built-abl-2026-11-30.img"] ||
+    expected.abl || expected["self-built-abl-2026-11-30.img"];
+  const loaderHash = hashes.loader || hashes.loader_sha256 || hashes.RedMagicCommon_8Gen2_devprg ||
+    expected.loader || expected.RedMagicCommon_8Gen2_devprg;
+  const materialRows = [
+    `路线：${route.label || route.id || "未选择"}`,
+    `devinfo：${route.devinfo_mode || materials.devinfo_generation || "未说明"}`,
+    ablHash ? `候选 ABL SHA-256：${ablHash}` : "候选 ABL：等待材料状态",
+    loaderHash ? `Firehose loader SHA-256：${loaderHash}` : "Firehose loader：等待材料状态",
+  ];
+  $("prepare-materials").textContent = materialRows.join(" · ");
+  const usb = prepare.usb_state || {};
+  const usbWords = { "adb-ready": "ADB 已就绪", "fastboot-ready": "Fastboot 已就绪（本流程不用）",
+    "dji-normal-no-adb": "DJI 普通 USB，ADB 未就绪", "edl-9008": "9008/EDL 已就绪",
+    "qdl-900e": "900e/QDL 中间态", absent: "未发现相机 USB", "usb-other": "发现其他 USB 设备" };
+  $("prepare-usb").textContent = `USB 状态：${usbWords[usb.state] || usb.state || "未检测"}${usb.message ? " · " + usb.message : ""}${usb.authorization_hint ? " · " + usb.authorization_hint : ""}`;
+  $("prepare-usb").dataset.state = usb.state || "";
   const guard = prepare.data_guard || {};
   const extensions = prepare.extensions_installed;
   $("prepare-guard").textContent = extensions === true
@@ -83,14 +111,28 @@ function renderPrepare() {
   const bootWords = { pending: "等待启动验证（尚未完成）", ok: "启动验证通过", repaired: "已修复并通过启动验证", needs_replug: "需现场重插/唤醒后重新检测", failed: "启动验证失败；请保留回执并现场处理" };
   $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
   $("prepare-boot").dataset.status = boot.status || "";
+  const preparation = prepare.preparation_result || {};
+  const rawCmdline = boot.cmdline || preparation.cmdline || "";
+  const cmdlineValidity = boot.cmdline_valid ?? boot.cmdline_ok ?? preparation.cmdline_valid;
+  const evidence = [];
+  if (preparation.route || route.id) evidence.push(`路线：${preparation.route || route.id}`);
+  if (typeof preparation.devinfo_generated === "boolean") evidence.push(`D1：${preparation.devinfo_generated ? "已从本机备份生成" : "未生成/已存在"}`);
+  if (preparation.devinfo_sha256) evidence.push(`D1 SHA-256：${preparation.devinfo_sha256}`);
+  if (preparation.abl_sha256) evidence.push(`ABL SHA-256：${preparation.abl_sha256}`);
+  if (preparation.devinfo?.status) evidence.push(`devinfo：${preparation.devinfo.status}`);
+  if (rawCmdline) evidence.push(`cmdline：${rawCmdline}`);
+  if (cmdlineValidity !== undefined) evidence.push(`cmdline 判定：${cmdlineValidity ? "符合 engineering / secure_debug" : "不符合"}`);
+  $("prepare-result-detail").textContent = evidence.join("\n") || "尚无写入回执。";
   const include = $("prepare-include-userdata");
   const includeConfirm = $("prepare-userdata-confirm-label");
-  include.disabled = busy || !(materials.ready_for_full ?? materials.ready);
+  const selfBuilt = route.id === "self-built-engineering-2026-12-01" || route.devinfo_mode === "minimal-unlock";
+  if (selfBuilt && include.checked) include.checked = false;
+  include.disabled = busy || selfBuilt || !(materials.ready_for_full ?? materials.ready);
   includeConfirm.hidden = !include.checked;
   $("prepare-userdata-confirm").disabled = busy || !include.checked;
   $("prepare-refresh").disabled = busy;
   $("prepare-identify").disabled = busy || inventory.mode === "multiple";
-  $("prepare-unlock").disabled = busy || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !(materials.ready_for_default ?? materials.ready) || !stateInfo.serial || (include.checked && $("prepare-userdata-confirm").value !== stateInfo.serial);
+  $("prepare-unlock").disabled = busy || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !(materials.ready_for_default ?? materials.ready) || !stateInfo.serial || (include.checked && $("prepare-userdata-confirm").value !== stateInfo.serial);
   $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(boot.status);
   $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
   $("prepare-restore").disabled = busy || !prepare.restore?.available;
@@ -100,10 +142,39 @@ function renderPrepare() {
   $("prepare-restore-userdata-confirm").disabled = busy || !restoreUserdata.checked;
 }
 
+function stopUsbPolling() {
+  if (usbPollTimer) clearInterval(usbPollTimer);
+  usbPollTimer = undefined;
+  usbPollGeneration += 1;
+}
+
+async function refreshUsbState() {
+  if (usbPollInFlight || !prepare) return;
+  const snapshot = prepare;
+  const generation = usbPollGeneration;
+  usbPollInFlight = true;
+  try {
+    const result = await request("prepare/usb-state");
+    if (generation !== usbPollGeneration || snapshot !== prepare) return;
+    if (prepare) prepare.usb_state = result.usb_state || result;
+    renderPrepare();
+  } catch { /* Read-only polling is advisory; the boot receipt remains authoritative. */ }
+  finally { usbPollInFlight = false; }
+}
+
+async function verifyBootWithUsbPolling() {
+  stopUsbPolling();
+  void refreshUsbState();
+  usbPollTimer = setInterval(() => void refreshUsbState(), 2000);
+  try { return await prepareOperation("verify-boot", { timeout: 120 }, "正在验证相机启动状态（最长 120 秒）…"); }
+  finally { stopUsbPolling(); }
+}
+
 async function refreshPrepare() {
   try { prepare = await request("prepare"); }
   catch (error) { prepare = { error: error.message }; }
   renderPrepare();
+  if (!prepare.error) await refreshUsbState();
 }
 
 async function prepareOperation(action, values, notice) {
@@ -114,7 +185,9 @@ async function prepareOperation(action, values, notice) {
   try {
     const result = await post("prepare/" + action, values);
     await refreshPrepare();
-    await refresh();
+    // Package status needs Root ADB, which may still be returning after reset.
+    // A missing package readback must not cancel the preparation boot check.
+    try { await refresh(); } catch { state = undefined; }
     if (action === "restore" && result.plan) message("恢复计划已生成，核对后再确认写入。");
     else if (action === "verify-boot" || action === "repair") {
       const boot = result.boot_verification || {};
@@ -124,6 +197,7 @@ async function prepareOperation(action, values, notice) {
     else if (action === "reset") message("本机准备进度已归档。");
     return result;
   } catch (error) {
+    await refreshPrepare();
     message(error.message, true);
     return null;
   } finally {
@@ -370,6 +444,12 @@ $("recover").addEventListener("click", () => perform(async () => {
 
 $("prepare-refresh").addEventListener("click", () => void refreshPrepare());
 $("prepare-include-userdata").addEventListener("change", () => renderPrepare());
+$("prepare-route").addEventListener("change", event => {
+  if (busy) return;
+  pendingRestorePlan = undefined;
+  renderRestorePlan(null);
+  void prepareOperation("route", { route: event.target.value }, "正在切换本地准备路线…");
+});
 $("prepare-userdata-confirm").addEventListener("input", () => renderPrepare());
 $("prepare-restore-mode").addEventListener("change", () => {
   $("prepare-original-manifest-label").hidden = $("prepare-restore-mode").value !== "stock";
@@ -395,9 +475,10 @@ $("prepare-unlock").addEventListener("click", () => {
   const dataChoice = include_userdata ? "将替换 userdata，当前扩展配置可能丢失。" : "保留当前 /data 与扩展配置。";
   if (!window.confirm(`将备份并准备相机 ${serial} 的工程引导。\n${dataChoice}\n写入后还需验证启动。是否继续？`)) return;
   void (async () => {
-    const result = await prepareOperation("unlock", { serial, confirm: serial, include_userdata, confirm_userdata }, "正在执行单次 9008 工程准备（默认保留数据）…");
+    const result = await prepareOperation("unlock", { serial, confirm: serial, route: prepare?.route?.id,
+      include_userdata, confirm_userdata }, "正在执行单次 9008 工程准备（默认保留数据）…");
     if (!result) return;
-    await prepareOperation("verify-boot", { timeout: 120 }, "正在验证相机启动状态（最长 120 秒）…");
+    await verifyBootWithUsbPolling();
   })();
 });
 $("prepare-restore").addEventListener("click", () => {
@@ -422,7 +503,7 @@ $("prepare-restore-confirm").addEventListener("click", () => {
     if (!result) return;
     pendingRestorePlan = undefined;
     renderRestorePlan(null);
-    await prepareOperation("verify-boot", { timeout: 120 }, "正在验证恢复后的启动状态（最长 120 秒）…");
+    await verifyBootWithUsbPolling();
   })();
 });
 $("prepare-reset").addEventListener("click", () => {
@@ -436,6 +517,8 @@ $("prepare-repair").addEventListener("click", () => {
   if (!serial) { message("请先确认相机身份。", true); return; }
   void prepareOperation("repair", { serial, confirm: serial }, "正在修复原厂启动服务…");
 });
+
+window.addEventListener("pagehide", stopUsbPolling, { once: true });
 
 for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {
   $(button).addEventListener("click", () => perform(async () => {

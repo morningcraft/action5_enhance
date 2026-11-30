@@ -32,6 +32,10 @@ class BridgeCase(unittest.TestCase):
         adb = mock.patch.object(bridge, 'adb_output', return_value='')
         adb.start()
         self.addCleanup(adb.stop)
+        status = mock.patch.object(bridge.usb_state, 'status', return_value={
+            'state':'absent', 'message':'offline observation', 'hints':[]})
+        status.start()
+        self.addCleanup(status.stop)
 
     def common(self, **overrides):
         values = dict(state_dir=self.state_dir,
@@ -51,7 +55,7 @@ class BridgeCase(unittest.TestCase):
             prepare.record(self.path, state, 'verify_root', 'ok', {'id': 'uid=0(root)'})
 
     def inventory(self, value):
-        return mock.patch.object(bridge.usb, 'discover_with_location', return_value=value)
+        return mock.patch.object(bridge, '_inventory', return_value=value)
 
 
 class StatusTests(BridgeCase):
@@ -72,8 +76,8 @@ class StatusTests(BridgeCase):
         self.assertFalse(payload['restore']['available'])
 
     def test_status_degrades_without_dependencies_or_materials(self):
-        with mock.patch.object(bridge.usb, 'discover_with_location',
-                               side_effect=usb_devices.UsbDependencyError('no pyusb')):
+        with mock.patch.object(bridge, '_inventory', return_value={
+                'mode':'unavailable','ordinary':[], 'edl':[], 'error':'no pyusb'}):
             payload = bridge.command_status(state_dir=self.state_dir,
                                             images_dir_override=self.root / 'absent',
                                             manifest_path=self.manifest_path)

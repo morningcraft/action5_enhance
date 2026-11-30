@@ -162,6 +162,11 @@ function prepBridge(action, payload = {}) {
     const args = ["-B", join(root, values["prep-fixture"] ? "foundation/prep/fixture_bridge.py" : "foundation/prep/bridge.py"), action,
       "--state-dir", prepState, "--images-dir", prepImages];
     if (action === "unlock" && payload.serial) args.push("--serial", payload.serial);
+    if (action === "unlock" && payload.expected_route) args.push("--expected-route", payload.expected_route);
+    if (action === "route") {
+      if (typeof payload.route !== "string") return reject(new Error("路线标识无效。"));
+      args.push("--route", payload.route);
+    }
     if (action === "unlock") {
       args.push(payload.include_userdata ? "--include-userdata" : "--skip-userdata");
       if (payload.include_userdata) args.push("--confirm-userdata", payload.confirm_userdata);
@@ -202,24 +207,38 @@ function prepBridge(action, payload = {}) {
 const restorePlans = new Map();
 async function prepareAction(action, request) {
   if (targetTest) throw new Error("Phase A forbids USB preparation/EDL actions");
+  if (action === "route") {
+    const snapshot = await prepBridge("status");
+    const route = request.route;
+    if (typeof route !== "string" || !snapshot.routes?.some(item => item?.id === route))
+      throw new Error("请选择工作台列出的路线。");
+    // Restore plans bind the route and material state that was displayed.
+    restorePlans.clear();
+    return prepBridge("route", { route });
+  }
   if (action === "identify" || action === "reset") return prepBridge(action);
   if (action === "unlock") {
     const snapshot = await prepBridge("status");
     const serial = snapshot.state?.serial;
+    const selectedRoute = snapshot.route?.id;
     if (!serial) throw new Error("请先在普通 USB 模式下确认相机身份。");
     if (request.confirm !== serial || request.serial !== serial) {
       throw new Error("解锁确认与已记录的相机序列号不一致。");
     }
+    if (request.route !== undefined && request.route !== selectedRoute)
+      throw new Error("页面显示的准备路线已变化；请刷新后重新确认。\n");
     if (Object.hasOwn(request, "include_userdata") && typeof request.include_userdata !== "boolean")
       throw new Error("include_userdata 必须是布尔值。");
     const includeUserdata = request.include_userdata === true;
+    if (snapshot.route?.devinfo_mode === "minimal-unlock" && includeUserdata)
+      throw new Error("自研工程路线固定保留 userdata，不能加入 userdata 写入。");
     const materialsReady = includeUserdata ? snapshot.materials?.ready_for_full :
       (snapshot.materials?.ready_for_default ?? snapshot.materials?.ready);
     if (!materialsReady) throw new Error("所选 userdata 写入方式的工程材料未就绪；不会打开 9008 会话或写入相机。");
     if (includeUserdata && request.confirm_userdata !== serial)
       throw new Error("写入 userdata 需要单独确认相机序列号。");
     const receipt = await prepBridge("unlock", { serial, include_userdata: includeUserdata,
-      confirm_userdata: request.confirm_userdata });
+      confirm_userdata: request.confirm_userdata, expected_route: selectedRoute });
     return { ...receipt, complete: false, boot_verification: { status: "pending" } };
   }
   if (action === "verify-boot") return prepBridge("verify-boot", { timeout: request.timeout ?? 120 });
@@ -365,13 +384,13 @@ const server = createServer(async (req, res) => {
   const prepareRoute = route.startsWith("/api/prepare");
   const prepareName = prepareRoute ? action.slice("prepare".length).replace(/^\//, "") : "";
   const allowed = route.startsWith("/api/") && (
-    (req.method === "GET" && (action === "state" || action === "prepare")) ||
+    (req.method === "GET" && (action === "state" || action === "prepare" || action === "prepare/usb-state")) ||
     (req.method === "POST" && (["plan", "apply", "import", "import-bundled", "engineering", "recover", "native-log"].includes(action) ||
-      (prepareRoute && ["identify", "unlock", "verify-boot", "repair", "restore", "reset"].includes(prepareName) &&
+      (prepareRoute && ["identify", "unlock", "verify-boot", "repair", "restore", "reset", "route"].includes(prepareName) &&
        route === "/api/prepare/" + prepareName))));
   if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
   const mutating = ["apply", "import", "import-bundled", "engineering", "recover"].includes(action) ||
-    (prepareRoute && prepareName);
+    (req.method === "POST" && prepareRoute && prepareName);
   if (writing && mutating) return respond(409, { error: "另一个操作尚未完成。" });
   if (mutating) writing = true;
   try {
@@ -380,6 +399,7 @@ const server = createServer(async (req, res) => {
       action === "import-bundled" ? await importBundledOptional(req) :
       action === "apply" ? await applyPlan(await readJson(req)) :
       action === "prepare" ? await prepBridge("status") :
+      action === "prepare/usb-state" ? await prepBridge("usb-state") :
       prepareRoute ? await prepareAction(prepareName, await readJson(req)) :
       await bridge(action, ["plan", "apply", "engineering", "native-log"].includes(action) ? await readJson(req) : undefined);
     return respond(200, action === "state" && targetTest ? {...result,targetTest,previewPolicy:signedPreviewPolicy,previewSessionActive:false} : result);

@@ -15,6 +15,8 @@ import json
 import os
 from pathlib import Path
 
+import routes
+
 SECTOR = 4096
 MANIFEST_ENV = 'A5_PREP_MANIFEST'
 SCHEMA = 1
@@ -117,13 +119,18 @@ def locate(directory, manifest=None):
             if (directory / name).is_file()}
 
 
-def _required_names(include_userdata=False):
+def _required_names(include_userdata=False, route=None, spec=None):
     """Return material names required for the selected safety mode.
 
     The default unlock still needs a pinned devinfo override until DSH provides
     the device-specific generation contract.  This is intentionally explicit:
     optional-on-disk does not mean safe-to-invent.
     """
+    if route == routes.SELF_BUILT_ROUTE:
+        if include_userdata:
+            raise MaterialError('self-built route never permits userdata')
+        return {name for name, item in (spec or {}).get('materials', {}).items()
+                if item.get('partition') in ('abl', None)}
     names = set(ALWAYS_REQUIRED)
     names.add(DEVINFO_OVERRIDE)
     if include_userdata:
@@ -131,14 +138,24 @@ def _required_names(include_userdata=False):
     return names
 
 
-def status(directory, manifest=None, profile=None, include_userdata=False):
+def _route_manifest(route, manifest):
+    if route is None or route == routes.LEGACY_ROUTE:
+        return manifest
+    if route != routes.SELF_BUILT_ROUTE:
+        raise MaterialError('unknown preparation route: ' + str(route))
+    if manifest is not None:
+        raise MaterialError('self-built route does not accept a manifest override')
+    return routes.manifest_for_route(route)
+
+
+def status(directory, manifest=None, profile=None, include_userdata=False, route=None):
     """Inspect a material directory without raising; used by the JSON bridge."""
     payload = {'directory': str(Path(directory)) if directory else None,
                'ready': False, 'ready_for_default': False, 'ready_for_full': False,
                'required': [], 'missing': [], 'mismatched': [],
                'hashes': {}, 'model': None, 'baseline': None, 'error': None}
     try:
-        spec = load_manifest(manifest=manifest)
+        spec = load_manifest(manifest=_route_manifest(route, manifest))
         _check_model(spec, profile)
     except MaterialError as error:
         payload['error'] = str(error)
@@ -146,10 +163,19 @@ def status(directory, manifest=None, profile=None, include_userdata=False):
     payload['model'] = spec.get('model')
     payload['baseline'] = spec.get('baseline')
     names = list(spec['materials'])
-    required_default = _required_names(False)
-    required_full = _required_names(True)
-    payload['required'] = sorted(_required_names(include_userdata))
-    payload['devinfo_generation'] = 'pending-contract'
+    try:
+        required_default = _required_names(False, route, spec)
+        required_full = (required_default if route == routes.SELF_BUILT_ROUTE
+                         else _required_names(True, route, spec))
+        payload['required'] = sorted(_required_names(include_userdata, route, spec))
+    except MaterialError as error:
+        payload['error'] = str(error)
+        return payload
+    payload['route'] = route or routes.LEGACY_ROUTE
+    payload['devinfo_mode'] = (spec.get('devinfo') or {}).get('mode', 'pending-contract')
+    payload['devinfo_generation'] = ('target-backup-minimal-unlock'
+                                     if payload['devinfo_mode'] == 'minimal-unlock'
+                                     else 'pending-contract')
     directory = Path(directory) if directory else None
     if directory is None or not directory.is_dir():
         payload['missing'] = names
@@ -171,7 +197,8 @@ def status(directory, manifest=None, profile=None, include_userdata=False):
     default_mismatches = set(payload['mismatched']) - {USERDATA_IMAGE}
     payload['ready_for_default'] = (required_default.issubset(valid)
                                     and not default_mismatches)
-    payload['ready_for_full'] = (required_full.issubset(valid)
+    payload['ready_for_full'] = (route != routes.SELF_BUILT_ROUTE
+                                 and required_full.issubset(valid)
                                  and not payload['mismatched'])
     payload['ready'] = (payload['ready_for_full'] if include_userdata
                         else payload['ready_for_default'])
@@ -188,6 +215,8 @@ class Materials:
         self.root = Path(root)
         self.manifest = manifest
         self.items = items
+        self.route = manifest.get('route', routes.LEGACY_ROUTE)
+        self.devinfo_mode = (manifest.get('devinfo') or {}).get('mode', 'pending-contract')
 
     @property
     def names(self):
@@ -221,15 +250,16 @@ class Materials:
         """Identity-only record written into a session receipt (no source paths)."""
         return {'model': self.manifest.get('model'),
                 'baseline': self.manifest.get('baseline'),
+                'route': self.route, 'devinfo_mode': self.devinfo_mode,
                 'items': {name: {'sha256': item['sha256'], 'bytes': item['bytes'],
                                  'partition': item['partition'],
                                  'sectors': item.get('sectors')}
                           for name, item in sorted(self.items.items())}}
 
 
-def resolve_loader(directory=None, path=None, manifest=None, profile=None):
+def resolve_loader(directory=None, path=None, manifest=None, profile=None, route=None):
     """Locate and verify only the Firehose loader (restore needs just this one file)."""
-    spec = load_manifest(manifest=manifest)
+    spec = load_manifest(manifest=_route_manifest(route, manifest))
     _check_model(spec, profile)
     entries = [(name, item) for name, item in spec['materials'].items()
                if item['partition'] is None]
@@ -251,16 +281,16 @@ def resolve_loader(directory=None, path=None, manifest=None, profile=None):
     return candidate
 
 
-def verify(directory, manifest=None, profile=None, include_userdata=False):
+def verify(directory, manifest=None, profile=None, include_userdata=False, route=None):
     """Return :class:`Materials`, or raise :class:`MaterialError` before any device I/O."""
     if directory is None:
         raise MaterialError('no material directory given: pass --images-dir or set A5_IMAGES_DIR')
     directory = Path(directory)
     if not directory.is_dir():
         raise MaterialError('material directory not found: ' + str(directory))
-    spec = load_manifest(manifest=manifest)
+    spec = load_manifest(manifest=_route_manifest(route, manifest))
     _check_model(spec, profile)
-    required = _required_names(include_userdata)
+    required = _required_names(include_userdata, route, spec)
     if not required.issubset(spec['materials']):
         raise MaterialError('material manifest lacks required safe-flow entries')
     missing, mismatched, items = [], [], {}

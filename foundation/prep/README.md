@@ -13,6 +13,12 @@
 
 ABL 处理采用两槽备份和失败时恢复所有已尝试槽的策略，活动槽没有被假定为 B。未能完整回滚时保留 loader。目标机的两段 Python 脚本通过 stdin 传送，命令行只含固定解释器参数。
 
+## 自研路线 · 2026-12-01
+
+`legacy-engineering` 保持默认。显式选择 `self-built-engineering-2026-12-01` 使用固定候选和 loader，拒绝外部 manifest 覆盖和 userdata。D1 从本机原始备份生成，只允许两个标志由 0 同时变为 1，保留其他字节，已解锁则跳过，异常拒绝。失败同时恢复 devinfo 和所有尝试的 ABL。旧路线继续使用原有 devinfo 文件，历史 pending-contract 描述仅适用于旧路线。
+
+新路线启动验证严格核对 cmdline，接口 `route` 仅选择注册 ID，`usb-state` 只读分类 USB、ADB、fastboot 和授权提示。 [路线清单](manifests/self-built-engineering-2026-12-01.json) · [实施记录](../../release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
+
 ## 材料与数据保护
 
 ABL 和 Firehose loader 继续由用户提供，始终验证大小与固定摘要。devinfo 自生成的设备字段合同尚缺，当前默认路径需要校验过的 `devinfo_unlocked.bin` 覆盖文件。就绪状态明确返回 `devinfo_generation=pending-contract`，不得据此声称自生成已验。

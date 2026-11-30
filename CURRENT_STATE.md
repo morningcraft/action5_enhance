@@ -1,5 +1,11 @@
 # Action 5 Enhance 当前状态
 
+## 2026-12-01 自研 root 路线工作台（代码与离线验收）
+
+分支 `feat/workbench-root-flow-20261201` 基于 `fc6819a`。已实现计划工作包 1–5 和文档 8，旧路线保持默认，新路线显式选择，固定候选 ABL 和 loader，从本机会话备份生成 D1，失败恢复 devinfo 与 ABL，严格校验 Root／cmdline／四服务。USB 状态区分 9008、900e、普通 USB、ADB、fastboot、未连接和其他设备，网页有材料、D1 与启动证据。Root 前能力包状态不可读也能完成准备流程。
+
+本轮只有代码、合成材料、fixture 与浏览器测试；实际实验机和第二台设备的操作、冷启动与回滚属于独立验收工作包 6–7。没有生成新发行件。 [实施与接续](release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
+
 ## 2026-11-30 DSH 复核 R1／R2 修复（离线）
 
 同一修复分支补齐双槽 ABL 失败回滚，覆盖部分写入和读回失败；去掉 B 活跃槽假设，回滚不完整则保留 loader。启动检查与修复脚本均改为 stdin 传送，实际主机子进程已验证完整大载荷。DSH 真机执行、devinfo 合同与 R4 继续按原分工验收。 [实施说明](release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)

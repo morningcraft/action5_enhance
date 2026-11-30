@@ -46,6 +46,29 @@ class BootTests(unittest.TestCase):
         broken['services'].pop('gui.service')
         self.assertEqual(self.verify(broken)['status'], 'failed')
 
+    def test_strict_cmdline_requires_both_exact_fields(self):
+        good = snapshot(cmdline='quiet mp_state=engineering androidboot.secure_debug=1')
+        checked = self.verify(good, require_cmdline=True)
+        self.assertEqual(checked['status'], 'ok')
+        self.assertTrue(checked['cmdline_valid'])
+        self.assertTrue(checked['root'])
+        self.assertEqual(checked['services'], good['services'])
+        bad = self.verify(snapshot(cmdline='mp_state=production androidboot.secure_debug=1'),
+                          require_cmdline=True)
+        self.assertEqual(bad['reason'], 'cmdline-mismatch')
+        missing = self.verify(snapshot(), require_cmdline=True)
+        self.assertEqual(missing['reason'], 'cmdline-mismatch')
+
+    def test_strict_cmdline_rejects_contradictory_repeated_keys(self):
+        engineering_and_production = snapshot(
+            cmdline='mp_state=engineering mp_state=production androidboot.secure_debug=1')
+        conflict = self.verify(engineering_and_production, require_cmdline=True)
+        self.assertEqual(conflict['reason'], 'cmdline-mismatch')
+        self.assertFalse(conflict['cmdline_valid'])
+        secure_debug_conflict = snapshot(
+            cmdline='mp_state=engineering androidboot.secure_debug=1 androidboot.secure_debug=0')
+        self.assertFalse(boot.cmdline_valid(secure_debug_conflict))
+
     def test_other_camera_and_other_usb_transport_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'differs'):
             boot.select_target('DEADBEEF', INVENTORY, ADB, MODEL)
@@ -87,6 +110,25 @@ class BootTests(unittest.TestCase):
     def test_repair_refuses_intact_launcher(self):
         with self.assertRaisesRegex(ValueError, 'missing launch.sh'):
             boot.repair(SERIAL, MODEL, lambda: INVENTORY, lambda: ADB, self.shell(snapshot()))
+
+    def test_strict_repair_stops_before_repair_script_for_bad_cmdline(self):
+        before = snapshot(launch_exists=False,
+                          files={boot.DROPINS[0]: {'references_launch': True}},
+                          cmdline='mp_state=production androidboot.secure_debug=1')
+        calls = []
+        def shell(_target, command, **_kwargs):
+            calls.append(command)
+            return 'uid=0(root)' if command == 'id' else json.dumps(before)
+        with self.assertRaisesRegex(ValueError, 'cmdline mismatch'):
+            boot.repair(SERIAL, MODEL, lambda: INVENTORY, lambda: ADB, shell,
+                        require_cmdline=True)
+        self.assertEqual(calls, ['id', boot.PYTHON_STDIN])
+
+    def test_cmdline_mismatch_does_not_offer_native_repair(self):
+        bad = snapshot(launch_exists=False, files={boot.DROPINS[0]: {'references_launch': True}},
+                       cmdline='mp_state=production androidboot.secure_debug=1')
+        result = self.verify(bad, require_cmdline=True)
+        self.assertFalse(result['repair_available'])
 
     def test_repair_records_before_after_and_ro_failure(self):
         before = snapshot(launch_exists=False, files={boot.DROPINS[0]: {'references_launch': True}})

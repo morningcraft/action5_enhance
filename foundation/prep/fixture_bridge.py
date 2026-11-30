@@ -4,6 +4,7 @@ This file is selected only by Workbench --fixture --prep-fixture. It never
 calls physical USB discovery, a hardware session, or the ADB executable.
 """
 import argparse
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prep_support as support
 import bridge
 import boot
+import routes
+import usb_state
 
 SERIAL = 'A1B2C3D4'
 
@@ -27,32 +30,45 @@ def run(argv=None):
     parser.add_argument('--state-dir', required=True, type=Path)
     parser.add_argument('--images-dir')
     args, _ = parser.parse_known_args(argv)
+    scenario = os.environ.get('A5_PREP_FIXTURE_SCENARIO', 'success')
     state = args.state_dir
     state.mkdir(parents=True, exist_ok=True)
     simulation_path = state / 'simulation.json'
     simulation = (json.loads(simulation_path.read_text()) if simulation_path.is_file()
-                  else {'phase': 'ordinary', 'unlock_calls': 0, 'restore_calls': 0, 'writes': 0})
+                  else {'phase': 'qdl' if scenario == 'qdl-900e' else 'ordinary',
+                        'unlock_calls': 0, 'restore_calls': 0, 'writes': 0})
     material = support.materials_fixture(state / 'materials')
     manifest = support.copy_manifest(material.manifest, state / 'manifest.json')
+    # Synthetic replacements exist only inside this explicit offline bridge.
+    route_manifest = deepcopy(routes.SELF_BUILT_MANIFEST)
+    for role, data in [('abl', b'C' * support.SECTOR * 256), ('loader', b'R' * 4096)]:
+        entry = route_manifest['materials'][role]
+        (material.directory / entry['file']).write_bytes(data)
+        entry.update(sha256=support.sha(data), bytes=len(data))
     disk = state / 'virtual-disk'
     disk.mkdir(exist_ok=True)
     raw = {name: (disk / name).read_bytes() if (disk / name).exists() else None
            for name in ('devinfo', 'abl_a', 'abl_b', 'userdata')}
+    original_devinfo = bytearray(b'V' * support.SECTOR)
+    original_devinfo[:13] = b'ANDROID-BOOT!'
+    original_devinfo[0x10] = original_devinfo[0x18] = 0
     device = support.VirtualDevice(abl_a=raw['abl_a'] or material.contents['abl-factory.img'],
-                                   abl_b=raw['abl_b'], devinfo=raw['devinfo'], userdata=raw['userdata'])
-    scenario = os.environ.get('A5_PREP_FIXTURE_SCENARIO', 'success')
+                                   abl_b=raw['abl_b'], devinfo=raw['devinfo'] or bytes(original_devinfo),
+                                   userdata=raw['userdata'])
     target = support.make_target(serial=SERIAL)
 
     def inventory(*_args, **_kwargs):
         mode = simulation['phase']
         if mode == 'edl':
             return support.make_inventory('edl', edl=[{'serial': SERIAL, 'cid': '0437'}])
+        if mode == 'qdl':
+            return {'mode':'qdl','ordinary':[], 'edl':[], 'qdl':[{'serial':SERIAL,'cid':'0437'}]}
         if mode == 'missing':
             return support.make_inventory('none')
         return support.make_inventory('ordinary', ordinary=[{'serial': SERIAL}])
 
     def adb_output(*_args, **_kwargs):
-        if simulation['phase'] != 'booted':
+        if simulation['phase'] != 'booted' or scenario == 'normal-no-adb':
             return ''
         return ('List of devices attached\n' + SERIAL + ' device usb:1 '
                 'product:qcs8550_ac204 transport_id:1\n')
@@ -61,7 +77,8 @@ def run(argv=None):
         broken = scenario == 'repair' and not simulation.get('repaired')
         files = {path: {'regular': True, 'references_launch': True, 'sha256': 'a' * 64}
                  for path in boot.DROPINS} if broken else {}
-        return {'uid': 0, 'boot_id': 'offline-boot', 'base_exists': not broken,
+        return {'cmdline': 'mp_state=production androidboot.secure_debug=0' if scenario == 'bad-cmdline' else 'mp_state=engineering androidboot.secure_debug=1 androidboot.access_control=1',
+                'uid': 0, 'boot_id': 'offline-boot', 'base_exists': not broken,
                 'ledger_exists': not broken, 'launch_exists': not broken, 'files': files,
                 'services': {name: {'ActiveState': 'failed' if broken or scenario == 'failed' else 'active',
                                    'SubState': 'failed' if broken or scenario == 'failed' else 'running',
@@ -70,7 +87,7 @@ def run(argv=None):
 
     def shell(_target, command, **_kwargs):
         if command == 'id':
-            return 'uid=0(root) gid=0(root)'
+            return 'uid=2000(shell)' if scenario == 'not-root' else 'uid=0(root) gid=0(root)'
         if 'def save_json(' in _kwargs.get('input_text', ''):
             simulation['repaired'] = True
             return json.dumps({'backup': '/offline/repair', 'disabled': list(boot.DROPINS),
@@ -90,9 +107,13 @@ def run(argv=None):
             i = argv.index(name)
             del argv[i:i + 2]
     remove_option('--images-dir')
-    argv += ['--images-dir', str(material.directory), '--manifest', str(manifest)]
+    argv += ['--images-dir', str(material.directory)]
+    selected = bridge.prepare.load(bridge.prepare.state_path(state)).get('route', routes.LEGACY_ROUTE)
+    if selected == routes.LEGACY_ROUTE:
+        argv += ['--manifest', str(manifest)]
     if args.action == 'verify-boot':
-        simulation['phase'] = 'missing' if scenario == 'needs_replug' else 'booted'
+        simulation['phase'] = ('missing' if scenario == 'needs_replug' else
+                               'qdl' if scenario == 'qdl-900e' else 'booted')
         remove_option('--timeout')
         argv += ['--timeout', '0']
     if args.action == 'restore' and '--original-manifest' in argv:
@@ -114,8 +135,15 @@ def run(argv=None):
         simulation['unlock_calls'] += 1
     if args.action == 'restore' and '--yes' in argv:
         simulation['restore_calls'] += 1
+    pure_usb_status = usb_state.status
+    def observe_usb(**kwargs):
+        kwargs.update(inventory=inventory(), adb_text=adb_output(), fastboot_text='', auth_log='')
+        return pure_usb_status(**kwargs)
+
     with mock.patch.object(bridge, 'ensure_runtime'), \
             mock.patch.object(bridge, 'dependencies', return_value={'pyusb': True, 'edlclient': True, 'adb': True}), \
+            mock.patch.object(routes, 'SELF_BUILT_MANIFEST', route_manifest), \
+            mock.patch.object(bridge.usb_state, 'status', side_effect=observe_usb), \
             mock.patch.object(bridge, '_inventory', side_effect=inventory), \
             mock.patch.object(bridge.usb, 'discover_with_location', side_effect=inventory), \
             mock.patch.object(bridge, 'adb_output', side_effect=adb_output), \
@@ -127,6 +155,8 @@ def run(argv=None):
     if args.action in ('unlock', 'restore') and result == 0:
         simulation['phase'] = 'edl'
     simulation['writes'] += len(device.writes)
+    simulation['userdata_writes'] = simulation.get('userdata_writes', 0) + sum(
+        row[1] == 0 and row[2] == support.USERDATA_FIRST for row in device.writes)
     simulation_path.write_text(json.dumps(simulation, sort_keys=True))
     for name, data in [('devinfo', device.partitions[(4, support.DEVINFO_FIRST)]),
                        ('abl_a', device.partitions[(4, support.ABL_A_FIRST)]),
