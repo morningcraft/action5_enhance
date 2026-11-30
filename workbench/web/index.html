@@ -4,102 +4,185 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="a5-session" content="WORKBENCH_SESSION">
-  <title>Action 5 工作台 · 能力包</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Action 5 工作台 · 设备准备</title>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap bar"><strong>Action 5 工作台 <small>WORKBENCH_BUILD_LABEL</small></strong><span id="connection" class="connection">正在读取设备</span></div></header>
-  <main class="wrap">
-    <p id="target-test-banner" role="alert" hidden></p>
-    <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="相机重启后未连接提示">
-      <strong>相机重启后工作台没有连接？</strong>
-      <span>如果机身已经开机，但主机看不到设备：重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电/进充电”，再点“刷新状态”。不要据此判断系统未启动。</span>
-    </section>
-    <section id="public-preview-note" class="public-preview-note" role="note" aria-label="公开发布边界">
-      <strong>0.4 技术预览</strong>
-      <span>面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。非官方工具，操作前请阅读支持范围、恢复和备份说明。此页面不启用扩展能力/应用框架测试。</span>
-    </section>
-    <div class="intro"><h1>能力包</h1><div class="intro-actions"><button id="diagnostics" type="button">导出诊断</button><button id="refresh" type="button">刷新状态</button></div></div>
-    <p id="message" role="status" aria-live="polite" hidden></p>
-    <section id="prepare-panel" class="panel separated prepare-panel" aria-labelledby="prepare-title">
-      <header class="panel-head">
-        <div><h2 id="prepare-title">设备准备</h2><p>已 Root 的相机可跳过。默认保留当前 <code>/data</code> 与扩展配置；写入成功并不等于启动成功。</p></div>
-        <button id="prepare-refresh" type="button">刷新</button>
-      </header>
-      <div class="prepare-body">
-        <p id="prepare-summary">正在读取设备准备状态…</p>
-        <p id="prepare-detail"></p>
-        <label class="prepare-route">准备路线 <select id="prepare-route" aria-label="准备路线"></select></label>
-        <p id="prepare-materials" class="prepare-materials"></p>
-        <p id="prepare-usb" class="prepare-usb" role="status" aria-live="polite"></p>
-        <p id="prepare-guard" class="prepare-guard"></p>
-        <p id="prepare-boot" class="prepare-boot" role="status" aria-live="polite"></p>
-        <details id="prepare-result" class="prepare-result"><summary>本次准备与启动证据</summary><pre id="prepare-result-detail">尚无写入回执。</pre></details>
-        <label class="prepare-option"><input id="prepare-include-userdata" type="checkbox"> 同时写入工程 userdata（高风险，会覆盖当前 <code>/data</code>）</label>
-        <label id="prepare-userdata-confirm-label" class="prepare-option" hidden>再次输入本机序列号才允许写入 userdata <input id="prepare-userdata-confirm" autocomplete="off" spellcheck="false"></label>
-        <div class="actions">
-          <button id="prepare-identify" type="button" disabled>确认相机（普通 USB）</button>
-          <button id="prepare-unlock" type="button" disabled>备份并准备工程模式（保留数据）</button>
-          <button id="prepare-verify-boot" type="button" disabled>重新检测启动状态</button>
-          <button id="prepare-repair" type="button" disabled>修复原厂启动</button>
-          <button id="prepare-reset" type="button" disabled>忘记本机准备进度</button>
-        </div>
-        <section class="restore-flow" aria-labelledby="restore-title">
-          <h3 id="restore-title">恢复 / 回滚</h3>
-          <p>“会话回滚”只恢复本次 preparation 会话备份，不能称为原厂恢复。“原厂恢复”必须使用你本机保留的原始材料清单。</p>
-          <label>恢复类型 <select id="prepare-restore-mode"><option value="session">会话回滚</option><option value="stock">原厂恢复</option></select></label>
-          <label id="prepare-original-manifest-label" hidden>原始材料清单路径 <input id="prepare-original-manifest" type="text" autocomplete="off" spellcheck="false" placeholder="/本机/原始材料/manifest.json"></label>
-          <label class="prepare-option"><input id="prepare-restore-userdata" type="checkbox"> 恢复 userdata 备份</label>
-          <label id="prepare-restore-userdata-confirm-label" class="prepare-option" hidden>再次输入本机序列号才允许恢复 userdata <input id="prepare-restore-userdata-confirm" autocomplete="off" spellcheck="false"></label>
-          <div class="actions"><button id="prepare-restore" type="button" disabled>生成恢复计划（不写入）</button><button id="prepare-restore-confirm" class="danger" type="button" hidden>确认执行恢复</button></div>
-          <div id="prepare-restore-plan" class="restore-plan" hidden aria-live="polite"></div>
-        </section>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="Action 5 工作台首页">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-copy"><strong>Action 5</strong><small>Workbench</small></span>
+      </a>
+      <div class="bar-meta">
+        <span class="build-label">WORKBENCH_BUILD_LABEL</span>
+        <span id="connection" class="connection" role="status" aria-live="polite">正在读取设备</span>
       </div>
-    </section>
-    <section id="support-panel" class="panel support-panel" aria-labelledby="support-title">
-      <header class="panel-head"><h2 id="support-title">支持范围与恢复</h2></header>
-      <p>当前技术预览：Action 5 Pro / QCS8550 / 已记录固件 profile；不承诺跨机型、跨固件、全部拍照模式或视频长录。</p>
-      <p>安装前先确认相机已 Root ADB；工程准备默认保留数据，用户提供的必需材料经大小和 SHA-256 校验后才能使用。异常失联时先看回执，不要重复提交。</p>
-      <p>诊断文件只在本机下载，不自动上传；提交反馈前请检查是否包含序列号、路径或个人媒体信息。</p>
-      <div class="actions bundled-optional"><span>随包可选能力：</span><button id="import-photo" type="button">导入照片强化</button><button id="import-devtools" type="button">导入工程界面</button></div>
-    </section>
-    <div class="workspace">
-      <section class="panel" aria-labelledby="packages-title">
-        <header class="panel-head"><h2 id="packages-title">选择安装内容</h2></header>
-        <div id="packages"></div>
-        <div id="native-section" hidden>
-          <header class="subhead"><h3>Native 能力包（离线 SDK）</h3><p>仅显示本机导入、验证和运行时状态；不代表真实相机管线能力。</p></header>
-          <div id="native-packages"></div>
+    </div>
+  </header>
+
+  <main id="main-content" class="wrap">
+    <p id="target-test-banner" role="alert" hidden></p>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="hero-kicker">DJI Action 5 Pro · 本地工作台</p>
+        <h1 id="page-title">设备准备</h1>
+        <p class="hero-lede">把相机带入可控、可回滚的工程状态。先识别，再备份，写入之后还要验收。</p>
+        <div class="hero-actions">
+          <button id="diagnostics" type="button">导出诊断</button>
+          <button id="refresh" type="button">刷新状态</button>
         </div>
-        <p id="selection-hint" class="selection-hint" hidden></p>
-        <footer class="panel-foot actions">
-          <button id="install" class="primary" type="button" disabled>检查安装方案</button>
-          <button id="uninstall" type="button" disabled>检查卸载方案</button>
-          <button id="rollback" type="button" disabled>检查回退方案</button>
-          <button id="recover" type="button" hidden>恢复中断操作</button>
-        </footer>
+      </div>
+      <ol class="flow" aria-label="工程准备流程">
+        <li><span class="flow-num">01</span><span><strong>识别相机</strong><small>普通 USB</small></span></li>
+        <li><span class="flow-num">02</span><span><strong>备份与写入</strong><small>9008 / EDL</small></span></li>
+        <li><span class="flow-num">03</span><span><strong>启动验收</strong><small>Root · cmdline</small></span></li>
+      </ol>
+    </section>
+
+    <div class="notice-stack">
+      <section id="public-preview-note" class="public-preview-note" role="note" aria-label="公开发布边界">
+        <strong>0.4 技术预览</strong>
+        <span>面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。非官方工具，操作前请阅读支持范围、恢复和备份说明。</span>
       </section>
-      <aside class="sidebar">
-        <form id="import" class="panel separated" aria-labelledby="import-title">
-          <h2 id="import-title">导入能力包</h2>
-          <label for="archive">能力包（.tar.gz）</label>
-          <input id="archive" type="file" accept=".gz,.tar.gz" required>
-          <label for="signature">签名（.sig）</label>
-          <input id="signature" type="file" accept=".sig" required>
-          <button id="import-submit" type="submit">验证并导入</button>
-        </form>
-        <section id="engineering" class="panel separated" hidden>
-          <h2>机身工程界面</h2>
-          <label class="switch"><input id="engineering-toggle" type="checkbox"> 显示 FactoryMode 和工程调试页</label>
+      <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="相机重启后未连接提示">
+        <strong>重启后没有连接？</strong>
+        <span>机身开机但主机看不到设备时，重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电/进充电”，再点“刷新状态”。不要据此判断系统未启动。</span>
+      </section>
+    </div>
+
+    <p id="message" role="status" aria-live="polite" hidden></p>
+
+    <div class="dashboard">
+      <section id="prepare-panel" class="panel prepare-panel" aria-labelledby="prepare-title">
+        <header class="panel-head prepare-head">
+          <div>
+            <p class="panel-kicker">主流程 · 01</p>
+            <h2 id="prepare-title">设备准备</h2>
+            <p>已 Root 的相机可跳过。默认保留当前 <code>/data</code> 与扩展配置；写入成功并不等于启动成功。</p>
+          </div>
+          <button id="prepare-refresh" class="quiet" type="button">刷新</button>
+        </header>
+        <div class="prepare-body">
+          <p id="prepare-summary" class="prepare-summary">正在读取设备准备状态…</p>
+          <p id="prepare-detail" class="prepare-detail"></p>
+          <div class="prepare-controls">
+            <label class="prepare-route" for="prepare-route">准备路线
+              <select id="prepare-route" aria-label="准备路线"></select>
+            </label>
+            <p id="prepare-materials" class="prepare-materials"></p>
+          </div>
+          <div class="status-stack">
+            <p id="prepare-usb" class="status-line prepare-usb" role="status" aria-live="polite"></p>
+            <p id="prepare-guard" class="status-line prepare-guard"></p>
+            <p id="prepare-boot" class="status-line prepare-boot" role="status" aria-live="polite"></p>
+          </div>
+          <details id="prepare-result" class="prepare-result"><summary>本次准备与启动证据</summary><pre id="prepare-result-detail">尚无写入回执。</pre></details>
+          <div class="danger-zone">
+            <label class="prepare-option" for="prepare-include-userdata"><input id="prepare-include-userdata" type="checkbox"> 同时写入工程 userdata（高风险，会覆盖当前 <code>/data</code>）</label>
+            <label id="prepare-userdata-confirm-label" class="prepare-option" hidden for="prepare-userdata-confirm">再次输入本机序列号才允许写入 userdata <input id="prepare-userdata-confirm" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="actions prepare-actions">
+            <button id="prepare-identify" type="button" disabled>确认相机（普通 USB）</button>
+            <button id="prepare-unlock" class="primary" type="button" disabled>备份并准备工程模式（保留数据）</button>
+            <button id="prepare-verify-boot" type="button" disabled>重新检测启动状态</button>
+            <button id="prepare-repair" type="button" disabled>修复原厂启动</button>
+            <button id="prepare-reset" class="quiet" type="button" disabled>忘记本机准备进度</button>
+          </div>
+          <section class="restore-flow" aria-labelledby="restore-title">
+            <header class="restore-head">
+              <div><p class="panel-kicker">安全网</p><h3 id="restore-title">恢复 / 回滚</h3></div>
+              <p>“会话回滚”只恢复本次 preparation 会话备份；“原厂恢复”必须使用本机原始材料清单。</p>
+            </header>
+            <div class="restore-controls">
+              <label for="prepare-restore-mode">恢复类型
+                <select id="prepare-restore-mode"><option value="session">会话回滚</option><option value="stock">原厂恢复</option></select>
+              </label>
+              <label id="prepare-original-manifest-label" hidden for="prepare-original-manifest">原始材料清单路径 <input id="prepare-original-manifest" type="text" autocomplete="off" spellcheck="false" placeholder="/本机/原始材料/manifest.json"></label>
+              <label class="prepare-option" for="prepare-restore-userdata"><input id="prepare-restore-userdata" type="checkbox"> 恢复 userdata 备份</label>
+              <label id="prepare-restore-userdata-confirm-label" class="prepare-option" hidden for="prepare-restore-userdata-confirm">再次输入本机序列号才允许恢复 userdata <input id="prepare-restore-userdata-confirm" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="actions">
+              <button id="prepare-restore" type="button" disabled>生成恢复计划（不写入）</button>
+              <button id="prepare-restore-confirm" class="danger" type="button" hidden>确认执行恢复</button>
+            </div>
+            <div id="prepare-restore-plan" class="restore-plan" hidden aria-live="polite"></div>
+          </section>
+        </div>
+      </section>
+
+      <aside class="dashboard-side" aria-label="支持与边界">
+        <section id="support-panel" class="panel support-panel" aria-labelledby="support-title">
+          <header class="panel-head">
+            <div><p class="panel-kicker">边界</p><h2 id="support-title">支持范围与恢复</h2></div>
+          </header>
+          <p>当前技术预览：Action 5 Pro / QCS8550 / 已记录固件 profile；不承诺跨机型、跨固件、全部拍照模式或视频长录。</p>
+          <p>安装前先确认相机已 Root ADB；工程准备默认保留数据，用户提供的必需材料经大小和 SHA-256 校验后才能使用。异常失联时先看回执，不要重复提交。</p>
+          <p>诊断文件只在本机下载，不自动上传；提交反馈前请检查是否包含序列号、路径或个人媒体信息。</p>
+          <div class="actions bundled-optional"><span>随包可选能力</span><button id="import-photo" type="button">导入照片强化</button><button id="import-devtools" type="button">导入工程界面</button></div>
+        </section>
+        <section class="panel safety-panel" aria-labelledby="safety-title">
+          <header class="panel-head"><div><p class="panel-kicker">操作原则</p><h2 id="safety-title">先备份，再写入</h2></div></header>
+          <ol class="safety-list">
+            <li>确认目标是 Action 5 Pro，且 GPT 来自本机。</li>
+            <li>材料 SHA-256 必须与页面一致。</li>
+            <li>写入后必须完成启动验收，不能以“写入成功”代替。</li>
+          </ol>
         </section>
       </aside>
     </div>
+
+    <section class="workspace-section" aria-labelledby="workspace-title">
+      <header class="section-head">
+        <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">能力包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先检查方案，再等待你确认。</p></div>
+      </header>
+      <div class="workspace">
+        <section class="panel packages-panel" aria-labelledby="packages-title">
+          <header class="panel-head"><div><h2 id="packages-title">选择安装内容</h2></div></header>
+          <div id="packages"></div>
+          <div id="native-section" hidden>
+            <header class="subhead"><h3>Native 能力包（离线 SDK）</h3><p>仅显示本机导入、验证和运行时状态；不代表真实相机管线能力。</p></header>
+            <div id="native-packages"></div>
+          </div>
+          <p id="selection-hint" class="selection-hint" hidden></p>
+          <footer class="panel-foot actions">
+            <button id="install" class="primary" type="button" disabled>检查安装方案</button>
+            <button id="uninstall" type="button" disabled>检查卸载方案</button>
+            <button id="rollback" type="button" disabled>检查回退方案</button>
+            <button id="recover" type="button" hidden>恢复中断操作</button>
+          </footer>
+        </section>
+        <aside class="sidebar">
+          <form id="import" class="panel import-panel" aria-labelledby="import-title">
+            <header class="panel-head"><div><p class="panel-kicker">本地文件</p><h2 id="import-title">导入能力包</h2></div></header>
+            <label for="archive">能力包（.tar.gz）</label>
+            <input id="archive" type="file" accept=".gz,.tar.gz" required>
+            <label for="signature">签名（.sig）</label>
+            <input id="signature" type="file" accept=".sig" required>
+            <button id="import-submit" class="primary" type="submit">验证并导入</button>
+          </form>
+          <section id="engineering" class="panel engineering-panel" hidden>
+            <header class="panel-head"><div><p class="panel-kicker">机身界面</p><h2>工程界面</h2></div></header>
+            <label class="switch"><input id="engineering-toggle" type="checkbox"> 显示 FactoryMode 和工程调试页</label>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>本机运行 · 不上传设备数据</span>
+      <span>Action 5 Pro · 本地工作台</span>
+    </footer>
+
     <dialog id="review" aria-labelledby="review-title">
       <h2 id="review-title">确认操作</h2>
       <ul id="plan"></ul>
       <div class="actions">
-        <button type="button" id="dismiss">取消</button>
+        <button type="button" id="dismiss" class="quiet">取消</button>
         <button type="button" class="primary" id="confirm">确认</button>
       </div>
     </dialog>

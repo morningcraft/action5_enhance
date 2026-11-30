@@ -59,6 +59,10 @@ async function refreshSession() {
   if (sessionMeta) sessionMeta.content = token;
 }
 
+function expectedNoRoot(error) {
+  return /Selected camera|no engineering Root ADB|Root ADB|does not have Root/i.test(error?.message || "");
+}
+
 function apiError(status, body, isWrite) {
   const suffix = isWrite && status === 403
     ? " 未自动重试写入；请刷新页面并检查当前状态。"
@@ -118,11 +122,14 @@ function renderPrepare() {
   if (prepare.error) { summary.textContent = "设备准备工具不可用：" + prepare.error; detail.textContent = ""; return; }
   const inventory = prepare.inventory || {};
   const stateInfo = prepare.state || {};
+  document.body.dataset.preparePhase = stateInfo.phase || "";
   const materials = prepare.materials || {};
   const route = prepare.route || {};
   const deps = prepare.dependencies || {};
+  const usb = prepare.usb_state || {};
   const phases = { ordinary: "普通 USB", edl: "9008/EDL", root_adb: "Root ADB", multiple: "多台设备", unavailable: "未检测", absent: "未检测", none: "未连接" };
-  const next = stateInfo.steps?.[stateInfo.next]?.label || stateInfo.next || "无";
+  const next = stateInfo.steps?.[stateInfo.next]?.label || stateInfo.next
+    || (usb.state === "dji-normal-no-adb" ? "进入 9008 / EDL" : "无");
   summary.textContent = `相机：${phases[inventory.mode] || inventory.mode || "未知"} · 准备阶段：${phases[stateInfo.phase] || stateInfo.phase || "未知"} · 下一步：${next}`;
   const parts = [];
   if (stateInfo.serial) parts.push("序列号 " + stateInfo.serial);
@@ -152,7 +159,6 @@ function renderPrepare() {
     loaderHash ? `Firehose loader SHA-256：${loaderHash}` : "Firehose loader：等待材料状态",
   ];
   $("prepare-materials").textContent = materialRows.join(" · ");
-  const usb = prepare.usb_state || {};
   const usbWords = { "adb-ready": "ADB 已就绪", "fastboot-ready": "Fastboot 已就绪（本流程不用）",
     "dji-normal-no-adb": "DJI 普通 USB，ADB 未就绪", "edl-9008": "9008/EDL 已就绪",
     "qdl-900e": "900e/QDL 中间态", absent: "未发现相机 USB", "usb-other": "发现其他 USB 设备" };
@@ -253,8 +259,12 @@ async function prepareOperation(action, values, notice) {
     }
     await refreshPrepare();
     // Package status needs Root ADB, which may still be returning after reset.
-    // A missing package readback must not cancel the preparation boot check.
-    try { await refresh(); } catch { state = undefined; }
+    // A missing package readback must not cancel the preparation boot check,
+    // and must not leave the expected no-root 400 as a red page banner.
+    try { await refresh(); } catch (error) {
+      state = undefined;
+      if (!expectedNoRoot(error)) message(error.message, true);
+    }
     if (action === "restore" && result.plan) message("恢复计划已生成，核对后再确认写入。");
     else if (action === "verify-boot" || action === "repair") {
       const boot = result.boot_verification || {};
@@ -265,6 +275,7 @@ async function prepareOperation(action, values, notice) {
       } else message("写入已校验，正在继续确认启动状态。");
     }
     else if (action === "identify") message("已核对相机身份，进入 9008 后可继续准备。");
+    else if (action === "route") message(`准备路线已切换为${prepare?.route?.label || "所选路线"}。`);
     else if (action === "reset") message("本机准备进度已归档。");
     return result;
   } catch (error) {
@@ -319,8 +330,16 @@ function render() {
   const targetBanner=$("target-test-banner");
   if (targetBanner) {targetBanner.hidden=!state?.targetTest;targetBanner.textContent="TARGET TEST / NOT FOR PUBLICATION · Phase A · ADAPTERS DISABLED";}
   const connection = $("connection");
-  connection.textContent = state?.mode === "fixture" ? "模拟设备" : state ? "相机已连接" : "等待设备";
-  connection.dataset.tone = state?.mode === "fixture" ? "demo" : state ? "connected" : "";
+  const usb = prepare?.usb_state || {};
+  const usbReady = ["adb-ready", "fastboot-ready", "dji-normal-no-adb", "edl-9008", "qdl-900e"].includes(usb.state);
+  connection.textContent = state?.mode === "fixture" ? "模拟设备"
+    : state ? "相机已连接"
+    : usb.state === "edl-9008" ? "9008/EDL 已连接"
+    : usb.state === "dji-normal-no-adb" ? "普通 USB 已连接"
+    : usb.state === "qdl-900e" ? "900e 中间态"
+    : usb.state === "adb-ready" ? "ADB 已连接"
+    : "等待设备";
+  connection.dataset.tone = state?.mode === "fixture" ? "demo" : (state || usbReady) ? "connected" : "";
   $("engineering").hidden = !!state?.targetTest || !state?.installed?.["devtools-ui"];
   $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
@@ -417,7 +436,16 @@ $("diagnostics").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   message("诊断文件已生成，请先检查内容再分享。");
 });
-$("refresh").addEventListener("click", () => perform(async () => { await refresh(); return "状态已更新。"; }, "正在读取状态…"));
+$("refresh").addEventListener("click", () => perform(async () => {
+  await refreshPrepare();
+  try {
+    await refresh();
+    return "状态已更新。";
+  } catch (error) {
+    if (expectedNoRoot(error)) return "设备准备状态已更新；Root ADB 尚未就绪。";
+    throw error;
+  }
+}, "正在读取状态…"));
 $("import").addEventListener("submit", event => {
   event.preventDefault();
   void perform(async () => {
@@ -599,5 +627,18 @@ for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "
   }, "正在验证随包能力…"));
 }
 
-await perform(async () => { await refresh(); return ""; }, "正在读取设备…");
+// A normal-USB camera is a valid starting state for preparation, but package
+// status requires Root ADB. Do not turn that expected state into a red API
+// error banner; the preparation panel owns the next action.
+try {
+  await refresh();
+} catch (error) {
+  const expected = expectedNoRoot(error);
+  if (!expected) message(error.message, true);
+  else {
+    state = undefined;
+    message("相机在普通 USB 或尚未 Root；先完成设备准备，能力包状态随后出现。", false);
+  }
+}
 await refreshPrepare();
+render();
