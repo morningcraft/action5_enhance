@@ -190,8 +190,8 @@ APK（apksigner）与 DMG（codesign/spctl）签名状态；是否夹带 loader/
 
 | 平台 | 文件 | 字节数 | SHA-256 | 内置 web_dist_sha256 | 说明 |
 |---|---|---:|---|---|---|
-| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 105,853,459 | `c016d3396503a2387189d6e91c0ed0f37886e622d504cf56905d91483951d640` | `8f629c78ab8c24d6cc1ceba596451194328146c597d33cb9dc3d2d6543270b5b` | 已用当前前端重建；ad-hoc/未公证 |
-| Android（公开） | `dist/android/Action5Workbench-2026-12-01-public.apk` | 见 dist | `f7d33b8bd08305f59437217a7118b0c00490463965d2d8a3ecf57f68781194e9` | 同上 | 已移除 loader/候选 ABL；debug 签名 |
+| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 105,854,833 | `c016d3396503a2387189d6e91c0ed0f37886e622d504cf56905d91483951d640` | `8f629c78ab8c24d6cc1ceba596451194328146c597d33cb9dc3d2d6543270b5b` | 已用当前前端重建；ad-hoc/未公证 |
+| Android（公开） | `dist/android/Action5Workbench-2026-12-01-public.apk` | 1,469,859 | `f7d33b8bd08305f59437217a7118b0c00490463965d2d8a3ecf57f68781194e9` | 同上 | 已移除 loader/候选 ABL；debug 签名 |
 | Android（本地 PoC） | `dist/android/Action5Workbench-2026-12-01-cp5b.apk` | 2,750,453 | `d31bb8934c22d02aa53df4d30ae0c88ce66b79325c7fc083765b17fca72499dd` | 同上 | 含 loader/候选 ABL，仅本地，禁止公开分发 |
 
 ### 门禁结果
