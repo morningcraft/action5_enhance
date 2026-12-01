@@ -3,6 +3,47 @@
 
 # Action 5 Enhance
 
+## 双平台发布（CP6 收口，2026-12-02；未公开发布）
+
+同一套响应式前端 + 同一份 `/api` 合约，分别发布 macOS DMG 与 Android APK：
+
+| 平台 | 产物 | 支持范围 | 签名状态 |
+| --- | --- | --- | --- |
+| macOS（Apple Silicon） | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | macOS 13+ / arm64（不支持 Intel） | ad-hoc，未公证；首次打开需右键「打开」 |
+| Android 手机/平板 | `dist/android/Action5Workbench-2026-12-01-public.apk` | Android 8.0+（API 26）；已在 Xiaomi 14 验证 | Android Debug（公开构建仍建议换发布签名） |
+
+当前状态与边界（详见 [发布说明](release/RELEASE_NOTES_2026-12-02.md) 与
+[开源许可清单](release/OPEN_SOURCE_LICENSE_INVENTORY_2026-12-02.md)）：
+
+- CP0–CP5A 已完成（CP4 EDL 写入/二次 Root、CP5A 原生 ADB Root 验收均已真机通过）；
+  **CP5B 包导入/安装/回退已完成并真机通过**；Android 端已开放包管理（随包基础包 + 导入可选包）。
+- **公开构建已移除** Qualcomm Firehose loader 与本地候选 ABL（`Action5Workbench-2026-12-01-public.apk`）；
+  EDL 读取/写入需要用户后续自备并按 SHA-256 导入材料，或使用本地 PoC 构建（禁止公开分发）。
+- macOS DMG 与公开 APK 已使用同一份共享前端（`web_dist_sha256=8f629c78…`）；Android 仍为 debug 签名，
+  macOS 仍为 ad-hoc/未公证，正式对外分发前需用户确认发布签名策略。
+- 公开前硬门禁：`workbench/verify-release.mjs` 退出码 0（双平台同 `web_dist_sha256`、
+  同 `contract_version`、签名/材料边界/许可文本达标）。
+
+下载/校验（本地路径，未上传网络）：
+
+```sh
+# 产物完整性（SHA-256 清单见 dist/release-notes/2026-12-02/）
+shasum -a 256 dist/macos/Action5-Workbench-2026-12-01-macOS.dmg
+shasum -a 256 dist/android/Action5Workbench-2026-12-01-public.apk
+
+# 双平台结构/哈希/签名/材料边界一键校验（只读）
+node workbench/verify-release.mjs --report dist/release-notes/2026-12-02/verify-report.json
+
+# macOS：DMG 校验与 App 签名状态（ad-hoc 时 spctl 拒绝属预期）
+hdiutil verify dist/macos/Action5-Workbench-2026-12-01-macOS.dmg
+codesign --verify --deep --strict "dist/macos/Action5 Workbench.app"
+spctl -a -t exec -vv "dist/macos/Action5 Workbench.app"
+
+# Android：签名与内置前端 hash
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs -v dist/android/Action5Workbench-2026-12-01-public.apk
+unzip -p dist/android/Action5Workbench-2026-12-01-public.apk assets/web/manifest.json
+```
+
 > **2026-11-24 当前状态**：target.6候选已封存；Phase A安装冒烟通过。**Phase B真机被目标Python运行时阻塞**（最小Python缺`mmap`/`resource`/`fcntl`）；target.7 WIP只修了探测/父目录/锁，未交付。详见[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)。日常实验机0.4，未发布。
 
 ## SD3 历史开发基线（2026-11-22；由SD4追加）

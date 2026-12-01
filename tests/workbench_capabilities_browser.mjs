@@ -98,13 +98,14 @@ try {
       assert.equal(capabilities.body.capabilities.flash, false);
       assert.equal(capabilities.body.capabilities.edl, false);
       assert.equal(capabilities.body.capabilities.adb, true);
-      assert.equal(capabilities.body.capabilities.packageInstall, false);
+      assert.equal(capabilities.body.capabilities.packageInstall, true);
+      assert.equal(capabilities.body.capabilities.packageImport, true);
       assert.equal(capabilities.body.capabilities.edlRead, true);
       assert.equal(capabilities.body.capabilities.edlWrite, true);
       assert.equal(capabilities.body.capabilities.download, false);
       assert.equal(capabilities.body.capabilities.screenAlwaysOn, true);
       assert.equal(await page.evaluate(() => document.body.dataset.platform), "android");
-      assert.equal(await page.locator("#mode-extensions").isVisible(), false);
+      assert.equal(await page.locator("#mode-extensions").isVisible(), true);
       assert.equal(await page.locator("#prepare-unlock").isVisible(), false);
       assert.equal(await page.locator("#prepare-verify-boot").isVisible(), false);
       assert.equal(await page.locator("#prepare-identify").isVisible(), false);
@@ -121,7 +122,7 @@ try {
       // Unsupported routes fail with the contract's capability error, not a stack trace.
       const plan = await page.evaluate(async () => {
         const token = document.querySelector('meta[name="a5-session"]')?.content || "";
-        const response = await fetch("/api/plan", { method: "POST", headers: { "x-a5-session": token, "content-type": "application/json" }, body: "{}" });
+        const response = await fetch("/api/native-log", { method: "POST", headers: { "x-a5-session": token, "content-type": "application/json" }, body: "{}" });
         return { status: response.status, body: await response.json() };
       });
       assert.equal(plan.status, 404);

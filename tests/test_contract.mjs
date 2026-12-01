@@ -48,8 +48,9 @@ assert.equal(routeEntry("GET", "/api/capabilities")?.path, "/api/capabilities");
 assert.equal(routeEntry("GET", "/api/state")?.mutating, false);
 assert.equal(routeEntry("POST", "/api/shutdown")?.requires[0], "shutdown");
 assert.equal(routeEntry("POST", "/api/nope"), null);
-assert.deepEqual(missingCapabilities(routeEntry("POST", "/api/plan"), android), ["packageInstall"]);
-assert.deepEqual(missingCapabilities(routeEntry("POST", "/api/plan"), mac), []);
+assert.deepEqual(missingCapabilities(routeEntry("POST", "/api/plan"), android), []);
+assert.deepEqual(missingCapabilities(routeEntry("POST", "/api/edl/write"), mac), ["edlWrite"]);
+assert.equal(routeEntry("POST", "/api/display/wake")?.requires[0], "packageInstall");
 
 const payload = capabilitiesPayload({ platform: "android", appVersion: "test", capabilities: android, webDist: "a".repeat(64) });
 assert.equal(payload.contract_version, 1);

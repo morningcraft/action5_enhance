@@ -1,5 +1,28 @@
 # Action 5 工作台 · 0.4 技术预览
 
+## 双平台发布与校验（CP6，2026-12-02；未公开发布）
+
+同一份 `dist/web-dist`（`contract_version=1`，当前 `web_dist_sha256=8f629c78…`）同时打进：
+
+- macOS：`dist/macos/Action5-Workbench-2026-12-01-macOS.dmg`（ad-hoc 签名、未公证）
+- Android：`dist/android/Action5Workbench-2026-12-01-cp5.apk`（debug 签名，CP5A；CP5B 进行中）
+
+公开前必须通过：
+
+```sh
+node workbench/verify-release.mjs --report dist/release-notes/2026-12-02/verify-report.json
+```
+
+该脚本核对双平台产物 SHA-256/大小、内置 web-dist 逐文件与聚合 hash、同
+`web_dist_sha256`/`contract_version`/版本号、DMG 内置 `contract.json` 与仓库一致性、APK dex
+路由覆盖、APK/DMG 签名状态，以及是否夹带 loader/ABL/厂商镜像等不可分发材料；
+APK 重建后用 `--emit-manifest` / `--check-manifest` 更新并复核清单。
+
+当前仍有限制：DMG 内置前端 hash 落后于当前 `dist/web-dist`（需重建）；当前 APK 内嵌
+Qualcomm loader 与本地候选 ABL（禁止公开分发，公开构建须移除或改用户导入）；Android
+端包生命周期（CP5B）未接。详见 [发布说明](../release/RELEASE_NOTES_2026-12-02.md) 与
+[开源许可清单](../release/OPEN_SOURCE_LICENSE_INVENTORY_2026-12-02.md)。
+
 工作台管理兼容 Action 5 Pro 的 0.4 能力包。普通 USB 和 9008 设备准备、已有 Root ADB 的安装和回退分别展示进度，设备准备默认保留 `/data` 与扩展配置。
 
 - 从 `Start-Menu.command` 选择离线或相机，另有 `Start-Camera.command`、`Start-Offline.command`。默认能力包来自 `dist/workbench-acceptance`。

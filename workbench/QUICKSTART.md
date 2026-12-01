@@ -1,3 +1,10 @@
+> **2026-12-02 CP6 双平台发布（收口中，未公开发布）**：macOS DMG 与 Android APK 共用同一份
+> `web-dist` 与 `/api` 合约（contract v1）。本地产物、平台支持、SHA-256 与签名状态见
+> [发布说明](../release/RELEASE_NOTES_2026-12-02.md) 与 [开源许可清单](../release/OPEN_SOURCE_LICENSE_INVENTORY_2026-12-02.md)。
+> 一键校验：`node workbench/verify-release.mjs`（APK 重建后用 `--emit-manifest/--check-manifest` 更新清单）。
+> DMG 与公开 APK 已使用同一前端；公开 APK 已移除不可再分发的 loader/候选 ABL（仍为 debug 签名），
+> 只能内部验证，禁止公开分发。Android 端包生命周期（CP5B）尚未接完。
+
 ## 2026-12-01 自研 root 路线（待设备验收）
 
 从启动菜单选择「连接相机 / Root 准备」，按提示填入目标相机的八位标识。普通 USB 可先进入设备准备面板，尚无 Root 时能力包状态可以暂时不可用。将本机材料放在启动参数或 A5_IMAGES_DIR 指定的目录，网页只读展示目录和校验结果。

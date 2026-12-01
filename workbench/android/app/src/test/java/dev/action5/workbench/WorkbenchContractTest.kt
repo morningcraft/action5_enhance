@@ -43,7 +43,7 @@ class WorkbenchContractTest {
          * Runtime overrides implemented natively on Android while the shared
          * `contract.json` platform default stays false.
          */
-        val ANDROID_RUNTIME_OVERRIDES = setOf("packageImport", "packageInstall")
+        val ANDROID_RUNTIME_OVERRIDES = emptySet<String>()
 
         /**
          * Android-only route added in CP5A.  The exact `contract.json` row the
@@ -54,9 +54,7 @@ class WorkbenchContractTest {
          * plus `"adb": true` in `platforms.android`.  Once that lands this map
          * becomes empty (the test then compares the route table exactly).
          */
-        val PENDING_CONTRACT_ROUTES: Map<String, List<String>> = mapOf(
-            "POST /api/display/wake" to listOf("packageInstall"),
-        )
+        val PENDING_CONTRACT_ROUTES: Map<String, List<String>> = emptyMap()
     }
 
     @Test
@@ -128,14 +126,8 @@ class WorkbenchContractTest {
 
     @Test
     fun `no contract gap remains`() {
-        // The two CP5B capability overrides are documented pending rows: the
-        // lead updates `workbench/contract.json` platforms.android to
-        // packageImport/packageInstall = true and then this set becomes empty.
-        assertEquals(setOf("packageImport", "packageInstall"), ANDROID_RUNTIME_OVERRIDES)
-        assertEquals(
-            mapOf("POST /api/display/wake" to listOf("packageInstall")),
-            PENDING_CONTRACT_ROUTES,
-        )
+        assertTrue(ANDROID_RUNTIME_OVERRIDES.isEmpty())
+        assertTrue(PENDING_CONTRACT_ROUTES.isEmpty())
     }
 
     @Test

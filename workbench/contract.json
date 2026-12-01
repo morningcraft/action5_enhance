@@ -41,8 +41,8 @@
       "edlRead": true,
       "edlWrite": true,
       "adb": true,
-      "packageImport": false,
-      "packageInstall": false,
+      "packageImport": true,
+      "packageInstall": true,
       "nativeExtension": false,
       "shutdown": true,
       "fileImport": true,
@@ -173,6 +173,14 @@
       "mutating": false,
       "requires": [
         "adb"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/display/wake",
+      "mutating": true,
+      "requires": [
+        "packageInstall"
       ]
     },
     {
