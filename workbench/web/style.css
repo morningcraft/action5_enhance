@@ -1145,3 +1145,10 @@ body[data-mode="extensions"] .mode-tabs { margin-top: 0; }
   main { padding-top: 12px; }
   .statusbar { position: static; }
 }
+
+/* Limited platform backends (currently Android CP2) are status-first: no hero
+   and no write-related notices, because the capabilities do not exist yet. */
+body[data-capability-mode="limited"] .hero { display: none; }
+body[data-capability-mode="limited"] main { padding-top: 14px; }
+body[data-capability-mode="limited"] .notice-stack { margin-top: 8px; }
+body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }

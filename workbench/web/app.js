@@ -158,12 +158,34 @@ function applyCapabilities() {
   }
   const diagnostics = $("diagnostics");
   if (diagnostics) diagnostics.hidden = !cap("diagnosticsExport");
+  const bootLine = $("prepare-boot");
+  if (bootLine) bootLine.hidden = !cap("edl");
   const shutdown = $("shutdown");
   if (shutdown) shutdown.hidden = !cap("shutdown");
+  const limited = !cap("edl");
+  document.body.dataset.capabilityMode = limited ? "limited" : "full";
+  if (limited) {
+    for (const selector of [".flow", "#usb-reconnect-note"]) {
+      const node = document.querySelector(selector);
+      if (node) node.hidden = true;
+    }
+    const preview = $("public-preview-note");
+    if (preview) preview.hidden = true;
+    const advanced = document.querySelector("details.advanced-actions");
+    if (advanced) advanced.hidden = true;
+    const modeFlash = $("mode-flash");
+    if (modeFlash) modeFlash.textContent = "设备状态";
+    const prepareTitle = $("prepare-title");
+    if (prepareTitle) prepareTitle.textContent = "设备连接";
+    const prepareKicker = document.querySelector(".prepare-head .panel-kicker");
+    if (prepareKicker) prepareKicker.textContent = "设备状态";
+    const prepareHelp = document.querySelector(".prepare-head > div > p:last-child");
+    if (prepareHelp) prepareHelp.textContent = "当前版本只读取这台设备的 USB 连接状态；不会写入相机。";
+  }
   const note = $("capability-note");
   if (note) {
     let text = "";
-    if (!cap("edl") && !cap("adb")) text = "当前平台版本只提供设备连接状态；9008/EDL 刷机与扩展包安装尚未开放。";
+    if (!cap("edl") && !cap("adb")) text = "Android 端当前只提供设备连接状态；9008/EDL 刷机与扩展包安装将在后续版本开放。";
     else if (!cap("edl")) text = "当前平台版本暂不提供 9008/EDL 刷机；可以继续查看设备状态。";
     else if (!cap("adb")) text = "当前平台版本暂不提供 Root ADB；扩展包安装不可用。";
     note.hidden = !text;
@@ -307,6 +329,7 @@ function renderPrepare() {
     summaryText = "设备已连接，请查看当前状态";
     guidanceText = "按当前提示继续；复杂细节在“诊断信息”里。";
   }
+  if (!cap("edl")) guidanceText = "把相机用 USB 连接到这台设备；当前版本只读取连接状态，不会写入相机。";
   summary.textContent = summaryText;
   summary.title = summaryText;
   const guidance = $("prepare-guidance");
@@ -351,7 +374,9 @@ function renderPrepare() {
   const guard = prepare.data_guard || {};
   const extensions = prepare.extensions_installed;
   const liveAdb = !!prepare.adb || usb.state === "adb-ready";
-  $("prepare-guard").textContent = !liveAdb
+  $("prepare-guard").textContent = !cap("adb")
+    ? "数据保护：当前平台只读 USB 状态，不会写入相机数据。"
+    : !liveAdb
     ? "数据保护：当前是普通 USB，未读取扩展安装状态；默认不写 userdata。"
     : extensions === true
       ? "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。"

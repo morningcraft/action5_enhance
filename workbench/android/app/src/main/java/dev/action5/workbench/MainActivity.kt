@@ -1,0 +1,310 @@
+package dev.action5.workbench
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+
+/**
+ * The only Activity in the Action 5 Workbench Android shell.
+ *
+ * It owns the loopback HTTP server (via [WorkbenchServer]), renders the shared
+ * `workbench/web` frontend in a WebView and keeps the USB view of the camera up
+ * to date.  No Root, no EDL, no partition writes and no phone settings are
+ * touched in this build.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var usbMonitor: UsbMonitor
+    private var server: WorkbenchServer? = null
+    private var webView: WebView? = null
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var receiverRegistered = false
+
+    private val usbReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val received = intent ?: return
+            val action = received.action ?: return
+            when (action) {
+                UsbManager.ACTION_USB_DEVICE_DETACHED ->
+                    usbDeviceExtra(received)?.let { device -> usbMonitor.forgetDevice(device.deviceId) }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED,
+                UsbMonitor.ACTION_USB_PERMISSION,
+                -> Unit
+                else -> return
+            }
+            if (::usbMonitor.isInitialized) usbMonitor.refresh()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // The workbench may sit on screen for a long write/read session.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        usbMonitor = UsbMonitor(this)
+        registerUsbReceiver()
+        startWorkbench()
+    }
+
+    private fun startWorkbench() {
+        val diagnosticsBase = getExternalFilesDir(null) ?: filesDir
+        val workbench = WorkbenchServer(
+            assets = WorkbenchServer.Assets { path -> assets.open(path).use { it.readBytes() } },
+            usbDevices = usbMonitor,
+            diagnosticsDirectory = File(diagnosticsBase, "diagnostics"),
+        ) {
+            runOnUiThread { finishAffinity() }
+        }
+        try {
+            val boundPort = workbench.start()
+            server = workbench
+            // Device-side debugging hook: `adb logcat -d | grep A5_WORKBENCH_URL`
+            // gives the loopback port for `adb forward` + curl checks.
+            Log.i(TAG, "A5_WORKBENCH_URL=http://127.0.0.1:$boundPort/")
+            val view = buildWebView()
+            webView = view
+            setContentView(view)
+            view.loadUrl("http://127.0.0.1:$boundPort/")
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to start the Workbench loopback server", error)
+            workbench.stop()
+            showStartupError(error)
+        }
+    }
+
+    // ------------------------------------------------------------------ WebView
+
+    private fun buildWebView(): WebView = WebView(this).apply {
+        setBackgroundColor(Color.WHITE)
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            // The page is a local bundle: no file/content URL access is needed.
+            allowFileAccess = false
+            allowContentAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            mediaPlaybackRequiresUserGesture = true
+            setSupportMultipleWindows(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            cacheMode = WebSettings.LOAD_NO_CACHE
+        }
+        webViewClient = WorkbenchWebViewClient()
+        webChromeClient = WorkbenchWebChromeClient()
+        WebView.setWebContentsDebuggingEnabled(false)
+    }
+
+    private fun isWorkbenchUrl(uri: Uri?): Boolean {
+        val boundPort = server?.port ?: return false
+        return uri != null &&
+            uri.scheme == "http" &&
+            uri.host == "127.0.0.1" &&
+            uri.port == boundPort
+    }
+
+    private inner class WorkbenchWebViewClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (isWorkbenchUrl(request.url)) return false
+            Toast.makeText(this@MainActivity, "已阻止页面跳转到工作台之外的地址。", Toast.LENGTH_SHORT).show()
+            return true
+        }
+    }
+
+    private inner class WorkbenchWebChromeClient : WebChromeClient() {
+        // The shared page uses window.confirm() for exit and diagnostics; without
+        // a WebChromeClient Android silently drops those dialogs.
+        override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        override fun onJsPrompt(
+            view: WebView,
+            url: String,
+            message: String,
+            defaultValue: String,
+            result: JsPromptResult,
+        ): Boolean {
+            val input = EditText(this@MainActivity).apply {
+                setText(defaultValue)
+                setSelection(text.length)
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setView(input)
+                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm(input.text.toString()) }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        // Basic SAF file picker for the import flow that CP5 will use.
+        override fun onShowFileChooser(
+            webView: WebView,
+            filePathCallback: ValueCallback<Array<Uri>>,
+            fileChooserParams: WebChromeClient.FileChooserParams,
+        ): Boolean {
+            fileChooserCallback?.onReceiveValue(null)
+            fileChooserCallback = filePathCallback
+            return try {
+                startActivityForResult(fileChooserParams.createIntent(), FILE_CHOOSER_REQUEST)
+                true
+            } catch (error: Exception) {
+                Log.w(TAG, "No file picker available", error)
+                fileChooserCallback = null
+                false
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            val callback = fileChooserCallback ?: return
+            fileChooserCallback = null
+            val result = if (resultCode == RESULT_OK) {
+                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            } else {
+                null
+            }
+            callback.onReceiveValue(result)
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    // ----------------------------------------------------------------- USB glue
+
+    @Suppress("DEPRECATION")
+    private fun usbDeviceExtra(intent: Intent): UsbDevice? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+        } else {
+            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun registerUsbReceiver() {
+        if (receiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+            addAction(UsbMonitor.ACTION_USB_PERMISSION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // The USB permission result is delivered through this PendingIntent
+            // broadcast, so the receiver must be reachable; it only refreshes the
+            // read-only USB state and never performs an action from the payload.
+            registerReceiver(usbReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(usbReceiver, filter)
+        }
+        receiverRegistered = true
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED && ::usbMonitor.isInitialized) {
+            usbMonitor.refresh()
+        }
+    }
+
+    // -------------------------------------------------------------- lifecycle
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        val view = webView
+        if (view != null && view.canGoBack()) view.goBack() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(usbReceiver) }
+            receiverRegistered = false
+        }
+        webView?.let { view ->
+            runCatching {
+                view.stopLoading()
+                view.loadUrl("about:blank")
+                view.destroy()
+            }
+        }
+        webView = null
+        server?.stop()
+        server = null
+        super.onDestroy()
+    }
+
+    private fun showStartupError(error: Exception) {
+        val density = resources.displayMetrics.density
+        val padding = (24 * density).toInt()
+        val message = buildString {
+            append("工作台本地服务启动失败。")
+            append("\n\n")
+            append(error.message ?: error.javaClass.simpleName)
+            append("\n\n请重新打开应用；若仍失败，请把该提示反馈给维护者。")
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding, padding, padding)
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = message
+                    textSize = 16f
+                },
+            )
+        }
+        setContentView(layout)
+    }
+
+    private companion object {
+        const val TAG = "Action5Workbench"
+        const val FILE_CHOOSER_REQUEST = 4211
+    }
+}

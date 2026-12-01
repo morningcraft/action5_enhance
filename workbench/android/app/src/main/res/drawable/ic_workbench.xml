@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple local launcher mark: a camera body with a lens. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#111315"
+        android:pathData="M4,7 L8,7 L9.5,5 L14.5,5 L16,7 L20,7 C21.1,7 22,7.9 22,9 L22,18 C22,19.1 21.1,20 20,20 L4,20 C2.9,20 2,19.1 2,18 L2,9 C2,7.9 2.9,7 4,7 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,9 C14.76,9 17,11.24 17,14 C17,16.76 14.76,19 12,19 C9.24,19 7,16.76 7,14 C7,11.24 9.24,9 12,9 Z M12,11.5 C10.62,11.5 9.5,12.62 9.5,14 C9.5,15.38 10.62,16.5 12,16.5 C13.38,16.5 14.5,15.38 14.5,14 C14.5,12.62 13.38,11.5 12,11.5 Z" />
+</vector>

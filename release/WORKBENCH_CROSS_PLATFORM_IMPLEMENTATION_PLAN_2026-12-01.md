@@ -303,7 +303,8 @@ POST /api/shutdown
 ## 8. 当前状态（2026-12-01 更新）
 
 - CP0 已完成：`workbench/contract.json` v1（13 capability / 20 路由）、`GET /api/capabilities`、`POST /api/diagnostics`、`--platform/--web-dist`、前端 capability gating、`dist/web-dist` 与确定性 hash；主/EDL/Root/Session/Native/Direct 浏览器套件通过。见 [合约 v1 说明](WORKBENCH_CONTRACT_V1_2026-12-01.md)。
-- CP1 macOS App 壳与 CP2 Android 壳正在并行实现（2026-12-01）：CP1 用 AppKit+WKWebView，CP2 用 Kotlin WebView + USB Host；两者共用同一 web-dist 与合约。
-- Mac 后端现有能力可用；Android 当前只开放设备连接状态（`edl/adb/packageInstall=false`）。
+- CP1 macOS App 壳已实现：AppKit+WKWebView、内置 Node 22.22.0/Python 3.12.16/adb、启动本地 server、退出 `/api/shutdown` + SIGTERM/SIGKILL；`workbench/macos/smoke-test.mjs` 58 项断言通过，`.app`/DMG 已构建（ad-hoc 签名、未公证）。见 [CP1 说明](WORKBENCH_DMG_CP1_2026-12-01.md)。
+- CP2 Android 壳已实现：Kotlin WebView + 本地 loopback HTTP + USB Host 枚举，32 项 JVM 测试通过，APK 已安装到 Xiaomi 14 并验证 `/api` 与页面渲染；Android 当前只开放设备连接状态（`edl/adb/packageInstall=false`）。见 [CP2 说明](WORKBENCH_ANDROID_CP2_2026-12-01.md)。
+- CP2 剩余真机项：相机经 USB-C 接到手机后的普通 USB/9008/900E 枚举与权限弹窗；当前 Mac 只有一根线给手机 ADB，计划回家后用无线 ADB 连接手机再测，随后进入 CP3。
 - 实验机核心 stock→root 已通过；会话回滚/原厂恢复已真机验收并回到 stock；恢复出厂后 debugmode 已消失。
 - 实验机 `0799FF23` 当前为原厂基线，保留给 Android EDL 只读 PoC（CP3）；日用机未动。

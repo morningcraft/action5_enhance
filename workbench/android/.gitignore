@@ -1,0 +1,7 @@
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Shared web frontend copied in by build.sh; never edit these by hand.
+app/src/main/assets/web/

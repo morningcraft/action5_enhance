@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      USB devices that open the workbench automatically.
+
+      0x2CA3:0x0025  DJI Action 5 Pro, ordinary USB (private DJI interface, no ADB)
+      0x05C6:0x9008  Qualcomm EDL / 9008 deep-flash mode
+      0x05C6:0x900E  Qualcomm 900E intermediate state
+    -->
+    <usb-device vendor-id="11427" product-id="37" />   <!-- 0x2CA3 / 0x0025 -->
+    <usb-device vendor-id="1478" product-id="36872" /> <!-- 0x05C6 / 0x9008 -->
+    <usb-device vendor-id="1478" product-id="36878" /> <!-- 0x05C6 / 0x900E -->
+</resources>

@@ -1,0 +1,64 @@
+package dev.action5.workbench
+
+/**
+ * Pure Kotlin copy of the platform-independent Workbench contract tables.
+ *
+ * `workbench/contract.json` stays the single source of truth; the JVM test
+ * [WorkbenchContractTest] parses that file and fails when this table drifts.
+ * Keeping the copy here means the Android backend can be reasoned about (and
+ * route-gated) without bundling a JSON parser at runtime.
+ */
+data class ContractRoute(
+    val method: String,
+    val path: String,
+    val requires: List<String>,
+)
+
+object WorkbenchContract {
+    const val VERSION = 1
+
+    /** `workbench/contract.json` → `platforms.android`. */
+    val CAPABILITIES: Map<String, Boolean> = linkedMapOf(
+        "flash" to false,
+        "edl" to false,
+        "adb" to false,
+        "packageImport" to false,
+        "packageInstall" to false,
+        "nativeExtension" to false,
+        "shutdown" to true,
+        "fileImport" to true,
+        "diagnosticsExport" to true,
+        "download" to false,
+        "clipboard" to false,
+        "screenAlwaysOn" to true,
+        "usbPermissionPrompt" to true,
+    )
+
+    /**
+     * Contract v1 route table.  A route stays registered even when this
+     * platform cannot serve it: the page then receives a clean
+     * `404 capability_unavailable` instead of a missing-route error.
+     */
+    val ROUTES: List<ContractRoute> = listOf(
+        ContractRoute("GET", "/api/capabilities", emptyList()),
+        ContractRoute("GET", "/api/state", emptyList()),
+        ContractRoute("GET", "/api/prepare", emptyList()),
+        ContractRoute("GET", "/api/prepare/usb-state", emptyList()),
+        ContractRoute("POST", "/api/prepare/identify", listOf("edl")),
+        ContractRoute("POST", "/api/prepare/unlock", listOf("edl")),
+        ContractRoute("POST", "/api/prepare/verify-boot", listOf("edl")),
+        ContractRoute("POST", "/api/prepare/repair", listOf("edl")),
+        ContractRoute("POST", "/api/prepare/restore", listOf("edl")),
+        ContractRoute("POST", "/api/prepare/reset", listOf("edl")),
+        ContractRoute("POST", "/api/prepare/route", listOf("edl")),
+        ContractRoute("POST", "/api/plan", listOf("packageInstall")),
+        ContractRoute("POST", "/api/apply", listOf("packageInstall")),
+        ContractRoute("POST", "/api/import", listOf("packageImport")),
+        ContractRoute("POST", "/api/import-bundled", listOf("packageImport")),
+        ContractRoute("POST", "/api/engineering", listOf("packageInstall")),
+        ContractRoute("POST", "/api/recover", listOf("packageInstall")),
+        ContractRoute("POST", "/api/native-log", listOf("nativeExtension")),
+        ContractRoute("POST", "/api/diagnostics", listOf("diagnosticsExport")),
+        ContractRoute("POST", "/api/shutdown", listOf("shutdown")),
+    )
+}

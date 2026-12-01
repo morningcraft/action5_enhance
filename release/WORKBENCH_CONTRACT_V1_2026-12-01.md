@@ -90,7 +90,7 @@ node workbench/build-web-dist.mjs [输出目录]
 ```text
 contract_version: 1
 files: app.js / index.html / style.css
-web_dist_sha256: e7a6511a412f41c36a0c4ac4702d9a839402f2011242bc50977e5362d6ee2850
+web_dist_sha256: 1cdbb47415a2f99d40d93bfcc7207988477a8a69d101f3b5e0b25996b50cc836
 ```
 
 改动前端后必须重新构建；`tests/test_web_dist.mjs` 会检测 `dist/web-dist` 是否落后于 `workbench/web`。
