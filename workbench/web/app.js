@@ -7,6 +7,16 @@ const names = {
   "photo-enhance": ["照片强化", "照片 LUT、实时取景、2x、裁切与 JPEG+RAW"],
   "devtools-ui": ["工程界面能力包", "FactoryMode 与二次下拉调试页（安装包）"],
 };
+// Platform capabilities come from GET /api/capabilities (contract v1).  The
+// fallback keeps an older macOS backend fully usable, but no UI branch may
+// test the platform name itself.
+const FULL_CAPABILITIES = {
+  flash: true, edl: true, adb: true, packageImport: true, packageInstall: true,
+  nativeExtension: true, shutdown: true, fileImport: true, diagnosticsExport: true,
+  download: true, clipboard: true, screenAlwaysOn: false, usbPermissionPrompt: false,
+};
+let platform = { contract_version: 1, platform: "macos", app_version: "", capabilities: { ...FULL_CAPABILITIES } };
+function cap(name) { return platform.capabilities?.[name] === true; }
 let state;
 let prepare;
 let busy = false;
@@ -44,7 +54,7 @@ function errorBody(data, text, fallback) {
   return text.trim() || fallback || "工作台操作失败。";
 }
 
-async function apiResponse(action, options) {
+async function apiResponse(action, options = {}) {
   const response = await fetch("/api/" + action, {
     ...options,
     headers: { ...options.headers, "x-a5-session": session },
@@ -108,6 +118,58 @@ async function request(action, options = {}) {
 
 function post(action, values) {
   return request(action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(values) });
+}
+
+async function loadCapabilities() {
+  try {
+    let result = await apiResponse("capabilities");
+    if (!result.response.ok && result.response.status === 403 && result.data?.error === "Invalid Workbench session") {
+      await refreshSession();
+      result = await apiResponse("capabilities");
+    }
+    if (!result.response.ok || !result.data || typeof result.data !== "object") return;
+    if (result.data.contract_version !== 1 || !result.data.capabilities) return;
+    platform = {
+      contract_version: result.data.contract_version,
+      platform: result.data.platform === "android" ? "android" : "macos",
+      app_version: result.data.app_version || "",
+      web_dist_sha256: result.data.web_dist_sha256 || "",
+      capabilities: { ...FULL_CAPABILITIES, ...result.data.capabilities },
+    };
+  } catch { /* Older backend: keep the macOS capability table. */ }
+}
+
+function applyCapabilities() {
+  document.body.dataset.platform = platform.platform;
+  const extensionsTab = $("mode-extensions");
+  if (extensionsTab) extensionsTab.hidden = !cap("packageInstall");
+  if (!cap("packageInstall") && activeMode === "extensions") activeMode = "flash";
+  for (const id of ["prepare-unlock", "prepare-verify-boot", "prepare-identify", "prepare-repair", "prepare-reset"]) {
+    const button = $(id);
+    if (button) button.hidden = !cap("edl");
+  }
+  for (const selector of [".restore-flow", ".danger-zone"]) {
+    const section = document.querySelector(selector);
+    if (section) section.hidden = !cap("edl");
+  }
+  for (const selector of ["#import", ".bundled-optional"]) {
+    const section = document.querySelector(selector);
+    if (section) section.hidden = !cap("packageImport");
+  }
+  const diagnostics = $("diagnostics");
+  if (diagnostics) diagnostics.hidden = !cap("diagnosticsExport");
+  const shutdown = $("shutdown");
+  if (shutdown) shutdown.hidden = !cap("shutdown");
+  const note = $("capability-note");
+  if (note) {
+    let text = "";
+    if (!cap("edl") && !cap("adb")) text = "当前平台版本只提供设备连接状态；9008/EDL 刷机与扩展包安装尚未开放。";
+    else if (!cap("edl")) text = "当前平台版本暂不提供 9008/EDL 刷机；可以继续查看设备状态。";
+    else if (!cap("adb")) text = "当前平台版本暂不提供 Root ADB；扩展包安装不可用。";
+    note.hidden = !text;
+    note.textContent = text;
+  }
+  renderModes();
 }
 
 function message(text, error = false) {
@@ -298,10 +360,10 @@ function renderPrepare() {
   $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
   $("prepare-boot").dataset.status = boot.status || "";
   const rootPhase = stateInfo.phase === "root_adb";
-  $("prepare-unlock").hidden = rootPhase;
-  $("prepare-verify-boot").hidden = !["pending", "needs_replug", "failed"].includes(boot.status);
+  $("prepare-unlock").hidden = rootPhase || !cap("edl");
+  $("prepare-verify-boot").hidden = !cap("edl") || !["pending", "needs_replug", "failed"].includes(boot.status);
   const primaryActions = $("prepare-unlock")?.closest(".primary-actions");
-  if (primaryActions) primaryActions.hidden = rootPhase && $("prepare-verify-boot").hidden;
+  if (primaryActions) primaryActions.hidden = !cap("edl") || (rootPhase && $("prepare-verify-boot").hidden);
   const preparation = prepare.preparation_result || {};
   const rawCmdline = boot.cmdline || preparation.cmdline || "";
   const cmdlineValidity = boot.cmdline_valid ?? boot.cmdline_ok ?? preparation.cmdline_valid;
@@ -442,7 +504,7 @@ function renderRestorePlan(plan) {
 }
 
 function extensionsReady() {
-  return Boolean(state && (state.mode === "fixture" || rootReady()));
+  return Boolean(cap("packageInstall") && state && (state.mode === "fixture" || rootReady()));
 }
 
 function renderModes() {
@@ -455,7 +517,7 @@ function renderModes() {
   if (content) content.hidden = !ready;
   const flash = $("flash-mode"), ext = $("extensions-mode");
   if (flash) flash.hidden = activeMode !== "flash";
-  if (ext) ext.hidden = activeMode !== "extensions";
+  if (ext) ext.hidden = activeMode !== "extensions" || !cap("packageInstall");
   document.body.dataset.mode = activeMode;
   for (const [id, mode] of [["mode-flash", "flash"], ["mode-extensions", "extensions"]]) {
     const button = $(id);
@@ -468,7 +530,7 @@ function renderModes() {
 function chooseInitialMode() {
   if (modeInitialized) return;
   modeInitialized = true;
-  if (!extensionsReady()) return;
+  if (!cap("packageInstall") || !extensionsReady()) return;
   const boot = prepare?.boot_verification || prepare?.state?.boot_verification || {};
   const prepareStatus = prepare?.state?.steps?.prepare?.status;
   const activeFlight = !!prepare?.state?.boot_session || ["pending", "failed", "in-progress"].includes(prepareStatus) || ["pending", "needs_replug", "failed"].includes(boot.status);
@@ -728,18 +790,36 @@ $("diagnostics").addEventListener("click", () => {
     schema: 1,
     generated_at: new Date().toISOString(),
     build: $("public-preview-note")?.innerText || "",
+    platform: {
+      name: platform.platform,
+      contract_version: platform.contract_version,
+      app_version: platform.app_version,
+      web_dist_sha256: platform.web_dist_sha256,
+      capabilities: platform.capabilities,
+    },
     state,
     preparation: prepare,
     note: "Review for serial numbers, local paths and media details before sharing.",
   };
-  const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "action5-workbench-diagnostics.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  message("诊断文件已生成，请先检查内容再分享。");
+  if (cap("download")) {
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "action5-workbench-diagnostics.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message("诊断文件已生成，请先检查内容再分享。");
+    return;
+  }
+  void (async () => {
+    try {
+      const result = await post("diagnostics", report);
+      message("诊断文件已保存" + (result.path ? "：" + result.path : result.name ? "：" + result.name : "") + "。");
+    } catch (error) {
+      message(friendlyError(error), true);
+    }
+  })();
 });
 $("shutdown").addEventListener("click", async () => {
   if (busy) return;
@@ -913,6 +993,29 @@ $("recover").addEventListener("click", () => perform(async () => {
 $("mode-flash").addEventListener("click", () => setMode("flash"));
 $("mode-extensions").addEventListener("click", () => setMode("extensions"));
 $("switch-flash").addEventListener("click", () => setMode("flash"));
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* WebView may deny the clipboard API; fall through. */ }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 $("copy-diagnostics").addEventListener("click", async () => {
   const chunks = [
     $("prepare-detail")?.textContent || "",
@@ -920,10 +1023,9 @@ $("copy-diagnostics").addEventListener("click", async () => {
     $("prepare-result-detail")?.textContent || "",
     $("prepare-raw-error")?.textContent || "",
   ].filter(Boolean);
-  try {
-    await navigator.clipboard.writeText(chunks.join("\n\n"));
+  if (await copyText(chunks.join("\n\n"))) {
     message("诊断信息已复制，可以粘贴给支持人员。");
-  } catch {
+  } else {
     message("复制失败；请打开诊断信息手动选择。", true);
   }
 });
@@ -1028,6 +1130,8 @@ for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "
 // A normal-USB camera is a valid starting state for preparation, but package
 // status requires Root ADB. Do not turn that expected state into a red API
 // error banner; the preparation panel owns the next action.
+await loadCapabilities();
+applyCapabilities();
 try {
   await refresh();
 } catch (error) {
@@ -1038,5 +1142,6 @@ try {
 await refreshPrepare();
 render();
 chooseInitialMode();
+applyCapabilities();
 renderModes();
 startUsbWatch();

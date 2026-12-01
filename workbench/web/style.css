@@ -1087,3 +1087,61 @@ body[data-mode="extensions"] .mode-tabs { margin-top: 0; }
   font-size: 0.75rem;
   line-height: 1.5;
 }
+
+/* CP0 · platform-neutral responsive shell (macOS / Android phone / Android pad) */
+.capability-note {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--amber, #b7791f) 12%, transparent);
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+@supports (padding: env(safe-area-inset-left)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .topbar { padding-top: env(safe-area-inset-top); }
+  .page-footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+/* Touch targets: the same controls must stay comfortable on a phone. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  .feature label,
+  summary { min-height: 44px; }
+  button { padding-block: 10px; }
+  .sticky-actions button { min-height: 40px; }
+  .mode-tabs button { min-height: 44px; }
+  input[type="checkbox"] { width: 20px; height: 20px; }
+}
+
+@media (max-width: 560px) {
+  .topbar { position: sticky; }
+  .status-readout { gap: 4px; }
+  .sticky-summary { font-size: 0.82rem; }
+  .hero { padding: 18px 0 10px; }
+  .hero h1 { font-size: 1.55rem; }
+  .hero-lede { font-size: 0.86rem; }
+  .flow { display: none; }
+  .mode-tabs { overflow-x: auto; scrollbar-width: none; }
+  .mode-tabs::-webkit-scrollbar { display: none; }
+  .mode-tabs button { flex: none; }
+  .dashboard { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-side { order: 2; }
+  .panel { border-radius: 12px; }
+  .actions { flex-wrap: wrap; }
+  .actions button { flex: 1 1 auto; }
+  #prepare-restore-plan { overflow-wrap: anywhere; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .hero { display: none; }
+  main { padding-top: 12px; }
+  .statusbar { position: static; }
+}

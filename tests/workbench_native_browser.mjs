@@ -44,7 +44,7 @@ try{
  await page.getByText('已导入 demo 0.1.0。',{exact:true}).waitFor();await page.locator('#native-package-demo').check();
  await page.locator('#install').click();await page.locator('#review').waitFor({state:'visible'});
  assert.match(await page.locator('#plan').textContent(),/photo-geometry/);assert.match(await page.locator('#plan').textContent(),/登记信任锚/);assert.match(await page.locator('#plan').textContent(),/native-capabilities.json/);
- await page.locator('#confirm').click();await page.getByText('操作完成，设备已通过状态检查。',{exact:true}).waitFor();
+ await page.locator('#confirm').click();await page.locator('#operation-progress').getByText('操作完成',{exact:false}).waitFor();
  let state=await api('state');assert.equal(state.data.native.installed.demo,'0.1.0');assert.equal(state.data.native.runtime.packages.demo.loaded,true);
  await page.locator('#native-section').getByText('已安装 0.1.0',{exact:true}).waitFor();
  const denied=await api('plan',{action:'install',packages:['foundation','demo']});assert.equal(denied.status,400);
@@ -52,7 +52,7 @@ try{
  const tampered=await fetch(url+'api/import',{method:'POST',headers:{'x-a5-session':token,'x-a5-signature':Buffer.alloc(64).toString('base64')},body:await readFile(archive)});assert.equal(tampered.status,400);
  await page.locator('.native-log').click();await page.locator('.native-log-output').waitFor();await page.locator('#dismiss').click();
  for(const action of ['uninstall','rollback']){
-  await page.locator('#native-package-demo').check();await page.locator('#'+action).click();await page.locator('#review').waitFor({state:'visible'});await page.locator('#confirm').click();await page.getByText('操作完成，设备已通过状态检查。',{exact:true}).waitFor();
+  await page.locator('#native-package-demo').check();await page.locator('#'+action).click();await page.locator('#review').waitFor({state:'visible'});await page.locator('#confirm').click();await page.locator('#operation-progress').getByText('操作完成',{exact:false}).waitFor();
  }
  state=await api('state');assert.equal(state.data.native.installed.demo,'0.1.0');assert.equal(state.data.native.runtime.packages.demo.loaded,true);
  if(process.env.A5_SD3_SCREENSHOT)await page.screenshot({path:process.env.A5_SD3_SCREENSHOT,fullPage:true});

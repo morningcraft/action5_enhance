@@ -300,11 +300,10 @@ POST /api/shutdown
 
 粗略：CP0–CP1 约 1–2 周；Android PoC 约 2–4 周；完整双端约 1.5–2.5 个月（单人，含真机）。
 
-## 8. 当前状态
+## 8. 当前状态（2026-12-01 更新）
 
-- 共享前端基础已存在
-- Mac 后端现有能力可用
-- Android App 尚未开始
-- 实验机核心 stock→root 已通过
-- 会话回滚/原厂恢复尚未真机验收
-- 日用机未动
+- CP0 已完成：`workbench/contract.json` v1（13 capability / 20 路由）、`GET /api/capabilities`、`POST /api/diagnostics`、`--platform/--web-dist`、前端 capability gating、`dist/web-dist` 与确定性 hash；主/EDL/Root/Session/Native/Direct 浏览器套件通过。见 [合约 v1 说明](WORKBENCH_CONTRACT_V1_2026-12-01.md)。
+- CP1 macOS App 壳与 CP2 Android 壳正在并行实现（2026-12-01）：CP1 用 AppKit+WKWebView，CP2 用 Kotlin WebView + USB Host；两者共用同一 web-dist 与合约。
+- Mac 后端现有能力可用；Android 当前只开放设备连接状态（`edl/adb/packageInstall=false`）。
+- 实验机核心 stock→root 已通过；会话回滚/原厂恢复已真机验收并回到 stock；恢复出厂后 debugmode 已消失。
+- 实验机 `0799FF23` 当前为原厂基线，保留给 Android EDL 只读 PoC（CP3）；日用机未动。

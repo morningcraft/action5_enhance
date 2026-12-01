@@ -1,12 +1,16 @@
 import { createServer } from "node:http";
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify } from "node:crypto";
-import { access, mkdtemp, readdir, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { parseArgs, isDeepStrictEqual } from "node:util";
 import { runPrepProcess, PrepProcessError, logRequestFailure } from "./prep-process.mjs";
+import {
+  CONTRACT_VERSION, capabilitiesFor, capabilitiesPayload, missingCapabilities,
+  platformName, routeEntry,
+} from "./contract.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { values } = parseArgs({ options: {
@@ -21,6 +25,10 @@ const { values } = parseArgs({ options: {
   images: { type: "string" },
   "native-host-fixture": { type: "boolean", default: false },
   "native-policy": { type: "string" },
+  "web-dist": { type: "string" },
+  platform: { type: "string" },
+  "capabilities-file": { type: "string" },
+  "diagnostics-dir": { type: "string" },
   label: { type: "string", default: "1.1.0-rc.1" },
   public: { type: "boolean", default: false },
   port: { type: "string", default: "0" },
@@ -41,6 +49,18 @@ const prepState = resolve(values["prep-state"] ?? process.env.A5_PREP_STATE_DIR 
 const prepImages = resolve(values.images ?? process.env.A5_IMAGES_DIR ??
   join(homedir(), "Library/Application Support/Action5 Workbench/Images"));
 const bundles = resolve(values.bundles);
+const platform = platformName(values.platform);
+const capabilityOverrides = values["capabilities-file"]
+  ? JSON.parse(await readFile(resolve(values["capabilities-file"]), "utf8"))
+  : {};
+const capabilities = capabilitiesFor(platform, capabilityOverrides);
+const webRoot = values["web-dist"] ? resolve(values["web-dist"]) : join(root, "workbench/web");
+let webDist = null;
+try {
+  const manifest = JSON.parse(await readFile(join(webRoot, "manifest.json"), "utf8"));
+  if (typeof manifest.web_dist_sha256 === "string") webDist = manifest.web_dist_sha256;
+} catch { /* A source tree without a built web-dist has no hash to report. */ }
+const diagnosticsDir = resolve(values["diagnostics-dir"] ?? join(prepState, "diagnostics"));
 let releaseKey = null, releasePem = null;
 const releaseSignature = join(bundles, "build.json.sig");
 let signedDefaults = false;
@@ -116,7 +136,7 @@ const assets = new Map(await Promise.all([
   ["/app.js", "app.js", "text/javascript"],
   ["/style.css", "style.css", "text/css"],
 ].map(async ([route, file, type]) => {
-  let data = await readFile(join(scripts, "web", file), "utf8");
+  let data = await readFile(join(webRoot, file), "utf8");
   if (route === "/") data = data.replace("WORKBENCH_SESSION", token).replace("WORKBENCH_BUILD_LABEL", values.label);
   return [route, { data, type }];
 })));
@@ -280,10 +300,33 @@ async function body(request, max) {
   return Buffer.concat(chunks);
 }
 
-async function readJson(request) {
+async function readJson(request, max = 16 * 1024) {
   if (request.headers["content-type"]?.split(";", 1)[0] !== "application/json")
     throw new Error("Expected JSON request");
-  return JSON.parse((await body(request, 16 * 1024)).toString("utf8"));
+  return JSON.parse((await body(request, max)).toString("utf8"));
+}
+
+async function saveDiagnostics(request) {
+  const report = await readJson(request, 1024 * 1024);
+  if (!report || typeof report !== "object" || Array.isArray(report))
+    throw new Error("Diagnostics report must be a JSON object");
+  await mkdir(diagnosticsDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const name = `action5-workbench-diagnostics-${stamp}.json`;
+  const file = join(diagnosticsDir, name);
+  await writeFile(file, JSON.stringify(report, null, 2), { mode: 0o600 });
+  return { ok: true, name, path: file };
+}
+
+function errorCodeFor(status, message) {
+  const text = String(message || "");
+  if (/Invalid loopback/.test(text)) return "invalid_loopback";
+  if (/Invalid Workbench session/.test(text)) return "invalid_session";
+  if (/Invalid path/.test(text)) return "invalid_path";
+  if (/route is unavailable|resource is unavailable/.test(text)) return "route_unavailable";
+  if (/另一个操作尚未完成/.test(text)) return "operation_busy";
+  if (status === 404) return "route_unavailable";
+  return "operation_failed";
 }
 
 async function importPackage(request) {
@@ -351,7 +394,9 @@ const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader("Referrer-Policy", "no-referrer");
-  function respond(code, result) {
+  function respond(code, result, errorCode) {
+    const payload = { ...result, contract_version: CONTRACT_VERSION };
+    if (code >= 400 && !payload.code) payload.code = errorCode || errorCodeFor(code, result?.error);
     if (code >= 400) {
       const sessionHeader = req.headers["x-a5-session"];
       void logRequestFailure({ stateDir: prepState, method: req.method,
@@ -361,7 +406,7 @@ const server = createServer(async (req, res) => {
         status: code, error: result }).catch(() => {});
     }
     res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify(result));
+    res.end(JSON.stringify(payload));
   }
   if (req.headers.host !== authority || (req.headers.origin && req.headers.origin !== `http://${authority}`))
     return respond(403, { error: "Invalid loopback request" });
@@ -384,14 +429,17 @@ const server = createServer(async (req, res) => {
   const action = route.slice("/api/".length);
   const prepareRoute = route.startsWith("/api/prepare");
   const prepareName = prepareRoute ? action.slice("prepare".length).replace(/^\//, "") : "";
-  const allowed = route.startsWith("/api/") && (
-    (req.method === "GET" && (action === "state" || action === "prepare" || action === "prepare/usb-state")) ||
-    (req.method === "POST" && (["plan", "apply", "import", "import-bundled", "engineering", "recover", "native-log", "shutdown"].includes(action) ||
-      (prepareRoute && ["identify", "unlock", "verify-boot", "repair", "restore", "reset", "route"].includes(prepareName) &&
-       route === "/api/prepare/" + prepareName))));
-  if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
-  const mutating = ["apply", "import", "import-bundled", "engineering", "recover"].includes(action) ||
-    (req.method === "POST" && prepareRoute && prepareName);
+  const entry = routeEntry(req.method, route);
+  if (!entry) return respond(404, { error: "This Workbench route is unavailable" });
+  const missing = missingCapabilities(entry, capabilities);
+  if (missing.length) {
+    return respond(404, { error: `This platform does not provide: ${missing.join(", ")}`,
+      code: "capability_unavailable", missing_capabilities: missing });
+  }
+  const mutating = entry.mutating === true;
+  if (action === "capabilities") {
+    return respond(200, capabilitiesPayload({ platform, appVersion: values.label, capabilities, webDist }));
+  }
   if (action === "shutdown") {
     if (writing) return respond(409, { error: "另一个操作尚未完成，暂时不能退出。" });
     respond(200, { ok: true, message: "工作台已退出。" });
@@ -406,6 +454,7 @@ const server = createServer(async (req, res) => {
     const result = action === "import" ? await importPackage(req) :
       action === "import-bundled" ? await importBundledOptional(req) :
       action === "apply" ? await applyPlan(await readJson(req)) :
+      action === "diagnostics" ? await saveDiagnostics(req) :
       action === "prepare" ? await prepBridge("status") :
       action === "prepare/usb-state" ? await prepBridge("usb-state") :
       prepareRoute ? await prepareAction(prepareName, await readJson(req)) :
