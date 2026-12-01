@@ -217,7 +217,15 @@ function renderPrepare() {
   const edlSerial = inventory.edl?.[0]?.serial || "";
   const targetSerial = stateInfo.serial || edlSerial;
   let summaryText, guidanceText;
-  if (rootReady()) {
+  const boot = prepare.boot_verification || stateInfo.boot_verification || {};
+  const bootStatus = boot.status;
+  const restorePending = !!prepare.restore_pending || !!stateInfo.restore_pending ||
+    /[/\\]restore-/.test(stateInfo.boot_session || prepare.boot_session || "");
+  const bootNeedsAttention = ["pending", "needs_replug", "failed"].includes(bootStatus);
+  if (restorePending) {
+    summaryText = bootStatus === "needs_replug" ? "恢复已写入，等待相机重新开机" : "恢复已写入，等待相机启动确认";
+    guidanceText = "请断开深刷线，让相机完全关机；改用普通 USB 数据线开机，并在相机 USB 菜单选择“仅充电”。然后点“重新检测启动状态”。";
+  } else if (rootReady()) {
     summaryText = "可以安装扩展包";
     guidanceText = "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。";
   } else if (usb.state === "edl-9008") {
@@ -282,7 +290,6 @@ function renderPrepare() {
   $("prepare-guard").textContent = extensions === true
     ? "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。"
     : "数据保护：" + (guard.message || (guard.status === "clear" ? "未检测到已安装扩展；默认仍不写 userdata。" : "状态未知；默认不写 userdata。"));
-  const boot = prepare.boot_verification || stateInfo.boot_verification || {};
   const bootWords = { pending: "等待启动验证（尚未完成）", ok: "启动验证通过", repaired: "已修复并通过启动验证", needs_replug: "需现场重插/唤醒后重新检测", failed: "启动验证失败；请保留回执并现场处理" };
   $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
   $("prepare-boot").dataset.status = boot.status || "";
@@ -316,12 +323,15 @@ function renderPrepare() {
   $("prepare-userdata-confirm").disabled = busy || !include.checked;
   $("prepare-refresh").disabled = busy;
   $("prepare-identify").disabled = busy || inventory.mode === "multiple";
-  $("prepare-unlock").disabled = busy || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !!prepareWarning || !(materials.ready_for_default ?? materials.ready) || !targetSerial || (include.checked && $("prepare-userdata-confirm").value !== targetSerial);
+  $("prepare-unlock").disabled = busy || restorePending || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !!prepareWarning || !(materials.ready_for_default ?? materials.ready) || !targetSerial || (include.checked && $("prepare-userdata-confirm").value !== targetSerial);
   $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(boot.status);
   $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
-  $("prepare-restore").disabled = busy || !prepare.restore?.available;
-  $("prepare-reset").disabled = busy;
+  $("prepare-restore").disabled = busy || restorePending || !prepare.restore?.available;
+  $("prepare-reset").disabled = busy || restorePending;
+  $("prepare-restore-mode").disabled = busy || restorePending;
+  $("prepare-original-manifest").disabled = busy || restorePending;
   const restoreUserdata = $("prepare-restore-userdata");
+  restoreUserdata.disabled = busy || restorePending;
   $("prepare-restore-userdata-confirm-label").hidden = !restoreUserdata.checked;
   $("prepare-restore-userdata-confirm").disabled = busy || !restoreUserdata.checked;
   refreshConnection();
@@ -388,7 +398,7 @@ async function prepareOperation(action, values, notice) {
       }
     }
     clearRawError();
-    if (action === "restore" && result.plan) message("恢复计划已生成，核对后再确认写入。");
+    if (action === "restore" && result.plan) message("恢复预览已生成；只有确认预览后才会写入。");
     else if (action === "verify-boot" || action === "repair") {
       const boot = result.boot_verification || {};
       message(boot.status === "ok" ? "启动验证通过。" : boot.status === "repaired" ? "原厂启动已修复并通过验证。" : boot.message || "启动尚未验证，请查看设备准备状态。", !result.complete);
@@ -417,9 +427,9 @@ function renderRestorePlan(plan) {
   holder.replaceChildren();
   if (!plan) { holder.hidden = true; $("prepare-restore-confirm").hidden = true; return; }
   const entries = Object.entries(plan.entries || {});
-  holder.append(make("strong", {}, `恢复计划：${plan.mode === "stock" ? "原厂恢复" : "会话回滚"}`));
-  if (plan.session) holder.append(make("div", {}, "会话：" + plan.session));
-  holder.append(make("div", {}, "计划 SHA-256：" + plan.plan_sha256));
+  holder.append(make("strong", {}, `将恢复：${/stock/i.test(plan.mode || "") ? "原始材料分区" : "本次准备前的 ABL/devinfo"}`));
+  if (plan.session) holder.append(make("div", {}, "来源：" + plan.session));
+  holder.append(make("div", {}, "预览校验 SHA-256：" + plan.plan_sha256));
   const list = make("ul");
   for (const [name, entry] of entries) list.append(make("li", {}, `${name} · ${entry.sha256 || "无哈希"}`));
   holder.append(list);

@@ -67,7 +67,7 @@ try {
     await page.locator("#prepare-restore-userdata").uncheck();
     await page.locator("#prepare-restore").click();
     await page.locator("#prepare-restore-plan").waitFor({ state: "visible" });
-    assert.match(await page.locator("#prepare-restore-plan").innerText(), /计划 SHA-256/);
+    assert.match(await page.locator("#prepare-restore-plan").innerText(), /预览校验 SHA-256/);
     if (process.env.A5_EDL_SCREENSHOTS) await page.screenshot({ path: join(process.env.A5_EDL_SCREENSHOTS, "edl-restore-plan.png"), fullPage: true });
     const planSha = (await page.locator("#prepare-restore-plan").innerText()).match(/[a-f0-9]{64}/)?.[0];
     assert.ok(planSha);

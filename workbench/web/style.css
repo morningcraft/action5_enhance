@@ -1080,3 +1080,10 @@ main { padding-block: 34px 28px; }
 body[data-mode="extensions"] .hero { display: none; }
 body[data-mode="extensions"] main { padding-top: 22px; }
 body[data-mode="extensions"] .mode-tabs { margin-top: 0; }
+
+.restore-help {
+  margin: -2px 24px 14px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

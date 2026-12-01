@@ -433,6 +433,8 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
     payload['data_guard'] = guard
     payload['extensions_installed'] = guard['extensions_installed']
     payload['boot_verification'] = boot_result(state)
+    payload['boot_session'] = state.get('boot_session')
+    payload['restore_pending'] = state.get('restore_pending')
     payload['usb_state'] = usb_state.status(profile=profile, serial=state.get('serial'),
                                            inventory=inventory, adb_text=adb_inventory)
     latest = latest_session(sessions_root(root))

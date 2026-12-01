@@ -132,22 +132,23 @@
               <div class="advanced-body">
                 <section class="restore-flow" aria-labelledby="restore-title">
                   <header class="restore-head">
-                    <div><p class="panel-kicker">安全网</p><h3 id="restore-title">恢复 / 回滚</h3></div>
-                    <p>会话回滚只恢复本次备份；“原厂恢复”需要本机原始材料清单。</p>
+                    <div><p class="panel-kicker">恢复</p><h3 id="restore-title">恢复原厂或回滚本次准备</h3></div>
+                    <p>“回滚本次准备”会恢复本次准备前的 ABL/devinfo，并保留 userdata；只有需要原始分区时才用“原厂恢复”。</p>
                   </header>
                   <div class="restore-controls">
                     <label for="prepare-restore-mode">恢复类型
-                      <select id="prepare-restore-mode"><option value="session">会话回滚</option><option value="stock">原厂恢复</option></select>
+                      <select id="prepare-restore-mode"><option value="session">回滚本次准备（推荐）</option><option value="stock">用原始材料恢复</option></select>
                     </label>
                     <label id="prepare-original-manifest-label" hidden for="prepare-original-manifest">原始材料清单路径 <input id="prepare-original-manifest" type="text" autocomplete="off" spellcheck="false" placeholder="/本机/原始材料/manifest.json"></label>
                     <label class="prepare-option" for="prepare-restore-userdata"><input id="prepare-restore-userdata" type="checkbox"> 恢复 userdata 备份</label>
                     <label id="prepare-restore-userdata-confirm-label" class="prepare-option" hidden for="prepare-restore-userdata-confirm">再次输入本机序列号才允许恢复 userdata <input id="prepare-restore-userdata-confirm" autocomplete="off" spellcheck="false"></label>
                   </div>
                   <div class="actions">
-                    <button id="prepare-restore" type="button" disabled>生成恢复计划（不写入）</button>
-                    <button id="prepare-restore-confirm" class="danger" type="button" hidden>确认执行恢复</button>
+                    <button id="prepare-restore" type="button" disabled>预览恢复内容（不会写入）</button>
+                    <button id="prepare-restore-confirm" class="danger" type="button" hidden>写入并恢复这 3 个分区</button>
                   </div>
                   <div id="prepare-restore-plan" class="restore-plan" hidden aria-live="polite"></div>
+                  <p class="restore-help">“预览恢复内容”只读取并列出将恢复的 ABL/devinfo 和校验值，不会写入；确认预览后才执行写入。</p>
                 </section>
                 <div class="advanced-row">
                   <button id="prepare-repair" type="button" disabled>修复原厂启动</button>
