@@ -54,6 +54,7 @@ class WorkbenchServer(
     private val edlWrite: EdlWriteRunner? = null,
     private val adbVerify: AdbVerifyRunner? = null,
     private val packages: PackageApi? = null,
+    private val displayWake: (() -> JsonValue)? = null,
     private val onShutdownRequested: () -> Unit,
 ) {
     /**
@@ -260,6 +261,7 @@ class WorkbenchServer(
             "/api/import-bundled" -> importBundledReply(request)
             "/api/engineering" -> engineeringReply(request)
             "/api/recover" -> recoverReply(request)
+            "/api/display/wake" -> displayWakeReply()
             "/api/diagnostics" -> diagnosticsReply(request)
             "/api/shutdown" -> HttpReply(
                 status = 200,
@@ -812,6 +814,17 @@ class WorkbenchServer(
         val id = stringField(body, "id")
         val service = requirePackages()
         return packageReply { service.importBundled(id) }
+    }
+
+    /** `POST /api/display/wake`: fixed-command software wake before a plan/apply. */
+    private fun displayWakeReply(): HttpReply {
+        val runner = displayWake
+            ?: throw HttpError(
+                404,
+                "capability_unavailable",
+                "此构建未提供显示唤醒（APK 资产/代码缺失）。",
+            )
+        return packageReply { withAdbOperation { runner.invoke() } }
     }
 
     private fun diagnosticsReply(request: HttpRequest): HttpReply {

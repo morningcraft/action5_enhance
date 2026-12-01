@@ -76,6 +76,12 @@ object WorkbenchContract {
         ContractRoute("POST", "/api/import-bundled", listOf("packageImport")),
         ContractRoute("POST", "/api/engineering", listOf("packageInstall")),
         ContractRoute("POST", "/api/recover", listOf("packageInstall")),
+        // Android-only CP5B route: software display wake (writes the AOD control
+        // nodes and raises both panel backlights to max) before a package
+        // transaction when the camera is in AOD.  `workbench/contract.json` does
+        // not list it yet; the contract drift test treats it as a documented
+        // pending row like /api/adb/verify was in CP5A.
+        ContractRoute("POST", "/api/display/wake", listOf("packageInstall")),
         ContractRoute("POST", "/api/native-log", listOf("nativeExtension")),
         ContractRoute("POST", "/api/diagnostics", listOf("diagnosticsExport")),
         ContractRoute("POST", "/api/shutdown", listOf("shutdown")),

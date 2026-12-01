@@ -129,6 +129,8 @@ class MainActivity : Activity() {
                     Log.e(TAG, "CP5B 扩展包服务初始化失败；包管理路由将返回可读错误", error)
                 }
                 .getOrNull(),
+            // CP5B: software display wake for the camera AOD safety gate.
+            displayWake = AndroidDisplayWake(this, usbMonitor),
         ) {
             runOnUiThread { finishAffinity() }
         }

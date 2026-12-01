@@ -67,6 +67,7 @@ class WorkbenchServerTest {
         edlWrite: EdlWriteRunner? = null,
         adbVerify: AdbVerifyRunner? = null,
         packages: PackageApi? = null,
+        displayWake: (() -> JsonValue)? = null,
     ): Started {
         server?.stop()
         shutdownCount = 0
@@ -90,6 +91,7 @@ class WorkbenchServerTest {
             edlWrite = edlWrite,
             adbVerify = adbVerify,
             packages = packages,
+            displayWake = displayWake,
         ) {
             shutdownCount += 1
         }
@@ -677,6 +679,35 @@ class WorkbenchServerTest {
             body = """{"enabled":"yes"}""",
         )
         assertEquals(400, badEngineering.status)
+    }
+
+    @Test
+    fun `display wake route reports before and after aod state`() {
+        val started = start(
+            displayWake = {
+                jsonObject(
+                    linkedMapOf(
+                        "ok" to true,
+                        "action" to "display-wake",
+                        "before" to "primary=AOD_Status :ON",
+                        "after" to "primary=AOD_Status :OFF",
+                    ),
+                )
+            },
+        )
+        val reply = call(started.port, "POST", "/api/display/wake", started.token, body = "{}")
+        assertEquals(200, reply.status)
+        val json = JSON(reply.body)
+        assertTrue(json.get("ok").asBoolean)
+        assertTrue(json.get("after").asString.contains("OFF"))
+    }
+
+    @Test
+    fun `display wake reports unavailable when not wired`() {
+        val started = start()
+        val reply = call(started.port, "POST", "/api/display/wake", started.token, body = "{}")
+        assertEquals(404, reply.status)
+        assertEquals("capability_unavailable", JSON(reply.body).get("code").asString)
     }
 
     @Test

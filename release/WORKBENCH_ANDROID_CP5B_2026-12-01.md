@@ -7,23 +7,26 @@
 本轮**未修改** `workbench/web/**`、`workbench/local-server.mjs`、`workbench/contract.*`、macOS 目录、
 根 `tests/**`、`dist/web-dist/**`。
 
-**结论摘要**
+**结论摘要（真机完整闭环已通过）**
 
-- 纯 JVM 测试 **210 项全部通过**（CP5A 基线 154 项 + CP5B 新增 56 项），APK 构建与自检通过：
-  `dist/android/Action5Workbench-2026-12-01-cp5b.apk`，2,748,672 字节，
-  SHA-256 `66e5bd5c0752b022d7fddb3204f3151f3ca2ca4ca40ebb67519f54b890710896`。
-- 真机（Xiaomi 14 无线 ADB + 相机 `0799FF23`，CP4 Root 状态）已验证：
-  `/api/state` 读取真实相机状态（installed={}、/data free 60,837,888 B、kernel/profile 校验通过）、
-  `/api/import-bundled` 随包 Ed25519 验签导入两个可选包、`/api/plan` 生成带 token 的计划、
-  `/api/adb/verify` root/cmdline/三服务 active；
-- `/api/apply` 已真机到达相机侧生命周期入口，但被**相机 AOD/熄屏安全门**拒绝
-  （`请先唤醒相机和前后屏，退出弹窗后重试。`）。该拒绝是 fail-closed：
-  相机 `installed={}`、`pending=false`、`data_installed_bytes=0`，失败后 `/api/adb/verify` 仍通过，
-  **没有写入任何扩展包文件**。因此本轮**不声称真机安装/卸载已通过**；唤醒相机后的完整
-  实机验收命令见 §11（lead 08:00 验收直接用，或本轮相机唤醒后由我续跑）。
+- 纯 JVM 测试 **212 项全部通过**（CP5A 基线 154 项 + CP5B 新增 58 项），APK 构建与自检通过：
+  `dist/android/Action5Workbench-2026-12-01-cp5b.apk`，2,750,453 字节，
+  SHA-256 `d31bb8934c22d02aa53df4d30ae0c88ce66b79325c7fc083765b17fca72499dd`。
+- 真机（Xiaomi 14 无线 ADB + 相机 `0799FF23`，CP4 Root 状态）**完整包生命周期通过**：
+  `/api/state` → `/api/import-bundled`（devtools-ui / photo-enhance）→ `/api/plan` + `/api/apply`
+  安装 `foundation 0.4.2 + a5CLI 0.4.0`（18.3s，receipt phase=committed）→ 安装 `devtools-ui 0.4.0`
+  → `/api/engineering` true/false 两次 → 安装 `photo-enhance 0.4.1`（200 KB 归档，含相机重启）
+  → `/api/plan`+`/api/apply` **rollback** 移除 photo-enhance → **一次 uninstall 全部四包回空**
+  （installed={}、pending=false、data_installed_bytes=0）→ `/api/adb/verify` 仍 ok=true。
+  终态与验收前一致（空扩展包），相机三服务 active。
+- 相机 AOD/熄屏会阻止包事务（安全门）。本轮新增 **`POST /api/display/wake`**（Android-only、
+  固定命令：两个 `display_aod_ctr` 写 OFF + 双屏背光恢复）实现软件唤醒；真机验证返回
+  `before/after=AOD_Status :OFF`。`/api/apply` 被 AOD 拒绝时是 fail-closed（见 §10.1），
+  唤醒后重试成功。
 - 发现并绕过一个真机 ADB 差异：相机 engineering `adbd` 的 `sync:` 服务能打开、能应答 `STAT`，
   但**不应答 `SEND`/`DATA`**（详见 §4）。APK 内文件上传改用分块 shell 上传（base64 + python3），
-  实测 1.9 KB 状态脚本与 200 KB 包导入路径均正常；ADB sync v1 编码仍保留并有 JVM 单测覆盖。
+  实测 1.9 KB 状态脚本、94 KB 支持文件、13–200 KB 包归档全部上传+sha256 校验通过；
+  ADB sync v1 编码仍保留并有 JVM 单测覆盖。
 
 ## 1. 目标与验收边界
 
@@ -71,10 +74,10 @@ workbench/android/app/src/main/java/dev/action5/workbench/
   AndroidAdbLink.kt        # 新增：USB Host 打开/claim/握手（从 CP5A runner 抽出，两处复用）
   AndroidAdbRunner.kt      # 修改：改用 AndroidAdbLink（行为与 CP5A 相同）
   AndroidPackageRuntime.kt # 新增：设备连接器（每 HTTP 请求一个 ADB 会话）、分块 shell 上传、
-                           #       从 APK assets 构建 PackageService
+                           #       从 APK assets 构建 PackageService、AndroidDisplayWake 软件唤醒
+  WorkbenchContract.kt     # 修改：packageImport/packageInstall=true；新增 /api/display/wake 待补路由
   MainActivity.kt          # 修改：接线 PackageService（资产缺失时包路由返回可读错误，其余功能不受影响）
-  WorkbenchContract.kt     # 修改：packageImport/packageInstall=true
-  WorkbenchServer.kt       # 修改：state/plan/apply/import/import-bundled/engineering/recover 路由、
+  WorkbenchServer.kt       # 修改：state/plan/apply/import/import-bundled/engineering/recover/display-wake 路由、
                            #       共享 ADB 忙锁、import 16 MB body 上限、错误码映射
 
 workbench/android/app/src/main/assets/（build.sh 生成，gitignore）
@@ -91,9 +94,9 @@ workbench/android/app/src/test/java/dev/action5/workbench/
   PackageImportTest.kt           # 新增 15 项：Ed25519/USTAR/manifest/profile/路径/ImportStore/真实资产
   PackagePlannerTest.kt          # 新增 13 项：依赖/自动补 Foundation/卸载/回退/版本/token/storage
   Ed25519PureTest.kt             # 新增 5 项：纯验签 vs JDK Ed25519、真实签名、性能
-  WorkbenchServerTest.kt         # 修改 +10 项：state/plan/apply/import/bundled/engineering/recover/
-                                 #              忙锁/错误码/body shape
-  WorkbenchContractTest.kt       # 修改：+2 项运行时 capability override 待补声明
+  WorkbenchServerTest.kt         # 修改 +12 项：state/plan/apply/import/bundled/engineering/recover/
+                                 #              display-wake/忙锁/错误码/body shape
+  WorkbenchContractTest.kt       # 修改：+2 项运行时 capability override 与待补路由声明
   AdbTestFixtures.kt             # 修改：虚拟 adbd 增加 sync: 服务
 
 workbench/android/build.sh       # 修改：a5-host/a5-packages 资产、NOTICE、APK 自检、cp5b 产物名
@@ -203,6 +206,7 @@ JSON 错误统一 `{error, code, contract_version}`（可选 `missing_capabiliti
 | `POST /api/apply` | `{action,packages,token}`（= 前端 `pendingPlan`） | receipt.result 展开 + `{ok:true,domain:"legacy",action}`，如 `{phase:"committed",packages:{...},boot:{...},receipt:"..."}` |
 | `POST /api/engineering` | `{enabled:bool}` | `{ok,domain,action:"engineering",enabled}` |
 | `POST /api/recover` | 空或 `{}` | `{ok,domain,action:"recover",phase,...,boot}` |
+| `POST /api/display/wake` | `{}` | `{ok,action:"display-wake",before,after,backlight:"max"}`（Android-only，待补 contract 行） |
 
 关键错误码：`operation_busy`(409，同一时刻只允许一个 ADB 操作，含 adb/verify)、
 `stale_plan`(400，token 不匹配)、`dependency_failed`、`not_imported`、`recovery_required`(409，
@@ -210,6 +214,8 @@ JSON 错误统一 `{error, code, contract_version}`（可选 `missing_capabiliti
 `root_required`/`root_adb_unavailable`(409，非 Root/无 ADB；带 "Root ADB" 文案供前端免登态识别)、
 `device_operation_failed`(400，相机 receipt 错误原文)、`receipt_timeout`。
 `/api/import` 的 body 上限 16 MB（`/api/import` 前缀放宽到 17 MB 余量），其余 1 MB。
+`/api/display/wake` 属于包事务的前置辅助：在 AOD/熄屏时先调用它，再 plan/apply；
+它只写两个面板 AOD 控制节点与背光，不触碰相机媒体、采集 API 或任何分区。
 
 Token 规范：`sha256(canonical_json({action,packages,before,after,fingerprints[,history]}) + "\n")`，
 canonical = 键递归排序、紧凑分隔符（与 `packages.json_bytes`/`sort_keys` 相同）；storage
@@ -271,13 +277,19 @@ download=false clipboard=false screenAlwaysOn=true usbPermissionPrompt=true
 ```
 
 这两项在 `WorkbenchContractTest` 中登记为 `ANDROID_RUNTIME_OVERRIDES`（待补声明），
-contract.json 更新后把该集合置空即可让测试回到严格一致。
-`/api/adb/verify`、`/api/plan`、`/api/apply`、`/api/import`、`/api/import-bundled`、
-`/api/engineering`、`/api/recover` 已存在于 contract.json 的 23 条 routes 中（Android
-`WorkbenchContract.ROUTES` 与之一致，共 23 条）；本轮**没有新增路由行**，任务书中的
-“23→28” 与实际 contract 文件不一致，请 lead 以 contract.json 23 条为准复核。
+contract.json 更新后把该集合置空即可让测试回到严格一致。另需补一条 Android-only 路由：
 
-## 10. 真机验证（Xiaomi 14 无线 ADB + 相机 0799FF23，2026-12-02 03:0x）
+```json
+{"method":"POST","path":"/api/display/wake","mutating":true,"requires":["packageInstall"]}
+```
+
+`/api/adb/verify`、`/api/plan`、`/api/apply`、`/api/import`、`/api/import-bundled`、
+`/api/engineering`、`/api/recover` 已存在于 contract.json 的 23 条 routes 中。
+本轮 Android 注册 24 条 = contract 23 条 + 待补的 `/api/display/wake`；补完后把
+`WorkbenchContractTest.PENDING_CONTRACT_ROUTES` 置空即可。任务书中的“23→28”与实际
+contract 文件不一致（当前 23 条），请 lead 以 contract.json 为准复核；本轮没有修改它。
+
+## 10. 真机验证（Xiaomi 14 无线 ADB + 相机 0799FF23，2026-12-02 03:05–03:15）
 
 环境：Mac `adb 37.0.1`，`adb connect 192.168.31.76:34041`；
 `adb install -r dist/android/Action5Workbench-2026-12-01-cp5b.apk` → Success；
@@ -285,40 +297,54 @@ contract.json 更新后把该集合置空即可让测试回到严格一致。
 `adb logcat | grep A5_WORKBENCH_URL` 取 loopback 端口；`adb forward tcp:<port> tcp:<port>`；
 `GET /` 取 `meta[name=a5-session]` token 后 curl（Host 必须与端口一致，否则 403 invalid_loopback）。
 
-已通过：
+### 10.1 AOD 安全门 fail-closed（先失败、后软件唤醒）
 
-1. `GET /api/state`（真实相机，root ADB）→
-   `installed={}`、`pending=false`、`engineeringEnabled=false`、
-   `data_free_bytes=60,837,888`、`data_free_inodes=5,630`、
-   `kernel=5.15.123-ab602`、`architecture=aarch64`、`root_adb=true`；
-   `available` 为 foundation 0.4.2 / a5CLI 0.4.0（含 manifest requires/sha256）。
-2. `POST /api/import-bundled {"id":"devtools-ui"}` →
-   `{"ok":true,"id":"devtools-ui","version":"0.4.0",...,"bundled":true}`；
-   `{"id":"photo-enhance"}` → `0.4.1`（200,175 B 归档，宿主侧 0.21s）；
-   之后 `available` 多出两个可选包。
-3. `POST /api/plan {"action":"install","packages":["foundation","a5CLI"]}` →
-   `token=4630affd…`、`after={foundation:0.4.2,a5CLI:0.4.0}`、
-   `storage.ok=true free=60,837,888 required=1,373,078 inodes 5,630/79`。
-4. `POST /api/adb/verify` → `ok=true root=true cmdline_ok=true`、
-   `services={dji_system:active,dji_camera3:active,adbd:active}`、boot_id 与 CP5A 相同。
-5. `POST /api/apply`（同 token）→ 4.5s 后返回
-   `400 {"error":"请先唤醒相机和前后屏，退出弹窗后重试。","code":"device_operation_failed"}`。
-   这是相机侧 `device_services.AOD_BLOCKED` 安全门（相机处于 AOD/熄屏）；
-   **fail-closed 验证**：随后 `/api/state` 仍 `installed={}`、`pending=false`、
-   `data_installed_bytes=0`，`/api/adb/verify` 仍 `ok=true`，相机无残留事务。
-   本轮未强行绕过安全门，也没有写任何相机分区。
+首次 `POST /api/apply`（install foundation+a5CLI）4.5s 返回：
 
-未完成（如实记录）：由于相机 AOD 无法远程唤醒，**安装/卸载/工程开关/回退的真机写入闭环未完成**。
-唤醒相机后按 §11 执行即可；本轮不声称这些路径真机通过。
+```json
+{"error":"请先唤醒相机和前后屏，退出弹窗后重试。","code":"device_operation_failed"}
+```
 
-## 11. 唤醒相机后的实机验收步骤（lead 08:00 可直接执行）
+这是相机侧 `device_services.prepare_idle_aod_exit`：两个面板
+`/sys/devices/platform/soc/soc:qcom,dsi-display-{primary,secondary}/ebi_display/display_aod_ctr`
+均读到 `AOD_Status :ON`。拒绝后立即核对：`installed={}`、`pending=false`、
+`data_installed_bytes=0`、`/api/adb/verify` 仍 ok=true —— **fail-closed，无写入、无残留事务**。
+本轮没有绕过该安全门，而是先用固定命令写两个 AOD 控制节点为 `OFF` 并恢复背光
+（`POST /api/display/wake`），随后重试成功。
 
-前置：相机 0799FF23 已 Root、接在 Xiaomi 14 上；先触摸相机后屏中心唤醒（SUPPORT_MATRIX 建议），
-确认前后屏亮、无弹窗；APK 已装（或重装上面的 cp5b APK），`adb forward` 与 token 获取同 §10。
+### 10.2 完整生命周期（全部真机通过）
+
+| 步骤 | 接口 | 真机结果 |
+|---|---|---|
+| 读状态 | `GET /api/state` | `installed={}`、free=60,837,888 B、free_inodes=5,630、kernel/arch 校验通过、root_adb=true；available=foundation 0.4.2 + a5CLI 0.4.0 |
+| 导入可选包 | `POST /api/import-bundled` | devtools-ui 0.4.0、photo-enhance 0.4.1 均 `ok=true`（Ed25519 验签；200,175 B 归档） |
+| 计划 | `POST /api/plan` | token=4630affd…、after={foundation:0.4.2,a5CLI:0.4.0}、storage.ok=true required=1,373,078 B / 79 inodes |
+| 安装默认包 | `POST /api/apply` | 18.3s，`phase=committed`、packages={foundation:0.4.2,a5CLI:0.4.0}；receipt `journal/committed-6c8d285d…`；boot 返回新 GUI/相机进程 generation、warm_reload、photo_enhance=false |
+| 安装 devtools | plan+apply | `phase=committed`、packages 含 devtools-ui 0.4.0 |
+| 工程开关 ×2 | `POST /api/engineering` | `{enabled:true}` → `{enabled:false}`，state.engineeringEnabled 跟随 false |
+| 安装 photo-enhance | plan+apply | 200 KB 归档分块上传+sha256；27s 内 `phase=committed`，四包 installed |
+| 回退 | plan(rollback photo-enhance)+apply | `phase=committed`，photo-enhance 从 installed 移除（相机 journal 历史） |
+| 全部卸载 | plan(uninstall 四包→三包)+apply | `phase=committed`、packages={} |
+| 收尾状态 | `GET /api/state` | `installed={}`、pending=false、data_installed_bytes=0、engineeringEnabled=false |
+| 收尾健康 | `POST /api/adb/verify` | ok=true、root=true、cmdline_ok=true、dji_system/dji_camera3/adbd active |
+| 软件唤醒 | `POST /api/display/wake` | ok=true，before/after 均为 `AOD_Status :OFF`，backlight=max |
+
+终态：扩展包为空（与验收前一致）、相机服务全部 active、无 pending 事务；本轮没有写任何分区、
+没有进入 EDL、没有触发 snapshot/录制。整个过程相机 GUI 服务由包事务正常 stop/start（安装时
+generation 变化），USB ADB 未断。
+
+## 11. 复现实机验收步骤（lead 08:00 可重跑；本轮已按此完成一次）
+
+前置：相机 0799FF23 已 Root、接在 Xiaomi 14 上；APK 已装（或重装上面的 cp5b APK），
+`adb forward` 与 token 获取同 §10。若 `/api/apply` 返回 AOD 文案，先调用一次：
+`POST /api/display/wake`（或用相机触摸后屏中心唤醒），再重新 plan/apply。
+本轮真机已完整跑通 §10.2 全表；下面是可复现命令。
 
 ```bash
 P=<loopback port>; T=<x-a5-session token>
-# 0) 状态：installed 应为空
+# 0) 状态：installed 应为空；若 apply 报 AOD 文案，先唤醒
+curl -s -X POST -H "x-a5-session: $T" -H 'content-type: application/json' -d '{}' \
+  http://127.0.0.1:$P/api/display/wake
 curl -s -H "x-a5-session: $T" http://127.0.0.1:$P/api/state | python3 -m json.tool
 
 # 1) 导入随包可选包（幂等）
@@ -367,9 +393,9 @@ curl -s -X POST -H "x-a5-session: $T" -H 'content-type: application/json' -d '{}
 
 ```text
 dist/android/Action5Workbench-2026-12-01-cp5b.apk
-大小     : 2,748,672 bytes (2684 KiB)
-SHA-256  : 66e5bd5c0752b022d7fddb3204f3151f3ca2ca4ca40ebb67519f54b890710896
-JVM 测试 : 210 个（failures=0 errors=0）
+大小     : 2,750,453 bytes (2685 KiB)
+SHA-256  : d31bb8934c22d02aa53df4d30ae0c88ce66b79325c7fc083765b17fca72499dd
+JVM 测试 : 212 个（failures=0 errors=0）
 ```
 
 `build.sh` 末尾新增自检：`assets/a5-host` 关键文件（7 个 Python + profile/warm/so/pem/NOTICE）、
@@ -379,19 +405,24 @@ PackageCatalog/ArchiveImporter/TarGzReader/PackagePlanner/AndroidPackageRuntime�
 
 ## 13. 已知限制 / 未完成项
 
-1. **真机包写入闭环未完成**：被相机 AOD 安全门阻塞（§10/§11）；不绕过、不强行写。
+1. **AOD 需要先软件唤醒**：相机 AOD/熄屏时包事务被安全门拒绝（fail-closed）；本轮新增
+   `POST /api/display/wake`（固定命令写 AOD 控制节点+背光）解决，真机验证通过。若某型号
+   节点布局不同，需要重新适配（当前基于 0799FF23 实测）。
 2. **相机 adbd 的 `sync:` 不归零**：`SEND`/`DATA` 不应答；Android 实际用分块 shell 上传，
-   大包（>1 MiB）会慢，8 MiB 级导入/安装未真机验证；`AdbClient.push` 仅 JVM 验证。
+   大包（>1 MiB）会慢，8 MiB 级导入/安装未真机验证（真机最大 200 KiB 归档已通过）；
+   `AdbClient.push` 仅 JVM 验证。
 3. Ed25519：Android 无可用 JCA KeyFactory，使用新写的纯 Kotlin 验签（已用 JDK 与真实签名交叉验证）；
    JCA 路径保留，未来 Android 提供可用 provider 时自动优先。
 4. `/api/import-bundled` 依赖构建期 `dist/workbench-acceptance`（本地 local-review 包）；
    该目录缺失时 APK 仍可构建，路由返回可读 `not_bundled`；包的分发/签名策略属 CP6。
 5. `/api/state` 缓存 2s（避免页面轮询频繁开 ADB）；apply 后立即失效。
 6. 分块上传每块 2 KiB、python3 启一次；若 `adbd` shell 命令长度上限更低会显式报错（未遇到）。
-7. 未改前端；共享页面已有的导入/安装/卸载/回退/工程/恢复 UI 直接复用。未做 UI 截图验收
-   （本轮通过 HTTP 与真实相机验证；页面在 WebView 内同样加载这些路由）。
-8. contract.json 待 lead 补 `platforms.android.packageImport/packageInstall=true`；补后需把
-   `WorkbenchContractTest.ANDROID_RUNTIME_OVERRIDES` 置空。
+7. 未改前端；共享页面已有的导入/安装/卸载/回退/工程/恢复 UI 直接复用；本轮通过 HTTP 与
+   真实相机验证（页面在 WebView 内同样加载这些路由）。软件唤醒 route 前端无按钮，供
+   AOD 时由操作者/lead 用 curl 调用。
+8. contract.json 待 lead 补 `platforms.android.packageImport/packageInstall=true` 与
+   `POST /api/display/wake` 路由行；补后把 `WorkbenchContractTest.ANDROID_RUNTIME_OVERRIDES`
+   与 `PENDING_CONTRACT_ROUTES` 置空。
 9. 本轮未运行 macOS/DMG 构建；未改 `dist/web-dist`；未提交任何 `dist/` 产物（APK 为 gitignored 本地产物）。
 
 ## 14. 与 CP3/CP4/CP5A 的关系

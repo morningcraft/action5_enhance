@@ -17,10 +17,11 @@ import java.io.File
  * Three Android runtime overrides are explicitly allowed because the shared
  * JSON is lead-maintained and still carries the *platform default* for the
  * capabilities this build implements natively (`edlRead`, `edlWrite`, `adb`).
- * `POST /api/adb/verify` is the one Android-only route that is not in
+ * `POST /api/display/wake` is the one Android-only route that is not in
  * `contract.json` yet; it is listed in [PENDING_CONTRACT_ROUTES] so the test
  * keeps guarding everything else and starts passing unchanged once the shared
- * file is updated.
+ * file is updated.  The exact row lead must add is
+ * `{"method":"POST","path":"/api/display/wake","mutating":true,"requires":["packageInstall"]}`.
  */
 class WorkbenchContractTest {
 
@@ -53,7 +54,9 @@ class WorkbenchContractTest {
          * plus `"adb": true` in `platforms.android`.  Once that lands this map
          * becomes empty (the test then compares the route table exactly).
          */
-        val PENDING_CONTRACT_ROUTES: Map<String, List<String>> = emptyMap()
+        val PENDING_CONTRACT_ROUTES: Map<String, List<String>> = mapOf(
+            "POST /api/display/wake" to listOf("packageInstall"),
+        )
     }
 
     @Test
@@ -117,8 +120,8 @@ class WorkbenchContractTest {
             assertEquals("待补路由 $key 的 requires 与文档不一致", pending, registered[key]!!.requires)
         }
         assertEquals(
-            "Android 路由数 = contract.json 路由",
-            contractRoutes.size,
+            "Android 路由数 = contract.json 路由 + 已登记的待补路由",
+            contractRoutes.size + PENDING_CONTRACT_ROUTES.size,
             registered.size,
         )
     }
@@ -129,7 +132,10 @@ class WorkbenchContractTest {
         // lead updates `workbench/contract.json` platforms.android to
         // packageImport/packageInstall = true and then this set becomes empty.
         assertEquals(setOf("packageImport", "packageInstall"), ANDROID_RUNTIME_OVERRIDES)
-        assertTrue(PENDING_CONTRACT_ROUTES.isEmpty())
+        assertEquals(
+            mapOf("POST /api/display/wake" to listOf("packageInstall")),
+            PENDING_CONTRACT_ROUTES,
+        )
     }
 
     @Test

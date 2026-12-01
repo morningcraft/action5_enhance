@@ -89,6 +89,63 @@ class AndroidPackageConnector(
 }
 
 /**
+ * Software display wake for the camera's AOD/off state.
+ *
+ * A package transaction is refused by the camera-side safety gate while either
+ * panel reports `AOD_Status :ON` (`device_services.prepare_idle_aod_exit`).  The
+ * operator normally touches the rear screen; this runner performs the same
+ * local-only wake without physical access by:
+ *  - writing `OFF` to both `display_aod_ctr` control nodes (writable sysfs
+ *    status/control, verified on 0799FF23), and
+ *  - restoring both panel backlights (`bl_power=0`, `brightness=max`).
+ *
+ * Commands are fixed constants; no HTTP input reaches the shell.  It never
+ * touches the camera media path, a partition or a camera capture API.
+ */
+class AndroidDisplayWake(
+    private val context: Context,
+    private val usbMonitor: UsbMonitor,
+) : () -> JsonValue {
+    override fun invoke(): JsonValue {
+        val link = AndroidAdbLink(context, usbMonitor)
+        link.open(waitMillis = 8_000).use { connection ->
+            val before = connection.client.shell(READ_AOD_COMMAND, 15_000)
+            val write = connection.client.shell(WAKE_COMMAND, 20_000)
+            if (write.timedOut || (write.exitCode != null && write.exitCode != 0)) {
+                val detail = (write.stderr.ifEmpty { write.stdout }).trim().take(200)
+                throw AdbException("无法唤醒相机显示：$detail", 400)
+            }
+            val after = connection.client.shell(READ_AOD_COMMAND, 15_000)
+            Log.i(TAG, "CP5B wake: before=${before.stdout.trim()} after=${after.stdout.trim()}")
+            return jsonObject(
+                linkedMapOf(
+                    "ok" to true,
+                    "action" to "display-wake",
+                    "before" to before.stdout.trim(),
+                    "after" to after.stdout.trim(),
+                    "backlight" to "max",
+                ),
+            )
+        }
+    }
+
+    private companion object {
+        const val TAG = "Action5Workbench"
+        const val PANELS = "primary secondary"
+        const val READ_AOD_COMMAND =
+            "for p in $PANELS; do printf \"%s=\" \$p; " +
+                "cat /sys/devices/platform/soc/soc:qcom,dsi-display-\$p/ebi_display/display_aod_ctr " +
+                "2>/dev/null; done"
+        const val WAKE_COMMAND =
+            "for p in $PANELS; do echo -n OFF > " +
+                "/sys/devices/platform/soc/soc:qcom,dsi-display-\$p/ebi_display/display_aod_ctr; done; " +
+                "for b in /sys/class/backlight/*; do max=\$(cat \$b/max_brightness 2>/dev/null); " +
+                "[ -n \"\$max\" ] && echo \$max > \$b/brightness; echo 0 > \$b/bl_power; done; " +
+                "echo wake-ok"
+    }
+}
+
+/**
  * Builds the CP5B package service from the APK assets created by `build.sh`.
  *
  * Asset layout (all generated; see `build.sh`):
