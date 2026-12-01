@@ -219,8 +219,9 @@ function renderPrepare() {
   let summaryText, guidanceText;
   const boot = prepare.boot_verification || stateInfo.boot_verification || {};
   const bootStatus = boot.status;
-  const restorePending = !!prepare.restore_pending || !!stateInfo.restore_pending ||
-    /[/\\]restore-/.test(stateInfo.boot_session || prepare.boot_session || "");
+  const restorePending = !["ok", "repaired"].includes(bootStatus) &&
+    (!!prepare.restore_pending || !!stateInfo.restore_pending ||
+     /[/\\]restore-/.test(stateInfo.boot_session || prepare.boot_session || ""));
   const bootNeedsAttention = ["pending", "needs_replug", "failed"].includes(bootStatus);
   if (restorePending) {
     summaryText = bootStatus === "needs_replug" ? "恢复已写入，等待相机重新开机" : "恢复已写入，等待相机启动确认";

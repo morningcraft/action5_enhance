@@ -133,7 +133,7 @@
                 <section class="restore-flow" aria-labelledby="restore-title">
                   <header class="restore-head">
                     <div><p class="panel-kicker">恢复</p><h3 id="restore-title">恢复原厂或回滚本次准备</h3></div>
-                    <p>“回滚本次准备”会恢复本次准备前的 ABL/devinfo，并保留 userdata；只有需要原始分区时才用“原厂恢复”。</p>
+                    <p>“回滚本次准备”只恢复本次准备前的 ABL/devinfo，不会清除相机设置或 /data；只有需要恢复原始分区时才用“原厂恢复”。如果恢复后仍看到 FactoryMode/调试菜单，需要在相机上执行恢复出厂设置。</p>
                   </header>
                   <div class="restore-controls">
                     <label for="prepare-restore-mode">恢复类型
@@ -148,7 +148,7 @@
                     <button id="prepare-restore-confirm" class="danger" type="button" hidden>写入并恢复这 3 个分区</button>
                   </div>
                   <div id="prepare-restore-plan" class="restore-plan" hidden aria-live="polite"></div>
-                  <p class="restore-help">“预览恢复内容”只读取并列出将恢复的 ABL/devinfo 和校验值，不会写入；确认预览后才执行写入。</p>
+                  <p class="restore-help">“预览恢复内容”只读取并列出将恢复的 ABL/devinfo 和校验值，不会写入；确认预览后才执行写入。此恢复不会清理 /data 中的调试设置，也不会自动恢复出厂。</p>
                 </section>
                 <div class="advanced-row">
                   <button id="prepare-repair" type="button" disabled>修复原厂启动</button>

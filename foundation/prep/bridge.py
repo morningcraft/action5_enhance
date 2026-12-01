@@ -603,9 +603,13 @@ def command_verify_boot(state_dir=None, images_dir_override=None, profile_path=N
         state = prepare.load(path)
         if not state.get('serial') or not state.get('boot_session'):
             raise BridgeError('no preparation or restore session is awaiting boot verification')
+        restore_pending = state.get('restore_pending')
+        stock_restore = bool(restore_pending) or bool(state.get('boot_session') and
+            'restore-' in Path(str(state.get('boot_session'))).name)
         result = boot.verify(state['serial'], profile['model'], lambda: _inventory(profile),
                              lambda: adb_output(timeout=3), adb_shell, timeout=timeout,
-                             require_cmdline=selected_route(state)['requires_cmdline'])
+                             require_cmdline=selected_route(state)['requires_cmdline'],
+                             stock=stock_restore)
         save_boot(path, result)
         if result['status'] in ('ok', 'repaired'):
             updated = prepare.load(path)

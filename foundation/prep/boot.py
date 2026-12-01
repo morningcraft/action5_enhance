@@ -324,8 +324,12 @@ def verification_budget(seconds):
 
 
 def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
-           clock=time.monotonic, sleep=time.sleep, require_cmdline=False):
-    """Check the selected camera within a hard host deadline, without EDL writes."""
+           clock=time.monotonic, sleep=time.sleep, require_cmdline=False, stock=False):
+    """Check the selected camera within a hard host deadline, without EDL writes.
+
+    ``stock=True`` verifies a restored original boot through normal USB only;
+    stock firmware intentionally has no ADB, so the Root-ADB path cannot apply.
+    """
     if isinstance(timeout, bool) or not 0 <= timeout <= 120:
         raise ValueError('boot verification timeout must be 0–120 seconds')
     deadline = clock() + timeout
@@ -350,6 +354,29 @@ def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
                 try:
                     current_inventory = inventory()
                     remaining()
+                    if stock:
+                        mode = current_inventory.get('mode')
+                        ordinary = current_inventory.get('ordinary') or []
+                        matched = [row for row in ordinary
+                                   if str(row.get('serial') or '').upper() == str(serial).upper()]
+                        if mode == 'ordinary' and len(matched) == 1:
+                            result.update(status='ok', root=False, services=None,
+                                          message='原厂启动已确认（普通 USB，无 ADB）')
+                            return result
+                        if mode == 'qdl':
+                            result.update(status='needs_replug', reason='qdl-900e',
+                                          message='检测到 Qualcomm 900e/QDL 中间态；请断电长按电源 10–20 秒。')
+                        elif mode == 'multiple':
+                            result.update(status='needs_replug', reason='multiple',
+                                          message='检测到多台相机；只保留目标相机。')
+                        else:
+                            result.update(status='needs_replug', reason='ordinary-adb',
+                                          message='正在等待相机以普通 USB 启动；请重插数据线并选择仅充电。')
+                        if timeout == 0:
+                            break
+                        remaining()
+                        sleep(min(1, max(0, deadline - clock())))
+                        continue
                     current_adb = adb_inventory()
                     remaining()
                     mode = current_inventory.get('mode')
@@ -402,7 +429,9 @@ def verify(serial, model, inventory, adb_inventory, shell, timeout=120,
     else:
         result.setdefault('reason', 'services-not-running')
     if not result['snapshot']:
-        result['message'] = '请重插普通数据线，唤醒相机并选择仅充电，再重新检测启动；不会重复写入。'
+        result['message'] = ('相机还没有以普通 USB 启动；请重插数据线、开机并选择仅充电，再重新检测。'
+                             if stock else
+                             '请重插普通数据线，唤醒相机并选择仅充电，再重新检测启动；不会重复写入。')
     return result
 
 
