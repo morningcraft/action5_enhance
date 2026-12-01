@@ -519,3 +519,28 @@ CP4 写入并二次 Root 后，相机改接 Xiaomi 14，CP5 APK 能正确识别 
 初步判断（未证）：不是 packet 字段（Mac pyusb 同样未通），更可能是 Android USB Host 对该 `BULK_ADB` FunctionFS 配置的 bulk 管道/adbd 会话状态问题；需要在相机拔插后的干净端点状态重测，或改用 libusb/JNI、或让相机端先重启 adbd/USB gadget。**CP5A 真机未通过，不能视为完成。**
 
 CP5B（包导入/安装/卸载/回退）未开始。
+
+## 13. 2026-12-02 03:39 CP5A 真机通过（修正记录）
+
+在 §12 的失败基础上，逐项对比 desktop adb 源码（`adb.cpp` `send_connect`、`transport.cpp` `send_packet`、`transport_usb.cpp` `UsbConnection::Write`、AOSP `AdbTest` 示例）后，CP5A 最终真机通过。关键修正 **不是** USB host 问题，而是 ADB 线格式：
+
+1. **`data_check` 是 payload 字节和，不是 CRC32**：AOSP `calculate_apacket_checksum` 对 payload 做逐字节求和；CNXN/AUTH 在协议版本未知前必须用这个和（`A_VERSION_SKIP_CHECKSUM` 之后才为 0）。之前发 CRC32/0 都会被 adbd 判为坏包。
+2. **header 与 payload 分开两次 bulk 写**：`transport_usb.cpp` 先写 24B header，再写 payload；合并写会让本机 adbd 端点 stall。
+3. **OPEN 的 service 字符串必须 NUL 结尾**：`shell,v2,raw:<cmd>\0` / `shell:<cmd>\0`；不结尾时 handshake 成功但 shell 无输出（表现为 id/cmdline/服务全 unknown）。
+4. **不加 ZLP**：每包后再发零长度包会让 adbd 不回应。
+5. CNXN 使用 desktop adb 37 同款 banner（286B，包含 `devicetracker_proto_format/devraw/...`）与 1 MiB maxdata；`A_VERSION=0x01000001`。
+
+真机结果（Xiaomi 14 无线 ADB + 相机 `0799FF23` 普通 USB）：
+
+```json
+{"ok":true,"serial":"0799FF23","root":true,
+ "id":"uid=0(root) gid=0(root) groups=0(root),1004,...,3006",
+ "cmdline_ok":true,
+ "services":{"dji_system":"active","dji_camera3":"active","adbd":"active"},
+ "boot_id":"2879d3a9-bee8-4864-808f-ccda96696173",
+ "timings":{"connect_ms":4,"shell_ms":55}}
+```
+
+HTTP 200，约 0.12 秒。`/api/prepare` 同时能识别 `adb-ready` / `phase=root_adb`。页面“验证 Root 状态”按钮可用。
+
+代码：`AdbProtocol.kt` 的 `AdbChecksum`、split write、NUL OPEN；`AdbTestFixtures.kt` 支持跨 write 组包；154+ 测试通过。CP5A 完成。

@@ -307,6 +307,9 @@ class AndroidAdbRunner(
             val read = runCatching {
                 connection.bulkTransfer(endpointIn, buffer, size, timeoutMs)
             }.getOrDefault(-1)
+            if (read > 0) {
+                Log.i(TAG, "ADB: USB bulk IN $read 字节")
+            }
             return if (read > 0) buffer.copyOf(read) else ByteArray(0)
         }
 

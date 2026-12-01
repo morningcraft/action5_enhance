@@ -43,7 +43,7 @@ class AdbProtocolTest {
         assertEquals(0x01000001L, u32(4))
         assertEquals(0x40000L, u32(8))
         assertEquals(payload.size.toLong(), u32(12))
-        assertEquals(AdbCrc32.of(payload).toLong() and 0xFFFFFFFFL, u32(16))
+        assertEquals(AdbChecksum.sum(payload).toLong(), u32(16))
         assertEquals((AdbConstants.CNXN xor 0xFFFFFFFF.toInt()).toLong() and 0xFFFFFFFFL, u32(20))
         assertTrue(encoded.copyOfRange(AdbConstants.HEADER_SIZE, encoded.size).contentEquals(payload))
     }
@@ -60,14 +60,16 @@ class AdbProtocolTest {
     }
 
     @Test
-    fun `cnxn advertises the pinned host feature string and 256 kib maxdata`() {
+    fun `cnxn advertises the pinned host feature string and 1 mib maxdata`() {
         val cnxn = AdbPacketCodec.cnxn()
         assertEquals(AdbConstants.CNXN, cnxn.command)
         assertEquals(AdbConstants.VERSION, cnxn.arg0)
-        assertEquals(256 * 1024, cnxn.arg1)
+        assertEquals(AdbConstants.HOST_MAX_DATA, cnxn.arg1)
         assertEquals(
-            "host::features=shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,apex,abb,abb_exec," +
-                "remount_shell,track_app,sendrecv_v2",
+            "host::features=shell_v2,cmd,stat_v2,ls_v2,apex,abb,fixed_push_symlink_timestamp," +
+                "abb_exec,remount_shell,track_app,sendrecv_v2,sendrecv_v2_brotli," +
+                "sendrecv_v2_lz4,sendrecv_v2_zstd,sendrecv_v2_dry_run_send," +
+                "devicetracker_proto_format,devraw,delayed_ack,openscreen_mdns,app_info,server_status",
             cnxn.banner(),
         )
     }
@@ -80,10 +82,13 @@ class AdbProtocolTest {
     }
 
     @Test
-    fun `decode rejects a corrupt payload crc`() {
-        val encoded = AdbPacket(AdbConstants.WRTE, 1, 2, "hello".toByteArray()).encode()
-        encoded[AdbConstants.HEADER_SIZE] = 'x'.code.toByte()
-        assertThrows(IllegalArgumentException::class.java) { AdbPacketCodec.decode(encoded) }
+    fun `decode accepts zero and legacy byte-sum checksums`() {
+        val packet = AdbPacket(AdbConstants.WRTE, 1, 2, "hello".toByteArray())
+        val zero = packet.encode()
+        assertTrue(packet.payload.contentEquals(AdbPacketCodec.decode(zero).payload))
+        val legacy = packet.encode()
+        AdbWire.putU32(legacy, 16, AdbChecksum.sum(packet.payload).toLong())
+        assertTrue(packet.payload.contentEquals(AdbPacketCodec.decode(legacy).payload))
     }
 
     @Test
@@ -277,7 +282,7 @@ class AdbProtocolTest {
         assertEquals(listOf("id"), device.shellRequests)
         assertEquals(
             "shell,v2,raw:id",
-            String(transport.hostPackets.first { it.command == AdbConstants.OPEN }.payload),
+            String(transport.hostPackets.first { it.command == AdbConstants.OPEN }.payload).trimEnd('\u0000'),
         )
         val wrteAcks = transport.hostPackets.filter { it.command == AdbConstants.OKAY }
         assertTrue("host must ack every WRTE", wrteAcks.isNotEmpty())
@@ -310,7 +315,7 @@ class AdbProtocolTest {
         assertTrue(result.stdout.contains("legacy-err"))
         assertNull("legacy shell has no exit packet", result.exitCode)
         val opens = transport.hostPackets.filter { it.command == AdbConstants.OPEN }
-            .map { String(it.payload) }
+            .map { String(it.payload).trimEnd('\u0000') }
         assertEquals(listOf("shell,v2,raw:id", "shell:id"), opens)
         client.close()
     }

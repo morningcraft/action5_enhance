@@ -1,5 +1,6 @@
 package dev.action5.workbench
 
+import java.io.ByteArrayOutputStream
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPublicKey
@@ -138,7 +139,7 @@ internal open class FakeAdbDevice(
     }
 
     private fun handleOpen(packet: AdbPacket): List<AdbPacket> {
-        val service = String(packet.payload, Charsets.UTF_8)
+        val service = String(packet.payload, Charsets.UTF_8).trimEnd('\u0000')
         val v2Prefix = "shell,v2,raw:"
         val legacyPrefix = "shell:"
         val useShellProtocol: Boolean
@@ -188,14 +189,24 @@ internal open class FakeAdbDevice(
 /** [BulkTransport] that pumps packets between the test and a [FakeAdbDevice]. */
 internal class FakeAdbTransport(private val device: FakeAdbDevice) : BulkTransport {
     private val pending = ArrayDeque<ByteArray>()
+    private val inbound = ByteArrayOutputStream()
     val hostPackets = ArrayList<AdbPacket>()
     var closed = false
         private set
 
     override fun write(data: ByteArray, timeoutMs: Int): Boolean {
-        val packet = AdbPacketCodec.decode(data)
-        hostPackets.add(packet)
-        for (reply in device.handle(packet)) enqueue(reply.encode())
+        inbound.write(data)
+        while (inbound.size() >= AdbConstants.HEADER_SIZE) {
+            val bytes = inbound.toByteArray()
+            val length = AdbWire.u32(bytes, 12).toInt()
+            val total = AdbConstants.HEADER_SIZE + length
+            if (bytes.size < total) break
+            val packet = AdbPacketCodec.decode(bytes.copyOfRange(0, total))
+            inbound.reset()
+            if (bytes.size > total) inbound.write(bytes, total, bytes.size - total)
+            hostPackets.add(packet)
+            for (reply in device.handle(packet)) enqueue(reply.encode())
+        }
         return true
     }
 

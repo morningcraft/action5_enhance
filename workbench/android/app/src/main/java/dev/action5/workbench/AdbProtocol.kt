@@ -75,7 +75,13 @@ object AdbConstants {
      * transport.
      */
     const val HOST_FEATURES =
-        "shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,apex,abb,abb_exec,remount_shell,track_app,sendrecv_v2"
+        "shell_v2,cmd,stat_v2,ls_v2,apex,abb,fixed_push_symlink_timestamp,abb_exec," +
+            "remount_shell,track_app,sendrecv_v2,sendrecv_v2_brotli,sendrecv_v2_lz4," +
+            "sendrecv_v2_zstd,sendrecv_v2_dry_run_send,devicetracker_proto_format,devraw," +
+            "delayed_ack,openscreen_mdns,app_info,server_status"
+
+    /** adb 37 advertises 1 MiB in CNXN; the reader keeps the 256 KiB cap. */
+    const val HOST_MAX_DATA = 1024 * 1024
 
     const val HOST_BANNER = "host::features=$HOST_FEATURES"
 
@@ -105,8 +111,8 @@ data class AdbPacket(
 ) {
     fun encode(): ByteArray = AdbPacketCodec.encode(this)
 
-    /** Banner text for CNXN packets (host or device). */
-    fun banner(): String = String(payload, StandardCharsets.UTF_8)
+    /** Banner text for CNXN packets (host or device), trimming C terminators. */
+    fun banner(): String = String(payload, StandardCharsets.UTF_8).trimEnd('\u0000')
 }
 
 /** Little-endian helpers shared by the packet codec and the tests. */
@@ -150,6 +156,20 @@ object AdbCrc32 {
 }
 
 /**
+ * Legacy ADB `data_check` is a byte sum, not a CRC.  Protocol versions at or
+ * above `A_VERSION_SKIP_CHECKSUM` (0x01000001) send 0 and receivers ignore the
+ * field; accept all three forms on decode for compatibility with older
+ * devices and test fixtures.
+ */
+object AdbChecksum {
+    fun sum(data: ByteArray): Int {
+        var total = 0
+        for (byte in data) total += byte.toInt() and 0xFF
+        return total
+    }
+}
+
+/**
  * Encode/decode one ADB packet.
  *
  * [encode] writes the 24-byte header (command, arg0, arg1, data_length,
@@ -165,7 +185,10 @@ object AdbPacketCodec {
         AdbWire.putU32(out, 4, packet.arg0.toLong() and 0xFFFFFFFFL)
         AdbWire.putU32(out, 8, packet.arg1.toLong() and 0xFFFFFFFFL)
         AdbWire.putU32(out, 12, packet.payload.size.toLong())
-        AdbWire.putU32(out, 16, AdbCrc32.of(packet.payload).toLong() and 0xFFFFFFFFL)
+        // CNXN/AUTH are sent before the peer version is known, so use the
+        // legacy byte-sum checksum (AOSP calculate_apacket_checksum); modern
+        // adbd ignores it after A_VERSION_SKIP_CHECKSUM.
+        AdbWire.putU32(out, 16, AdbChecksum.sum(packet.payload).toLong())
         val magic = packet.command xor 0xFFFFFFFF.toInt()
         AdbWire.putU32(out, 20, magic.toLong() and 0xFFFFFFFFL)
         System.arraycopy(packet.payload, 0, out, AdbConstants.HEADER_SIZE, packet.payload.size)
@@ -195,18 +218,26 @@ object AdbPacketCodec {
         }
         val payload = ByteArray(length.toInt())
         System.arraycopy(data, AdbConstants.HEADER_SIZE, payload, 0, payload.size)
+        val legacySum = AdbChecksum.sum(payload).toLong() and 0xFFFFFFFFL
         val crc = AdbCrc32.of(payload).toLong() and 0xFFFFFFFFL
-        require(crc == expectedCrc) { "ADB 数据包 CRC 校验失败" }
+        require(expectedCrc == 0L || expectedCrc == legacySum || expectedCrc == crc) {
+            "ADB 数据包校验失败（checksum=0x${expectedCrc.toString(16)}）"
+        }
         return AdbPacket(command, arg0, arg1, payload)
     }
 
-    fun cnxn(version: Int = AdbConstants.VERSION, maxData: Int = AdbConstants.MAX_DATA): AdbPacket =
+    fun cnxn(version: Int = AdbConstants.VERSION, maxData: Int = AdbConstants.HOST_MAX_DATA): AdbPacket =
         AdbPacket(AdbConstants.CNXN, version, maxData, AdbConstants.HOST_BANNER.toByteArray(StandardCharsets.UTF_8))
 
     fun auth(type: Int, data: ByteArray): AdbPacket = AdbPacket(AdbConstants.AUTH, type, 0, data)
 
     fun open(localId: Int, service: String): AdbPacket =
-        AdbPacket(AdbConstants.OPEN, localId, 0, service.toByteArray(StandardCharsets.UTF_8))
+        AdbPacket(
+            AdbConstants.OPEN,
+            localId,
+            0,
+            service.toByteArray(StandardCharsets.UTF_8) + byteArrayOf(0),
+        )
 
     fun okay(localId: Int, remoteId: Int): AdbPacket = AdbPacket(AdbConstants.OKAY, localId, remoteId)
 
@@ -251,9 +282,10 @@ internal class AdbPacketReader(
         } else {
             ByteArray(0)
         }
+        val legacySum = AdbChecksum.sum(payload).toLong() and 0xFFFFFFFFL
         val crc = AdbCrc32.of(payload).toLong() and 0xFFFFFFFFL
-        if (crc != expectedCrc) {
-            throw AdbException("ADB 数据包 CRC 校验失败；连接可能已串包。")
+        if (expectedCrc != 0L && expectedCrc != legacySum && expectedCrc != crc) {
+            throw AdbException("ADB 数据包校验失败；连接可能已串包。")
         }
         return AdbPacket(command, arg0, arg1, payload)
     }
@@ -471,8 +503,21 @@ class AdbClient(
     // ------------------------------------------------------------- internals
 
     private fun send(packet: AdbPacket) {
-        if (!transport.write(packet.encode(), WRITE_TIMEOUT_MS)) {
-            throw AdbException("ADB 写入失败：USB 批量传输被拒绝（设备可能已断开）。")
+        // Desktop adb writes the 24-byte header and the payload as two
+        // separate USB transfers (transport_usb.cpp).  Some gadget adbd
+        // implementations behave differently when both are coalesced, so
+        // follow the desktop framing exactly.
+        val encoded = packet.encode()
+        if (!transport.write(encoded.copyOfRange(0, AdbConstants.HEADER_SIZE), WRITE_TIMEOUT_MS)) {
+            throw AdbException("ADB 写入失败：USB 包头传输被拒绝（设备可能已断开）。")
+        }
+        if (encoded.size > AdbConstants.HEADER_SIZE) {
+            if (!transport.write(
+                    encoded.copyOfRange(AdbConstants.HEADER_SIZE, encoded.size),
+                    WRITE_TIMEOUT_MS,
+                )) {
+                throw AdbException("ADB 写入失败：USB 负载传输被拒绝（设备可能已断开）。")
+            }
         }
     }
 
