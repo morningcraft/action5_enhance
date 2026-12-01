@@ -48,6 +48,14 @@ class WorkbenchContractTest {
         )
         for ((name, value) in expected) {
             assertTrue("contract.json android 缺少 capability: $name", android.has(name))
+            if (name == "edlRead") {
+                // contract.json keeps the platform default (false) for macOS/
+                // Linux/browser; CP3 implements read-only EDL natively on
+                // Android, so the Android table flips this one capability to
+                // true.  It is the only allowed override.
+                assertTrue("Android CP3 must enable edlRead", value)
+                continue
+            }
             assertEquals("android capability $name 不一致", value, android.get(name).asBoolean)
         }
         for (name in android.keySet()) {
@@ -74,11 +82,18 @@ class WorkbenchContractTest {
     }
 
     @Test
-    fun `android cannot serve any write capability yet`() {
+    fun `android read only edl capability is enabled while every write capability stays off`() {
         for (name in listOf("flash", "edl", "adb", "packageImport", "packageInstall", "nativeExtension")) {
-            assertFalse("Android 端 CP2 不应开放 $name", WorkbenchContract.CAPABILITIES[name] == true)
+            assertFalse("Android 端 CP3 不应开放写入能力 $name", WorkbenchContract.CAPABILITIES[name] == true)
         }
-        for (name in listOf("shutdown", "fileImport", "diagnosticsExport", "screenAlwaysOn", "usbPermissionPrompt")) {
+        for (name in listOf(
+            "shutdown",
+            "fileImport",
+            "diagnosticsExport",
+            "screenAlwaysOn",
+            "usbPermissionPrompt",
+            "edlRead",
+        )) {
             assertTrue("Android 端应开放 $name", WorkbenchContract.CAPABILITIES[name] == true)
         }
     }

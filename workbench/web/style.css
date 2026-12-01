@@ -1152,3 +1152,24 @@ body[data-capability-mode="limited"] .hero { display: none; }
 body[data-capability-mode="limited"] main { padding-top: 14px; }
 body[data-capability-mode="limited"] .notice-stack { margin-top: 8px; }
 body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }
+
+/* CP3 · 9008 read-only backup action (capability edlRead) */
+.edl-read {
+  margin: 12px 24px 20px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--line));
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--teal) 6%, var(--surface));
+}
+.edl-read-help { margin: 0 0 10px; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+.edl-read-result {
+  margin: 10px 0 0;
+  padding: 10px;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: var(--radius-small);
+  background: var(--surface-2);
+  font: 0.72rem/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

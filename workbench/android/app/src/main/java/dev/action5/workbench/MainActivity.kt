@@ -34,8 +34,10 @@ import java.io.File
  *
  * It owns the loopback HTTP server (via [WorkbenchServer]), renders the shared
  * `workbench/web` frontend in a WebView and keeps the USB view of the camera up
- * to date.  No Root, no EDL, no partition writes and no phone settings are
- * touched in this build.
+ * to date.  CP3 adds a read-only EDL session ([AndroidEdlReadRunner]: Sahara
+ * loader upload, Firehose UFS configure, GPT/ABL/devinfo backup, reset) through
+ * `POST /api/edl/read`.  No Root, no partition writes and no phone settings are
+ * touched by this build.
  */
 class MainActivity : Activity() {
 
@@ -72,10 +74,23 @@ class MainActivity : Activity() {
 
     private fun startWorkbench() {
         val diagnosticsBase = getExternalFilesDir(null) ?: filesDir
+        // The Qualcomm-signed Firehose loader is copied into the APK by
+        // build.sh for this local CP3 PoC only.  When it is absent the EDL
+        // route returns a readable "loader missing" error instead of failing
+        // the whole app.
+        val loaderProvider: () -> ByteArray? = {
+            try {
+                assets.open(AndroidEdlReadRunner.LOADER_ASSET).use { it.readBytes() }
+            } catch (error: Exception) {
+                Log.w(TAG, "APK 内缺少 Firehose loader: ${AndroidEdlReadRunner.LOADER_ASSET}", error)
+                null
+            }
+        }
         val workbench = WorkbenchServer(
             assets = WorkbenchServer.Assets { path -> assets.open(path).use { it.readBytes() } },
             usbDevices = usbMonitor,
             diagnosticsDirectory = File(diagnosticsBase, "diagnostics"),
+            edlRead = AndroidEdlReadRunner(this, usbMonitor, loaderProvider),
         ) {
             runOnUiThread { finishAffinity() }
         }

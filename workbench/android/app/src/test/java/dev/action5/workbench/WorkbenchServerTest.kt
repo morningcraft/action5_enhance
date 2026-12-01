@@ -58,7 +58,10 @@ class WorkbenchServerTest {
 
     private data class Started(val port: Int, val token: String)
 
-    private fun start(snapshot: UsbSnapshot = UsbSnapshot.absent()): Started {
+    private fun start(
+        snapshot: UsbSnapshot = UsbSnapshot.absent(),
+        edlRead: EdlReadRunner? = null,
+    ): Started {
         server?.stop()
         shutdownCount = 0
         val root = Files.createTempDirectory("a5-workbench-server-test").toFile()
@@ -77,6 +80,7 @@ class WorkbenchServerTest {
             assets = assets,
             usbDevices = UsbSnapshotSource { snapshot },
             diagnosticsDirectory = File(root, "diagnostics"),
+            edlRead = edlRead,
         ) {
             shutdownCount += 1
         }
@@ -151,7 +155,7 @@ class WorkbenchServerTest {
     }
 
     @Test
-    fun `capabilities report all thirteen android flags from contract v1`() {
+    fun `capabilities report all fourteen android flags from contract v1`() {
         val started = start()
         val reply = call(started.port, "GET", "/api/capabilities", started.token)
         assertEquals(200, reply.status)
@@ -165,6 +169,7 @@ class WorkbenchServerTest {
         val expected = mapOf(
             "flash" to false,
             "edl" to false,
+            "edlRead" to true,
             "adb" to false,
             "packageImport" to false,
             "packageInstall" to false,
@@ -178,7 +183,7 @@ class WorkbenchServerTest {
             "usbPermissionPrompt" to true,
         )
         val capabilities = json.getAsJsonObject("capabilities")
-        assertEquals(13, capabilities.size())
+        assertEquals(14, capabilities.size())
         for ((name, value) in expected) {
             assertEquals("capability $name", value, capabilities.get(name).asBoolean)
         }
@@ -392,6 +397,136 @@ class WorkbenchServerTest {
         val notJson = call(started.port, "POST", "/api/diagnostics", started.token, body = "not json")
         assertEquals(400, notJson.status)
         assertEquals("operation_failed", JSON(notJson.body).get("code").asString)
+    }
+
+    @Test
+    fun `edl read returns the shape the shared page renders`() {
+        val result = EdlReadResult(
+            session = "edl-read-20261202-010203",
+            sahara = EdlSaharaInfo(serial = "0799FF23", version = 2),
+            configure = linkedMapOf(
+                "MemoryName" to "UFS",
+                "MaxPayloadSizeToTargetInBytes" to "1048576",
+            ),
+            directory = "/storage/emulated/0/Android/data/dev.action5.workbench/files/" +
+                "edl-backups/edl-read-20261202-010203",
+            lunCount = 6,
+            gptPartitions = linkedMapOf(
+                "devinfo" to EdlGptPartitionInfo(4, 239752, 1),
+                "abl_a" to EdlGptPartitionInfo(4, 66566, 256),
+                "abl_b" to EdlGptPartitionInfo(4, 190279, 256),
+            ),
+            partitions = listOf(
+                EdlPartitionBackup("devinfo", 4, 239752, 1, 4096, "a".repeat(64)),
+                EdlPartitionBackup("abl_a", 4, 66566, 256, 1048576, "b".repeat(64)),
+                EdlPartitionBackup("abl_b", 4, 190279, 256, 1048576, "c".repeat(64)),
+            ),
+            reset = true,
+        )
+        val started = start(edlRead = EdlReadRunner { EdlReadOutcome.Success(result) })
+        val reply = call(started.port, "POST", "/api/edl/read", started.token, body = "{}")
+        assertEquals(200, reply.status)
+        val json = JSON(reply.body)
+        assertTrue(json.get("ok").asBoolean)
+        assertEquals("edl-read-20261202-010203", json.get("session").asString)
+        assertEquals("0799FF23", json.getAsJsonObject("sahara").get("serial").asString)
+        assertEquals(2, json.getAsJsonObject("sahara").get("version").asInt)
+        assertEquals("UFS", json.getAsJsonObject("configure").get("MemoryName").asString)
+        assertEquals(
+            "1048576",
+            json.getAsJsonObject("configure").get("MaxPayloadSizeToTargetInBytes").asString,
+        )
+        assertTrue(json.get("directory").asString.endsWith("edl-read-20261202-010203"))
+        assertEquals(6, json.getAsJsonObject("gpt").get("luns").asInt)
+        val gptPartitions = json.getAsJsonObject("gpt").getAsJsonObject("partitions")
+        assertEquals(4, gptPartitions.getAsJsonObject("abl_a").get("lun").asInt)
+        assertEquals(66566L, gptPartitions.getAsJsonObject("abl_a").get("first").asLong)
+        assertEquals(256L, gptPartitions.getAsJsonObject("abl_a").get("sectors").asLong)
+
+        val partitions = json.getAsJsonArray("partitions")
+        assertEquals(3, partitions.size())
+        val devinfo = partitions[0].asJsonObject
+        assertEquals("devinfo", devinfo.get("name").asString)
+        assertEquals(4, devinfo.get("lun").asInt)
+        assertEquals(239752L, devinfo.get("first").asLong)
+        assertEquals(1L, devinfo.get("sectors").asLong)
+        assertEquals(4096L, devinfo.get("bytes").asLong)
+        assertEquals("a".repeat(64), devinfo.get("sha256").asString)
+        assertTrue(json.get("reset").asBoolean)
+
+        // Empty body is accepted too (the shared page sends {}, but the route
+        // is documented as "no body or {}").
+        val emptyBody = call(started.port, "POST", "/api/edl/read", started.token, body = "")
+        assertEquals(200, emptyBody.status)
+    }
+
+    @Test
+    fun `edl read maps usb permission and protocol failures to contract errors`() {
+        val started = start(
+            edlRead = EdlReadRunner {
+                EdlReadOutcome.failure(
+                    EdlException.CODE_USB_PERMISSION,
+                    "尚未授予 USB 访问权限；请在系统弹窗允许访问 9008 设备后重新点击读取。",
+                )
+            },
+        )
+        val reply = call(started.port, "POST", "/api/edl/read", started.token, body = "{}")
+        assertEquals(409, reply.status)
+        val json = JSON(reply.body)
+        assertEquals("edl_usb_permission", json.get("code").asString)
+        assertEquals(1, json.get("contract_version").asInt)
+        assertTrue(json.get("error").asString.contains("USB"))
+        assertFalse(json.has("ok"))
+
+        val notReady = start(edlRead = EdlReadRunner {
+            EdlReadOutcome.failure(EdlException.CODE_NOT_READY, "未检测到 9008/EDL 设备")
+        })
+        val notReadyReply = call(notReady.port, "POST", "/api/edl/read", notReady.token, body = "{}")
+        assertEquals(409, notReadyReply.status)
+        assertEquals("edl_not_ready", JSON(notReadyReply.body).get("code").asString)
+
+        val failed = start(edlRead = EdlReadRunner {
+            EdlReadOutcome.failure(EdlException.CODE_READ_FAILED, "Firehose configure 失败")
+        })
+        val failedReply = call(failed.port, "POST", "/api/edl/read", failed.token, body = "{}")
+        assertEquals(400, failedReply.status)
+        assertEquals("edl_read_failed", JSON(failedReply.body).get("code").asString)
+    }
+
+    @Test
+    fun `edl read rejects invalid bodies and reports a busy session`() {
+        var runs = 0
+        val started = start(edlRead = EdlReadRunner {
+            runs += 1
+            EdlReadOutcome.failure(EdlException.CODE_READ_FAILED, "fake")
+        })
+        val invalidJson = call(started.port, "POST", "/api/edl/read", started.token, body = "not json")
+        assertEquals(400, invalidJson.status)
+        assertEquals("operation_failed", JSON(invalidJson.body).get("code").asString)
+        val arrayBody = call(started.port, "POST", "/api/edl/read", started.token, body = "[]")
+        assertEquals(400, arrayBody.status)
+        assertEquals("operation_failed", JSON(arrayBody.body).get("code").asString)
+        assertEquals(0, runs)
+
+        // Without an injected runner the route stays registered but unavailable.
+        val noRunner = start()
+        val unavailable = call(noRunner.port, "POST", "/api/edl/read", noRunner.token, body = "{}")
+        assertEquals(404, unavailable.status)
+        assertEquals("capability_unavailable", JSON(unavailable.body).get("code").asString)
+        assertTrue(JSON(unavailable.body).getAsJsonArray("missing_capabilities").toString().contains("edlRead"))
+    }
+
+    @Test
+    fun `edl read uses the contract error shape when the runner throws`() {
+        val started = start(edlRead = EdlReadRunner {
+            throw EdlException("模拟会话异常", EdlException.CODE_READ_FAILED)
+        })
+        val reply = call(started.port, "POST", "/api/edl/read", started.token, body = "{}")
+        assertEquals(400, reply.status)
+        val json = JSON(reply.body)
+        assertEquals("edl_read_failed", json.get("code").asString)
+        assertTrue(json.get("error").asString.contains("模拟会话异常"))
+        assertEquals(1, json.get("contract_version").asInt)
     }
 
     @Test

@@ -5,3 +5,7 @@ local.properties
 
 # Shared web frontend copied in by build.sh; never edit these by hand.
 app/src/main/assets/web/
+
+# Qualcomm-signed Firehose programmer for the local CP3 read-only PoC.
+# Copied in by build.sh; never commit or redistribute in a public build.
+app/src/main/assets/edl/

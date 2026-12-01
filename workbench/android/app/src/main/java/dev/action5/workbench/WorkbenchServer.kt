@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - injects a fresh random session token into `index.html` on every start,
  * - answers the shared `/api` contract v1 routes that the Android platform can
  *   actually provide (`capabilities`, `state`, `prepare`, `prepare/usb-state`,
- *   `diagnostics`, `shutdown`),
+ *   `edl/read` (read-only backup), `diagnostics`, `shutdown`),
  * - returns `404 capability_unavailable` for contract routes this build cannot
  *   serve yet, so the shared page shows a platform note instead of breaking.
  *
@@ -47,6 +47,7 @@ class WorkbenchServer(
     private val assets: Assets,
     private val usbDevices: UsbSnapshotSource,
     private val diagnosticsDirectory: File,
+    private val edlRead: EdlReadRunner? = null,
     private val onShutdownRequested: () -> Unit,
 ) {
     /**
@@ -62,6 +63,8 @@ class WorkbenchServer(
 
     private val sessionToken: String = newSessionToken()
     private val running = AtomicBoolean(false)
+    /** Only one read-only EDL session may own the USB pipe at a time. */
+    private val edlReadBusy = AtomicBoolean(false)
     private val clients: ExecutorService = Executors.newFixedThreadPool(CLIENT_THREADS) { runnable ->
         Thread(runnable, "a5-workbench-http").apply { isDaemon = true }
     }
@@ -234,6 +237,7 @@ class WorkbenchServer(
                     ),
                 ),
             )
+            "/api/edl/read" -> edlReadReply(request)
             "/api/diagnostics" -> diagnosticsReply(request)
             "/api/shutdown" -> HttpReply(
                 status = 200,
@@ -334,6 +338,82 @@ class WorkbenchServer(
             "state" to status.state,
             "message" to status.message,
             "authorization_hint" to status.authorizationHint,
+        ),
+    )
+
+    /**
+     * `POST /api/edl/read`: one read-only Sahara + Firehose session.
+     *
+     * The shared page already renders exactly this shape.  An empty body and
+     * `{}` are both accepted; anything else must be a JSON object.  Failures
+     * use the contract error shape `{error, code, contract_version}` with
+     * `409` for USB state conflicts (not ready / no permission / busy) and
+     * `400` for a protocol/session failure.
+     */
+    private fun edlReadReply(request: HttpRequest): HttpReply {
+        val bodyText = request.body.toString(StandardCharsets.UTF_8).trim()
+        if (bodyText.isNotEmpty()) {
+            val parsed = JsonParser.parse(bodyText)
+            if (parsed !is JsonValue.Obj) {
+                throw HttpError(400, "operation_failed", "请求体必须是 JSON 对象或空。")
+            }
+        }
+        val runner = edlRead
+            ?: return errorReply(
+                status = 404,
+                code = "capability_unavailable",
+                message = "This platform does not provide: edlRead",
+                missing = listOf("edlRead"),
+            )
+        if (!edlReadBusy.compareAndSet(false, true)) {
+            return errorReply(409, "operation_busy", "已有只读 EDL 读取正在进行，请等待完成。")
+        }
+        return try {
+            val outcome = try {
+                runner.run()
+            } catch (error: EdlException) {
+                EdlReadOutcome.failure(error.code, error.message ?: "EDL 只读读取失败。")
+            }
+            when (outcome) {
+                is EdlReadOutcome.Success -> jsonReply(edlReadPayload(outcome.result))
+                is EdlReadOutcome.Failure -> errorReply(outcome.status, outcome.code, outcome.message)
+            }
+        } finally {
+            edlReadBusy.set(false)
+        }
+    }
+
+    private fun edlReadPayload(result: EdlReadResult): JsonValue = jsonObject(
+        linkedMapOf(
+            "ok" to true,
+            "session" to result.session,
+            "sahara" to linkedMapOf(
+                "serial" to result.sahara.serial,
+                "version" to result.sahara.version,
+            ),
+            "configure" to result.configure,
+            "directory" to result.directory,
+            "gpt" to linkedMapOf(
+                "luns" to result.lunCount,
+                "partitions" to result.gptPartitions.mapValues { (_, partition) ->
+                    linkedMapOf(
+                        "lun" to partition.lun,
+                        "first" to partition.first,
+                        "sectors" to partition.sectors,
+                    )
+                },
+            ),
+            "partitions" to result.partitions.map { backup ->
+                linkedMapOf(
+                    "name" to backup.name,
+                    "lun" to backup.lun,
+                    "first" to backup.first,
+                    "sectors" to backup.sectors,
+                    "bytes" to backup.bytes,
+                    "sha256" to backup.sha256,
+                )
+            },
+            "reset" to result.reset,
         ),
     )
 
@@ -486,6 +566,7 @@ class WorkbenchServer(
         400 -> "Bad Request"
         403 -> "Forbidden"
         404 -> "Not Found"
+        409 -> "Conflict"
         500 -> "Internal Server Error"
         else -> "Workbench"
     }

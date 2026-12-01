@@ -176,7 +176,7 @@ object UsbClassifier {
         }
         val baseMessage = when {
             multiple -> "检测到多台目标设备（普通 USB / 9008）；请只连接一台相机。"
-            state == STATE_EDL_9008 -> "9008/EDL 已连接；Android 端的 EDL 读取与写入能力尚未实现。"
+            state == STATE_EDL_9008 -> "9008/EDL 已连接；可执行只读读取（GPT/ABL/devinfo 备份），不会写入任何分区。"
             state == STATE_QDL_900E -> "相机停在 900e 中间态；请重新进入 9008。"
             else -> ""
         }

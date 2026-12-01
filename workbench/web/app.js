@@ -11,7 +11,7 @@ const names = {
 // fallback keeps an older macOS backend fully usable, but no UI branch may
 // test the platform name itself.
 const FULL_CAPABILITIES = {
-  flash: true, edl: true, adb: true, packageImport: true, packageInstall: true,
+  flash: true, edl: true, edlRead: false, adb: true, packageImport: true, packageInstall: true,
   nativeExtension: true, shutdown: true, fileImport: true, diagnosticsExport: true,
   download: true, clipboard: true, screenAlwaysOn: false, usbPermissionPrompt: false,
 };
@@ -185,7 +185,8 @@ function applyCapabilities() {
   const note = $("capability-note");
   if (note) {
     let text = "";
-    if (!cap("edl") && !cap("adb")) text = "Android 端当前只提供设备连接状态；9008/EDL 刷机与扩展包安装将在后续版本开放。";
+    if (!cap("edl") && cap("edlRead")) text = "Android 端支持 9008 只读备份（GPT/ABL/devinfo），不会写入分区；刷机与扩展包安装尚未开放。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。";
+    else if (!cap("edl") && !cap("adb")) text = "Android 端当前只提供设备连接状态；9008/EDL 刷机与扩展包安装将在后续版本开放。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。";
     else if (!cap("edl")) text = "当前平台版本暂不提供 9008/EDL 刷机；可以继续查看设备状态。";
     else if (!cap("adb")) text = "当前平台版本暂不提供 Root ADB；扩展包安装不可用。";
     note.hidden = !text;
@@ -314,17 +315,23 @@ function renderPrepare() {
     summaryText = "可以安装扩展包";
     guidanceText = "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。";
   } else if (usb.state === "edl-9008") {
-    summaryText = "9008 相机已连接，可以开始备份并解锁";
-    guidanceText = "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。";
+    summaryText = cap("edl") ? "9008 相机已连接，可以开始备份并解锁" : "9008/EDL 已连接（只读）";
+    guidanceText = cap("edl")
+      ? "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。"
+      : "已检测到 9008。现在可以松开深刷线按钮；可点“读取并备份（只读）”，不会写入相机。";
   } else if (usb.state === "qdl-900e") {
     summaryText = "相机停在 900e 中间态";
     guidanceText = "请拔掉相机、长按电源，再重新进入 9008；不要在这个状态重复操作。";
   } else if (usb.state === "dji-normal-no-adb") {
-    summaryText = "普通 USB 已连接，等待进入 9008";
-    guidanceText = "要刷机或解锁，请用深刷线进入 9008。已 Root 的相机可以直接切到“扩展包”。";
+    summaryText = cap("edl") ? "普通 USB 已连接，等待进入 9008" : "相机已连接（普通 USB）";
+    guidanceText = cap("edl")
+      ? "要刷机或解锁，请用深刷线进入 9008。已 Root 的相机可以直接切到“扩展包”。"
+      : "当前版本只读取连接状态，不会写入相机；9008/EDL 将在后续版本开放。";
   } else if (!usb.state || usb.state === "absent" || usb.state === "usb-other") {
     summaryText = "等待相机连接";
-    guidanceText = "普通 USB 用于查看和扩展包；刷机请用深刷线进入 9008。";
+    guidanceText = cap("edl")
+      ? "普通 USB 用于查看和扩展包；刷机请用深刷线进入 9008。"
+      : "把相机用 USB 连接到这台设备；若要进入 9008，请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开。";
   } else {
     summaryText = "设备已连接，请查看当前状态";
     guidanceText = "按当前提示继续；复杂细节在“诊断信息”里。";
@@ -367,9 +374,9 @@ function renderPrepare() {
   ];
   $("prepare-materials").textContent = materialRows.join(" · ");
   const usbWords = { "adb-ready": "ADB 已就绪", "fastboot-ready": "Fastboot 已就绪（本流程不用）",
-    "dji-normal-no-adb": "DJI 普通 USB，ADB 未就绪", "edl-9008": "9008/EDL 已就绪",
+    "dji-normal-no-adb": cap("adb") ? "DJI 普通 USB，ADB 未就绪" : "DJI 普通 USB（只读状态）", "edl-9008": cap("edl") ? "9008/EDL 已就绪" : "9008/EDL 已连接",
     "qdl-900e": "900e/QDL 中间态", absent: "未发现相机 USB", "usb-other": "发现其他 USB 设备" };
-  $("prepare-usb").textContent = `USB 状态：${usbWords[usb.state] || usb.state || "未检测"}${usb.message ? " · " + usb.message : ""}${usb.authorization_hint ? " · " + usb.authorization_hint : ""}`;
+  $("prepare-usb").textContent = `USB 状态：${usbWords[usb.state] || usb.state || "未检测"}${cap("edl") && usb.message ? " · " + usb.message : ""}${usb.authorization_hint ? " · " + usb.authorization_hint : ""}`;
   $("prepare-usb").dataset.state = usb.state || "";
   const guard = prepare.data_guard || {};
   const extensions = prepare.extensions_installed;
@@ -419,6 +426,17 @@ function renderPrepare() {
   $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
   $("prepare-restore").disabled = busy || restorePending || !prepare.restore?.available;
   $("prepare-reset").disabled = busy || restorePending;
+  const edlReadPanel = $("edl-read");
+  const edlResultBox = $("edl-read-result");
+  const hasEdlResult = !!edlResultBox && !edlResultBox.hidden && edlResultBox.textContent.trim().length > 0;
+  if (edlReadPanel) edlReadPanel.hidden = !(cap("edlRead") && (usb.state === "edl-9008" || hasEdlResult));
+  const edlReadButton = $("edl-read-run");
+  if (edlReadButton) {
+    edlReadButton.hidden = usb.state !== "edl-9008";
+    edlReadButton.disabled = busy || usb.state !== "edl-9008";
+  }
+  const edlReadHelp = document.querySelector(".edl-read-help");
+  if (edlReadHelp) edlReadHelp.hidden = usb.state !== "edl-9008";
   $("prepare-restore-mode").disabled = busy || restorePending;
   $("prepare-original-manifest").disabled = busy || restorePending;
   const restoreUserdata = $("prepare-restore-userdata");
@@ -1120,6 +1138,42 @@ $("prepare-restore-confirm").addEventListener("click", () => {
 });
 $("prepare-reset").addEventListener("click", () => {
   void prepareOperation("reset", {}, "正在重置准备进度…");
+});
+$("edl-read-run").addEventListener("click", () => {
+  if (busy) return;
+  if (!window.confirm("只读：将上传 Firehose loader，读取 GPT 并备份 ABL/devinfo；不会写入任何分区。继续？")) return;
+  void (async () => {
+    busy = true;
+    render();
+    beginOperation("正在读取 9008 分区…", "只读操作：不会写入相机。请保持深刷线连接。");
+    try {
+      const result = await request("edl/read", {
+        method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+      });
+      const lines = [];
+      if (result.session) lines.push("会话：" + result.session);
+      if (result.sahara?.serial) lines.push("Sahara 序列号：" + result.sahara.serial);
+      for (const part of result.partitions || []) {
+        lines.push(`${part.name} · LUN${part.lun} · ${part.sectors} 扇区 · ${part.bytes} bytes · ${part.sha256 || "无 SHA-256"}`);
+      }
+      if (result.directory) lines.push("保存目录：" + result.directory);
+      if (result.reset === true) lines.push("已请求退出 9008。");
+      const box = $("edl-read-result");
+      if (box) {
+        box.hidden = false;
+        box.textContent = lines.join("\n") || JSON.stringify(result, null, 2);
+      }
+      finishOperation("只读读取完成", "备份已保存到手机；未写入任何分区。", "ok");
+      message("只读读取完成；未写入任何分区。");
+    } catch (error) {
+      finishOperation("读取失败", friendlyError(error), "error");
+      rememberRawError(error);
+      message(friendlyError(error), true);
+    } finally {
+      busy = false;
+      render();
+    }
+  })();
 });
 $("prepare-verify-boot").addEventListener("click", () => {
   void prepareOperation("verify-boot", { timeout: 120 }, "正在重新检测启动状态（最长 120 秒）…");

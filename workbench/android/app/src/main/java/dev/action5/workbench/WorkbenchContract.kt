@@ -21,6 +21,9 @@ object WorkbenchContract {
     val CAPABILITIES: Map<String, Boolean> = linkedMapOf(
         "flash" to false,
         "edl" to false,
+        // CP3: read-only EDL (Sahara + Firehose GPT/ABL/devinfo backup) is
+        // implemented natively; `edl` (write/unlock/restore) stays false.
+        "edlRead" to true,
         "adb" to false,
         "packageImport" to false,
         "packageInstall" to false,
@@ -51,6 +54,7 @@ object WorkbenchContract {
         ContractRoute("POST", "/api/prepare/restore", listOf("edl")),
         ContractRoute("POST", "/api/prepare/reset", listOf("edl")),
         ContractRoute("POST", "/api/prepare/route", listOf("edl")),
+        ContractRoute("POST", "/api/edl/read", listOf("edlRead")),
         ContractRoute("POST", "/api/plan", listOf("packageInstall")),
         ContractRoute("POST", "/api/apply", listOf("packageInstall")),
         ContractRoute("POST", "/api/import", listOf("packageImport")),

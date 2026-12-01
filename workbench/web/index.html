@@ -109,6 +109,14 @@
               <button id="prepare-verify-boot" type="button" disabled>重新检测启动状态</button>
             </div>
 
+            <div id="edl-read" class="edl-read" hidden>
+              <p class="edl-read-help">只读：读取 GPT 并备份 ABL/devinfo，用于核对分区几何与当前镜像；不会写入任何分区。</p>
+              <div class="actions">
+                <button id="edl-read-run" class="primary" type="button">读取并备份（只读）</button>
+              </div>
+              <pre id="edl-read-result" class="edl-read-result" hidden></pre>
+            </div>
+
             <details id="prepare-diagnostics" class="diagnostics">
               <summary>诊断信息 <span>路径、版本、SHA-256 与操作回执</span></summary>
               <div class="diagnostics-body">

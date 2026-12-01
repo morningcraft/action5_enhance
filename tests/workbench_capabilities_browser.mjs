@@ -99,6 +99,7 @@ try {
       assert.equal(capabilities.body.capabilities.edl, false);
       assert.equal(capabilities.body.capabilities.adb, false);
       assert.equal(capabilities.body.capabilities.packageInstall, false);
+      assert.equal(capabilities.body.capabilities.edlRead, true);
       assert.equal(capabilities.body.capabilities.download, false);
       assert.equal(capabilities.body.capabilities.screenAlwaysOn, true);
       assert.equal(await page.evaluate(() => document.body.dataset.platform), "android");
@@ -110,7 +111,7 @@ try {
       assert.equal(await page.locator("#prepare-reset").isVisible(), false);
       assert.equal(await page.locator(".restore-flow").isVisible(), false);
       assert.equal(await page.locator("#capability-note").isVisible(), true);
-      assert.match(await page.locator("#capability-note").innerText(), /只提供设备连接状态/);
+      assert.match(await page.locator("#capability-note").innerText(), /9008 只读备份/);
       assert.equal(await page.locator("#shutdown").isVisible(), true);
       assert.equal(await page.locator("#diagnostics").isVisible(), true);
       // The Android viewport must not overflow horizontally.

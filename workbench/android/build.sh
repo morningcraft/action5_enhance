@@ -66,7 +66,7 @@ ASSET_WEB="$SCRIPT_DIR/app/src/main/assets/web"
 rm -rf "$ASSET_WEB"
 mkdir -p "$ASSET_WEB"
 for name in index.html app.js style.css; do
-  [[ -f "$WEB_SOURCE/$name" ]] || fail "共享前端缺少 $name：$WEB_SOURCE"
+  [[ -f "$WEB_SOURCE/$name" ]] || fail "共享前端缺少 ${name}：${WEB_SOURCE}"
   cp "$WEB_SOURCE/$name" "$ASSET_WEB/$name"
 done
 if [[ -f "$WEB_SOURCE/manifest.json" ]]; then
@@ -75,6 +75,34 @@ fi
 echo "web 前端来源    : $WEB_ORIGIN"
 if command -v shasum >/dev/null 2>&1; then
   shasum -a 256 "$ASSET_WEB/index.html" "$ASSET_WEB/app.js" "$ASSET_WEB/style.css" | sed 's/^/  asset sha256  /'
+fi
+
+# 1b. Copy the Qualcomm-signed Firehose programmer into APK assets for the
+#     CP3 read-only EDL PoC.
+#
+#     This loader is a locally held Qualcomm signed programmer and MUST NOT be
+#     redistributed in a public build.  The asset is gitignored; CP6 has to
+#     replace it with a user-supplied/imported loader.
+LOADER_ASSET_DIR="$SCRIPT_DIR/app/src/main/assets/edl"
+LOADER_ASSET="$LOADER_ASSET_DIR/RedMagicCommon_8Gen2_devprg"
+LOADER_DEFAULT="/Users/raven/Library/Application Support/Action5 Workbench/Images/RedMagicCommon_8Gen2_devprg"
+LOADER_SOURCE="${A5_EDL_LOADER:-$LOADER_DEFAULT}"
+rm -rf "$LOADER_ASSET_DIR"
+mkdir -p "$LOADER_ASSET_DIR"
+LOADER_PRESENT=0
+if [[ -f "$LOADER_SOURCE" ]]; then
+  cp "$LOADER_SOURCE" "$LOADER_ASSET"
+  LOADER_PRESENT=1
+  LOADER_BYTES="$(wc -c < "$LOADER_ASSET" | tr -d ' ')"
+  echo "EDL loader 来源  : $LOADER_SOURCE"
+  echo "EDL loader 大小  : $LOADER_BYTES bytes"
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$LOADER_ASSET" | sed 's/^/  loader sha256  /'
+  fi
+else
+  echo "警告：找不到 EDL loader（${LOADER_SOURCE}）。" >&2
+  echo "警告：APK 将不包含 Firehose loader；/api/edl/read 会返回可读的“loader 缺失”错误。" >&2
+  echo "警告：可用 A5_EDL_LOADER=/path/to/RedMagicCommon_8Gen2_devprg 指定本地文件。" >&2
 fi
 
 # 2. Point AGP at the pinned SDK.
@@ -95,6 +123,13 @@ if [[ "$SKIP_TESTS" != "1" ]]; then
     echo "单元测试失败；离线依赖缺失时可先检查 GRADLE_USER_HOME，或 A5_SKIP_TESTS=1 只做构建。" >&2
     exit 1
   fi
+  TEST_RESULTS="$SCRIPT_DIR/app/build/test-results/testDebugUnitTest"
+  if compgen -G "$TEST_RESULTS/TEST-*.xml" > /dev/null; then
+    TEST_TOTAL="$(grep -h -o 'tests="[0-9]*"' "$TEST_RESULTS"/TEST-*.xml | sed 's/[^0-9]//g' | paste -sd+ - | bc)"
+    TEST_FAILURES="$(grep -h -o 'failures="[0-9]*"' "$TEST_RESULTS"/TEST-*.xml | sed 's/[^0-9]//g' | paste -sd+ - | bc)"
+    TEST_ERRORS="$(grep -h -o 'errors="[0-9]*"' "$TEST_RESULTS"/TEST-*.xml | sed 's/[^0-9]//g' | paste -sd+ - | bc)"
+    echo "JVM 测试：${TEST_TOTAL} 个（failures=${TEST_FAILURES} errors=${TEST_ERRORS}）"
+  fi
 fi
 
 # 4. Build the debug APK.
@@ -110,7 +145,7 @@ APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
-OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp2.apk"
+OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp3.apk"
 cp "$APK" "$OUT"
 
 if command -v shasum >/dev/null 2>&1; then
@@ -153,6 +188,23 @@ grep -q "assets/web/index.html" <<<"$ASSETS_LISTING" || fail "APK 内缺少 asse
 unzip -p "$OUT" assets/web/index.html | grep -q "WORKBENCH_SESSION" \
   || fail "assets/web/index.html 缺少 WORKBENCH_SESSION 占位符"
 echo "index.html 含 WORKBENCH_SESSION 占位符：OK"
+
+LOADER_LISTING="$(unzip -l "$OUT" | grep -E 'assets/edl/RedMagicCommon_8Gen2_devprg' || true)"
+echo
+echo "== EDL loader 检查 =="
+if [[ -n "$LOADER_LISTING" ]]; then
+  printf '%s\n' "$LOADER_LISTING"
+  if command -v shasum >/dev/null 2>&1; then
+    unzip -p "$OUT" assets/edl/RedMagicCommon_8Gen2_devprg \
+      | shasum -a 256 | sed 's/^/  APK 内 loader sha256  /'
+  fi
+  echo "APK 内含 Firehose loader：是（仅限本地 CP3 PoC，不可随公开发行包分发）"
+else
+  echo "APK 内含 Firehose loader：否（构建警告，未失败；/api/edl/read 会返回 loader 缺失错误）"
+  if [[ "$LOADER_PRESENT" == "1" ]]; then
+    echo "警告：loader 已复制到 assets 但未出现在 APK 中，请检查打包流程。" >&2
+  fi
+fi
 
 echo
 echo "构建与校验完成。"

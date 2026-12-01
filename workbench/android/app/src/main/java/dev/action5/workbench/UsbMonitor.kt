@@ -42,6 +42,30 @@ class UsbMonitor(private val context: Context) : UsbSnapshotSource {
         requestedDeviceIds.remove(deviceId)
     }
 
+    /** True when a permission dialog was already requested for [deviceId]. */
+    fun hasRequestedAccess(deviceId: Int): Boolean = synchronized(lock) {
+        requestedDeviceIds.contains(deviceId)
+    }
+
+    /**
+     * Ask the system for access to [device] right now, bypassing the per-device
+     * de-duplication used by the 5 second status polling.
+     *
+     * The EDL read flow uses this when the camera re-enumerates after the
+     * Firehose loader handoff and Android asks for USB permission again
+     * mid-session.  The grant still arrives through the same permission
+     * broadcast; the caller polls [UsbManager.hasPermission] afterwards.
+     */
+    fun requestAccess(device: UsbDevice): Boolean {
+        val usbManager = manager ?: return false
+        return try {
+            usbManager.requestPermission(device, permissionIntent())
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun inspect(usbManager: UsbManager, device: UsbDevice): UsbDeviceInfo {
         val target = UsbClassifier.isTarget(device.vendorId, device.productId)
         val granted = usbManager.hasPermission(device)

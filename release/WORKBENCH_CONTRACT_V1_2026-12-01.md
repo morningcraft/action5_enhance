@@ -9,7 +9,7 @@
 
 新增两个共享文件，作为 macOS Node 后端、Android Kotlin 后端和浏览器测试的唯一事实源：
 
-- [`workbench/contract.json`](../workbench/contract.json)：`contract_version: 1`，13 个 capability、20 条路由、错误码。
+- [`workbench/contract.json`](../workbench/contract.json)：`contract_version: 1`，14 个 capability、21 条路由、错误码。
 - [`workbench/contract.mjs`](../workbench/contract.mjs)：Node 侧读取、平台默认能力、路由匹配、能力缺口检查、capabilities 响应构造。
 
 `contract.json` 是 JSON，Android 侧可直接复制进 assets 或构建期读取，不需要解析 JS。
@@ -21,7 +21,8 @@
 | capability | macOS | Android（CP2 基线） | 说明 |
 |---|---|---|---|
 | `flash` | true | false | 刷机/解锁页面是否作为主动作 |
-| `edl` | true | false | 9008/EDL 准备、恢复、启动验证 |
+| `edl` | true | false | 9008/EDL 准备、恢复、启动验证（写入/刷机） |
+| `edlRead` | false | true（CP3 起） | Android 独立的 9008 只读备份（GPT/ABL/devinfo），不写分区；macOS 用既有 `edl` 流程 |
 | `adb` | true | false | Root ADB 相关 |
 | `packageImport` | true | false | 导入能力包 |
 | `packageInstall` | true | false | 安装/卸载/回退、扩展包页 |
@@ -34,7 +35,7 @@
 | `screenAlwaysOn` | false | true | Android 保持屏幕常亮 |
 | `usbPermissionPrompt` | false | true | Android USB 权限弹窗提示 |
 
-Android 当前只开放设备连接状态；CP3/CP4/CP5 落地后只改 capability，不改前端业务分支。Android 表在 `contract.json` 的 `platforms.android`，后续调整必须同步 updated 文档和测试。
+Android CP2 只开放设备连接状态；CP3 起新增 `edlRead` 只读备份，`edl`（写入/刷机）仍为 false。CP4/CP5 落地后只改 capability，不改前端业务分支。Android 表在 `contract.json` 的 `platforms.android`，后续调整必须同步 updated 文档和测试。
 
 ## 3. API 路由
 
@@ -44,6 +45,7 @@ Android 当前只开放设备连接状态；CP3/CP4/CP5 落地后只改 capabili
 - `GET /api/state`
 - `GET /api/prepare`、`GET /api/prepare/usb-state`
 - `POST /api/prepare/{identify,unlock,verify-boot,repair,restore,reset,route}`（requires `edl`）
+- `POST /api/edl/read`（requires `edlRead`；CP3 Android 只读备份，成功返回 GPT/ABL/devinfo 路径与 SHA-256）
 - `POST /api/plan`、`POST /api/apply`（requires `packageInstall`）
 - `POST /api/import`、`POST /api/import-bundled`（requires `packageImport`）
 - `POST /api/engineering`、`POST /api/recover`（requires `packageInstall`）
@@ -69,7 +71,8 @@ Android 当前只开放设备连接状态；CP3/CP4/CP5 落地后只改 capabili
 
 `workbench/web/index.html` / `style.css`：
 
-- 新增 `#capability-note`（能力限制说明，默认隐藏）。
+- 新增 `#capability-note`（能力限制说明，默认隐藏）与 `#edl-read` 只读备份面板（`edlRead` capability 控制）。
+- `edlRead=true` 且检测到 9008 时显示“读取并备份（只读）”按钮；结果展示分区、SHA-256 与保存目录。
 - viewport 增加 `viewport-fit=cover`、`theme-color`。
 - 安全区（`env(safe-area-inset-*)`）、44px 触控目标、Android 手竖屏/横屏布局、横向 tab 滚动、无 hover 依赖。
 - 现有五套浏览器回归与新增 Android 模拟回归通过。
@@ -90,7 +93,7 @@ node workbench/build-web-dist.mjs [输出目录]
 ```text
 contract_version: 1
 files: app.js / index.html / style.css
-web_dist_sha256: 1cdbb47415a2f99d40d93bfcc7207988477a8a69d101f3b5e0b25996b50cc836
+web_dist_sha256: f2b503f18581dd489af9112a267f417e1a8bcac492d9ce758c79b36169a602a3
 ```
 
 改动前端后必须重新构建；`tests/test_web_dist.mjs` 会检测 `dist/web-dist` 是否落后于 `workbench/web`。
@@ -110,7 +113,7 @@ web_dist_sha256: 1cdbb47415a2f99d40d93bfcc7207988477a8a69d101f3b5e0b25996b50cc83
 
 已跑：
 
-- `node tests/test_contract.mjs`：合约版本、13 个 capability、20 条路由、平台默认表、能力覆盖与路由能力缺口；断言前端不嗅探 user agent。
+- `node tests/test_contract.mjs`：合约版本、14 个 capability、21 条路由、平台默认表、能力覆盖与路由能力缺口；断言前端不嗅探 user agent。
 - `node tests/test_web_dist.mjs`：两次构建字节一致、manifest hash 可重算、与 `workbench/web` 源文件一致、`dist/web-dist` 不落后。
 - `A5_PLAYWRIGHT=... node tests/workbench_capabilities_browser.mjs`：同一前端在模拟 macOS 与模拟 Android 能力下加载；Android 隐藏 EDL/扩展包动作、显示能力说明、412×915 无横向溢出、`/api/plan` 返回 `capability_unavailable`、无 pageerror。
 - `A5_PLAYWRIGHT=... node tests/workbench_browser.mjs`：主流程回归通过。

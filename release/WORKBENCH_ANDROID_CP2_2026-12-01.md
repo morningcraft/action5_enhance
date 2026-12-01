@@ -342,3 +342,49 @@ session token 请求 `/api/capabilities`、`/api/state`、`/api/prepare`、`/api
 - 屏幕常亮：Activity `FLAG_KEEP_SCREEN_ON` 已生效，未锁屏。
 - **尚未验证**：Action 5 Pro 通过 USB-C 接到手机后的 USB Host 枚举、系统 USB 权限弹窗、普通 USB / 9008 / 900E 状态切换、`USB_DEVICE_ATTACHED` 自动拉起、诊断落盘实际路径与 `shutdown` 退出。原因是当前环境只有一根 USB 线连接手机与 Mac 做 ADB，无法同时把相机接到手机；用户计划回家后用无线 ADB 连接手机，再实测相机 USB Host 与 CP3 EDL。
 - 当前 APK：`dist/android/Action5Workbench-2026-12-01-cp2.apk`，967 613 bytes，SHA-256 `8fc270547b44e13232047e5f8d6149ee87194cb7a6baa08f551c2181c77629ab`，Android Debug 签名（非发布签名）。
+
+## 2026-12-02 00:56 无线 ADB + 相机 USB 真机验收
+
+用户回家后开启 Xiaomi 14 无线调试。配对与连接：
+
+```bash
+adb mdns services   # 发现 _adb-tls-pairing._tcp 192.168.31.76:45345
+adb pair 192.168.31.76:45345 <六位配对码>
+adb connect 192.168.31.76:34041
+```
+
+结果：`adb devices -l` 显示 `192.168.31.76:34041 device product:houji model:23127PN0CC`；后续安装、启动、logcat、`adb forward` 全部通过 Wi-Fi 完成。
+
+### 普通 USB
+
+相机用 USB-C 接到手机并授权后，`GET /api/prepare` 返回：
+
+```json
+{"inventory":{"mode":"android","usb":[{"vid":11427,"pid":37,"product":"OsmoAction5pro_SN:0799FF23","serial":"123456789ABCDEF"}],"edl":[]},
+ "state":{"phase":"ordinary","serial":""},
+ "usb_state":{"state":"dji-normal-no-adb","message":"","authorization_hint":""}}
+```
+
+即 VID 0x2CA3 / PID 0x0025、普通 USB、无 ADB，符合 Android 端“只读状态”的预期。logcat 确认 `USB_DEVICE_ATTACHED` 广播触发了 `dev.action5.workbench/.MainActivity` 自动拉起。页面显示“普通 USB 已连接 / 相机已连接（普通 USB） / USB 状态：DJI 普通 USB（只读状态）”。
+
+### 9008/EDL
+
+用户用深刷线把相机切到 9008 后，`GET /api/prepare` 返回：
+
+```json
+{"inventory":{"mode":"android","usb":[{"vid":1478,"pid":36872,"product":"QUSB_BULK_CID:0437_SN:0799FF23","serial":"/dev/bus/usb/001/002"}],"edl":[]},
+ "state":{"phase":"edl","serial":"/dev/bus/usb/001/002"},
+ "usb_state":{"state":"edl-9008","message":"9008/EDL 已连接；Android 端的 EDL 读取与写入能力尚未实现。"}}
+```
+
+即 VID 0x05C6 / PID 0x9008，Android USB Host 能枚举并显示“9008/EDL 已连接”。页面明确只读、不会写入相机。
+
+### 用户反馈的时序差异
+
+用户观察到：从按住深刷线按钮接上 Action 开始，PC 端约 3–5 秒出现 9008，而手机端约需 30 秒才显示“EDL 已连接”。因此 Android 页面的引导已改为：**进入 9008 时按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开**，并在能力说明里注明手机端通常比电脑慢。CP3 的只读读取流程也应沿用这条引导。
+
+### 仍未验证
+
+- 900E/QDL 中间态。
+- 诊断文件在真机的实际保存路径与 `shutdown` 退出。
+- 横竖屏/切后台/进程被杀后的 USB 重连（后续补）。

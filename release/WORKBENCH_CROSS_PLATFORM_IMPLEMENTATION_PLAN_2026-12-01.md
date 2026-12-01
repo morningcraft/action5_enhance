@@ -305,6 +305,8 @@ POST /api/shutdown
 - CP0 已完成：`workbench/contract.json` v1（13 capability / 20 路由）、`GET /api/capabilities`、`POST /api/diagnostics`、`--platform/--web-dist`、前端 capability gating、`dist/web-dist` 与确定性 hash；主/EDL/Root/Session/Native/Direct 浏览器套件通过。见 [合约 v1 说明](WORKBENCH_CONTRACT_V1_2026-12-01.md)。
 - CP1 macOS App 壳已实现：AppKit+WKWebView、内置 Node 22.22.0/Python 3.12.16/adb、启动本地 server、退出 `/api/shutdown` + SIGTERM/SIGKILL；`workbench/macos/smoke-test.mjs` 58 项断言通过，`.app`/DMG 已构建（ad-hoc 签名、未公证）。见 [CP1 说明](WORKBENCH_DMG_CP1_2026-12-01.md)。
 - CP2 Android 壳已实现：Kotlin WebView + 本地 loopback HTTP + USB Host 枚举，32 项 JVM 测试通过，APK 已安装到 Xiaomi 14 并验证 `/api` 与页面渲染；Android 当前只开放设备连接状态（`edl/adb/packageInstall=false`）。见 [CP2 说明](WORKBENCH_ANDROID_CP2_2026-12-01.md)。
-- CP2 剩余真机项：相机经 USB-C 接到手机后的普通 USB/9008/900E 枚举与权限弹窗；当前 Mac 只有一根线给手机 ADB，计划回家后用无线 ADB 连接手机再测，随后进入 CP3。
+- CP2 真机项已补：无线 ADB 下相机普通 USB（2CA3:0025）与 9008（05C6:9008）均被 Android 识别，`USB_DEVICE_ATTACHED` 自动拉起；手机端进入 9008 比 PC 慢（约 30s），页面已提示按住深刷线按钮直到显示“9008/EDL 已连接”。900E 未测。
+- CP3 已完成并真机验收：Android 原生 Sahara 直传 + Firehose configure + 6 LUN GPT + devinfo/abl_a/abl_b 两次读取与 SHA-256，保存到手机；`POST /api/edl/read` 返回 200（约 2.6s），ABL/devinfo hash 与已知 stock 完全一致，reset=true，未写任何分区。见 [CP3 说明](WORKBENCH_ANDROID_CP3_2026-12-01.md)。
+- 下一步 CP4：Android EDL 写入/二次 Root；仍须保持“先只读、后写入”的门禁，实验机当前 stock。
 - 实验机核心 stock→root 已通过；会话回滚/原厂恢复已真机验收并回到 stock；恢复出厂后 debugmode 已消失。
 - 实验机 `0799FF23` 当前为原厂基线，保留给 Android EDL 只读 PoC（CP3）；日用机未动。
