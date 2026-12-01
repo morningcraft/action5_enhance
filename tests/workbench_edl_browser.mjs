@@ -14,6 +14,13 @@ const chrome = process.env.A5_CHROME ?? "/Applications/Google Chrome.app/Content
 const bundles = resolve(process.env.A5_WORKBENCH_BUNDLES ?? join(repo, "dist/workbench-acceptance"));
 const workbench = resolve(process.env.A5_WORKBENCH_ROOT ?? repo);
 
+
+async function openDetails(page) {
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll('details')) node.open = true;
+  });
+}
+
 async function start(scenario) {
   const root = await mkdtemp(join(tmpdir(), "a5-edl-browser-"));
   const camera = join(root, "camera"), state = join(root, "prep-state");
@@ -44,6 +51,8 @@ try {
       }
     });
     await page.goto(success.url);
+    await openDetails(page);
+    await openDetails(page);
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     await page.locator("#prepare-identify").click();
     await page.getByText("序列号 A1B2C3D4").waitFor();
@@ -54,7 +63,7 @@ try {
 
     await page.locator("#prepare-restore-userdata").check();
     await page.locator("#prepare-restore").click();
-    await page.getByText("恢复 userdata 需要再次输入已记录的相机序列号").waitFor();
+    await page.locator("#message").getByText("恢复 userdata 需要再次输入已记录的相机序列号").waitFor();
     await page.locator("#prepare-restore-userdata").uncheck();
     await page.locator("#prepare-restore").click();
     await page.locator("#prepare-restore-plan").waitFor({ state: "visible" });
@@ -93,6 +102,8 @@ try {
       }
     });
     await page.goto(failure.url);
+    await openDetails(page);
+    await openDetails(page);
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     await page.locator("#prepare-identify").click();
     await page.getByText("序列号 A1B2C3D4").waitFor();
@@ -107,6 +118,8 @@ try {
     const page = await browser.newPage({ viewport: { width: 1120, height: 860 } });
     page.on("dialog", dialog => dialog.accept());
     await page.goto(repair.url);
+    await openDetails(page);
+    await openDetails(page);
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     await page.locator("#prepare-identify").click();
     await page.locator("#prepare-detail").filter({ hasText: "序列号 A1B2C3D4" }).waitFor();

@@ -138,10 +138,16 @@ class UnlockTests(BridgeCase):
         prepare.save(self.path, state)
         return folder, manifest
 
-    def test_unlock_requires_a_recorded_identify(self):
-        with self.inventory(EDL_INVENTORY):
-            with self.assertRaisesRegex(bridge.BridgeError, 'identify'):
-                bridge.command_unlock(**self.common())
+    def test_direct_9008_serial_binds_identity_without_normal_usb(self):
+        receipt = {'ok': True, 'reset_ack': True, 'mode': 'engineering-preparation'}
+        with self.inventory(EDL_INVENTORY), mock.patch.object(
+                bridge.edl, 'run_unlock', return_value=receipt):
+            payload = bridge.command_unlock(**self.common(serial=support.DEVICE_SERIAL))
+        self.assertTrue(payload['ok'])
+        state = prepare.load(self.path)
+        self.assertEqual(state['serial'], support.DEVICE_SERIAL)
+        self.assertEqual(state['steps']['identify']['receipt']['mode'], 'edl')
+        self.assertEqual(state['steps']['prepare']['status'], 'ok')
 
     def test_unlock_verifies_materials_before_opening_a_session(self):
         self.seed('identify')
@@ -510,7 +516,7 @@ class CliTests(BridgeCase):
         self.assertEqual(result.returncode, 1)
         payload = json.loads(result.stdout)
         self.assertFalse(payload['ok'])
-        self.assertIn('identify', payload['error'])
+        self.assertIn('9008', payload['error'])
 
     def test_cli_reset_and_restore_errors_are_json(self):
         reset = self.run_cli('reset', '--state-dir', str(self.state_dir))
@@ -536,7 +542,7 @@ class SafetyFlowTests(BridgeCase):
 
     def test_include_userdata_requires_second_confirmation_even_when_guard_unknown(self):
         self.seed('identify')
-        with mock.patch.object(bridge.edl, 'run_unlock') as runner:
+        with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock') as runner:
             with self.assertRaisesRegex(bridge.BridgeError, 'second'):
                 bridge.command_unlock(**self.common(include_userdata=True))
         runner.assert_not_called()

@@ -690,3 +690,112 @@ dialog[open] { animation: dialog-in 180ms var(--ease-out); }
   button, select, input { border: 1px solid ButtonText; }
   .panel, .status-line, .prepare-materials, .prepare-result, .restore-plan { border: 1px solid CanvasText; }
 }
+
+/* 2026-12-01 interaction refactor: two modes, status-first, details on demand */
+.mode-tabs {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 0 22px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 74%, var(--canvas));
+}
+.mode-tabs button {
+  min-height: 38px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.mode-tabs button[data-active="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-filter);
+}
+.mode-tabs button:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
+.prepare-status-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+.prepare-status-card .prepare-summary { margin: 0; }
+.prepare-guidance {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.prepare-status-card .status-stack { margin-top: 2px; }
+.primary-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.primary-actions .primary { min-width: 230px; }
+.diagnostics, .advanced-actions, .support-details {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.diagnostics > summary, .advanced-actions > summary, .support-details > summary {
+  padding: 14px 0 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.diagnostics > summary span { color: var(--faint); font-weight: 500; }
+.diagnostics-body, .advanced-body { display: grid; gap: 12px; padding-top: 10px; }
+.diagnostics-grid { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 14px; align-items: end; }
+.diagnostics-grid p { color: var(--faint); font-size: 0.72rem; }
+.diagnostics-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.raw-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-family: "SFMono-Regular", Menlo, monospace;
+  font-size: 0.66rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.advanced-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.extensions-gate {
+  display: grid;
+  gap: 8px;
+  max-width: 720px;
+  margin: 12px 0 28px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.extensions-gate h2 { margin-top: 4px; font-size: 1.5rem; }
+.extensions-gate p { max-width: 56ch; font-size: 0.86rem; }
+.extensions-gate button { justify-self: start; margin-top: 8px; }
+.support-panel .support-details { margin-inline: 24px; }
+.support-panel .support-details p { padding: 0; }
+@media (max-width: 720px) {
+  .diagnostics-grid { grid-template-columns: 1fr; }
+  .mode-tabs { display: flex; width: 100%; margin-bottom: 16px; }
+  .mode-tabs button { flex: 1; }
+  .prepare-status-card { padding: 15px; }
+  .primary-actions .primary { width: 100%; }
+  .support-panel .support-details { margin-inline: 18px; }
+}
+
+body[data-mode="extensions"] .flow { display: none; }

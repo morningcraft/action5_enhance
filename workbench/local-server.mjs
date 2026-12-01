@@ -203,11 +203,15 @@ async function prepareAction(action, request) {
   if (action === "identify" || action === "reset") return prepBridge(action);
   if (action === "unlock") {
     const snapshot = await prepBridge("status");
-    const serial = snapshot.state?.serial;
+    // 9008 exposes the camera serial directly.  Accept that single EDL target
+    // as the identity after the UI confirms it; normal-USB identify is only an
+    // optional pre-binding, not a mandatory step.
+    const edlSerial = snapshot.inventory?.edl?.[0]?.serial;
+    const serial = edlSerial || snapshot.state?.serial;
     const selectedRoute = snapshot.route?.id;
-    if (!serial) throw new Error("请先在普通 USB 模式下确认相机身份。");
-    if (request.confirm !== serial || request.serial !== serial) {
-      throw new Error("解锁确认与已记录的相机序列号不一致。");
+    if (!serial) throw new Error("没有检测到唯一的 9008 相机，请重新连接深刷线。");
+    if (request.confirm !== serial || (request.serial && request.serial !== serial)) {
+      throw new Error("确认的相机序列号与当前 9008 设备不一致。");
     }
     if (request.route !== undefined && request.route !== selectedRoute)
       throw new Error("页面显示的准备路线已变化；请刷新后重新确认。\n");

@@ -15,6 +15,13 @@ const bundles = resolve(process.env.A5_WORKBENCH_BUNDLES ?? join(repo, "dist/wor
 const workbench = resolve(process.env.A5_WORKBENCH_ROOT ?? repo);
 const SELF = "self-built-engineering-2026-12-01";
 
+
+async function openDetails(page) {
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll('details')) node.open = true;
+  });
+}
+
 async function start() {
   const root = await mkdtemp(join(tmpdir(), "a5-session-browser-"));
   const camera = join(root, "camera"), state = join(root, "prep-state");
@@ -63,6 +70,8 @@ try {
       await route.fulfill({ response, body: html });
     });
     await page.goto(stale.url);
+    await openDetails(page);
+    await openDetails(page);
     await settlePrepare(page);
     assert.doesNotMatch(await page.locator("#prepare-summary").innerText(), /正在读取设备准备状态/);
     const stale403 = trace.filter(event => event.status === 403 && event.body.includes("Invalid Workbench session"));
@@ -77,6 +86,8 @@ try {
     const page = await browser.newPage();
     const trace = responseTrace(page);
     await page.goto(fresh.url);
+    await openDetails(page);
+    await openDetails(page);
     await settlePrepare(page);
     assert.equal(trace.filter(event => event.status === 403).length, 0, "fresh page must not produce a 403");
     await page.close();
@@ -92,10 +103,12 @@ try {
       return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Invalid loopback request" }) });
     });
     await page.goto(deniedRead.url);
-    await page.locator("#message").filter({ hasText: "API 403: Invalid loopback request" }).waitFor();
+    await openDetails(page);
+    await openDetails(page);
+    await page.locator("#message").filter({ hasText: "Invalid loopback request" }).waitFor();
     assert.equal(prepareReads, 1, "generic loopback rejection must not trigger session recovery");
     assert.match(await page.locator("#prepare-summary").innerText(), /API 403: Invalid loopback request/);
-    assert.match(await page.locator("#message").innerText(), /API 403: Invalid loopback request/);
+    assert.match(await page.locator("#message").innerText(), /Invalid loopback request/);
     assert.equal(trace.filter(event => event.status === 403).length, 1);
     if (process.env.A5_SESSION_SCREENSHOTS) await page.screenshot({ path: join(process.env.A5_SESSION_SCREENSHOTS, "session-loopback-error.png"), fullPage: true });
     await page.close();
@@ -111,11 +124,13 @@ try {
       return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Invalid Workbench session" }) });
     });
     await page.goto(deniedWrite.url);
+    await openDetails(page);
+    await openDetails(page);
     await settlePrepare(page);
     await page.locator("#prepare-identify").click();
-    await page.getByText("未自动重试写入；请刷新页面并检查当前状态。").waitFor();
+    await page.locator("#message").getByText("工作台会话已刷新，请重新加载页面后再试。").waitFor();
     assert.equal(writes, 1, "POST 403 must never be retried automatically");
-    assert.match(await page.locator("#message").innerText(), /API 403: Invalid Workbench session/);
+    assert.match(await page.locator("#message").innerText(), /工作台会话已刷新/);
     await page.close();
   } finally { deniedWrite.server.kill(); }
 
@@ -124,6 +139,8 @@ try {
     const page = await browser.newPage();
     page.on("dialog", dialog => dialog.accept());
     await page.goto(warning.url);
+    await openDetails(page);
+    await openDetails(page);
     await settlePrepare(page);
     await page.locator("#prepare-route").selectOption(SELF);
     await page.locator("#prepare-identify").click();
@@ -149,9 +166,10 @@ try {
     const page = await browser.newPage();
     await page.route("**/api/prepare", route => route.fulfill({ status: 200, contentType: "text/html", body: "invalid JSON response" }));
     await page.goto(malformed.url);
+    await openDetails(page);
     await settlePrepare(page);
     assert.match(await page.locator("#prepare-summary").innerText(), /API 200.*JSON/);
-    assert.match(await page.locator("#message").innerText(), /API 200.*JSON/);
+    assert.match(await page.locator("#message").innerText(), /响应不是有效的 JSON 回执/);
     await page.close();
   } finally { malformed.server.kill(); }
 

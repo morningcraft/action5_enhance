@@ -15,6 +15,13 @@ const bundles = resolve(process.env.A5_WORKBENCH_BUNDLES ?? join(repo, "dist/wor
 const workbench = resolve(process.env.A5_WORKBENCH_ROOT ?? repo);
 const SELF = "self-built-engineering-2026-12-01";
 
+
+async function openDetails(page) {
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll('details')) node.open = true;
+  });
+}
+
 async function start(scenario) {
   const root = await mkdtemp(join(tmpdir(), "a5-root-browser-"));
   const camera = join(root, "camera"), state = join(root, "prep-state");
@@ -69,6 +76,8 @@ try {
       }
     });
     await page.goto(success.url);
+    await openDetails(page);
+    await openDetails(page);
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     assert.equal(await page.locator("#prepare-route").inputValue(), "legacy-engineering", "legacy route remains the default");
     await page.locator("#prepare-route").selectOption(SELF);
@@ -85,7 +94,6 @@ try {
     assert.equal(unknownRoute.status, 400, "server only accepts the status-listed route IDs");
     await page.locator("#prepare-unlock").click();
     await page.locator("#prepare-boot").filter({ hasText: "启动验证通过" }).waitFor();
-    await page.locator("#prepare-result > summary").click();
     const text = await page.locator("#prepare-result-detail").innerText();
     assert.match(text, /D1 SHA-256/);
     assert.match(text, /cmdline：.*mp_state=engineering/);
@@ -109,6 +117,7 @@ try {
       }
     });
     await page.goto(badCmdline.url);
+    await openDetails(page);
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     await page.locator("#prepare-route").selectOption(SELF);
     await page.locator("#prepare-identify").click();
@@ -130,6 +139,7 @@ try {
       }
     });
     await page.goto(qdl.url);
+    await openDetails(page);
     await page.locator("#prepare-usb").filter({ hasText: "900e/QDL" }).waitFor();
     assert.equal(await page.locator("#prepare-unlock").isDisabled(), true);
     // Explicit readonly polling must not mutate the virtual Firehose state.

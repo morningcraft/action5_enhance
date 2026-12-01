@@ -68,7 +68,7 @@ try {
     await page.locator("#archive").setInputFiles(files[id].archive);
     await page.locator("#signature").setInputFiles(signature ?? files[id].signature);
     await page.locator("#import-submit").click();
-    await page.getByText(expected).waitFor();
+    await page.locator("#message").getByText(expected).waitFor();
   }
   const status = id => page.locator("#status-" + id);
   await operation("install", ["Foundation", "a5CLI"]);
@@ -87,7 +87,7 @@ try {
   await writeFile(signatureCache, Buffer.alloc(64));
   await page.locator("#install").click();
   await page.locator("#confirm").click();
-  await page.getByText("安装前验签失败。").waitFor();
+  await page.locator("#message").getByText("安装前验签失败。").waitFor();
   assert.equal(await status("devtools-ui").getByText("已安装").isVisible(), false);
   await writeFile(signatureCache, verifiedSignature);
   await operation("install", ["照片强化", "工程界面"]);
@@ -101,13 +101,13 @@ try {
   await operation("rollback", ["照片强化"]);
   await status("photo-enhance").getByText("已安装 0.4.1").waitFor();
   await page.locator("#engineering-toggle").check();
-  await page.getByText("工程界面已启用。").waitFor();
+  await page.locator("#message").getByText("工程界面已启用。").waitFor();
   const screenshot = process.env.A5_WORKBENCH_SCREENSHOT;
   if (screenshot) await page.screenshot({ path: screenshot, fullPage: true });
 
   await page.locator("#package-foundation").check();
   await page.locator("#uninstall").click();
-  await page.getByText("请先卸载仍依赖 Foundation 的能力包", { exact: false }).waitFor();
+  await page.locator("#message").getByText("请先卸载仍依赖 Foundation 的能力包", { exact: false }).waitFor();
   await page.locator("#package-foundation").uncheck();
   await page.locator("#package-devtools-ui").check();
   await operation("uninstall", ["工程界面"]);
@@ -159,7 +159,7 @@ try {
   assert.equal(crash.status, 87);
   await page.locator("#refresh").click();
   await page.locator("#recover").click();
-  await page.getByText("恢复完成。").waitFor();
+  await page.locator("#message").getByText("恢复完成。").waitFor();
   await page.setViewportSize({ width: 390, height: 780 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   if (process.env.A5_WORKBENCH_MOBILE) await page.screenshot({ path: process.env.A5_WORKBENCH_MOBILE, fullPage: false });

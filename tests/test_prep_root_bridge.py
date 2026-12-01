@@ -44,7 +44,7 @@ class RootBridgeTests(BridgeCase):
     def test_new_route_refuses_userdata_and_manifest_override_before_session(self):
         self.seed('identify')
         bridge.command_route(state_dir=self.state_dir, route=routes.SELF_BUILT_ROUTE)
-        with mock.patch.object(bridge.edl, 'run_unlock') as writer:
+        with self.inventory(EDL_INVENTORY), mock.patch.object(bridge.edl, 'run_unlock') as writer:
             with self.assertRaisesRegex(bridge.BridgeError, 'userdata'):
                 bridge.command_unlock(**self.common(manifest_path=None, include_userdata=True,
                                                      confirm_userdata=support.DEVICE_SERIAL))

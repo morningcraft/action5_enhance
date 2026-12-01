@@ -495,8 +495,6 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
         profile = usb.load_profile(profile_path)
         path = prepare.state_path(root)
         state = prepare.load(path)
-        if (state['steps'].get('identify') or {}).get('status') != 'ok':
-            raise BridgeError('identify the camera in normal USB mode before preparing it')
         existing = state['steps'].get('prepare') or {}
         if existing.get('status') in ('ok', 'in-progress'):
             raise BridgeError('preparation was already submitted; check boot or restore the session before retrying')
@@ -507,7 +505,23 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
             raise BridgeError('selected route changed; refresh the preparation page before writing')
         if route['id'] == routes.SELF_BUILT_ROUTE and include_userdata:
             raise BridgeError('self-built route preserves userdata and does not permit include-userdata')
-        require_userdata_confirmation(include_userdata, confirm_userdata, state['serial'])
+
+        # A 9008 device already exposes its serial.  The normal-USB identify step
+        # is therefore an optional binding, not a prerequisite for a direct EDL
+        # session.  Require the caller to pass the exact EDL serial (the UI shows
+        # it as a confirmation) and bind the state to that single target before
+        # any material verification or write.
+        inventory = _inventory(profile)
+        record = usb.require_edl(serial or state.get('serial'), inventory)
+        target = usb.target_from_record(record)
+        recorded_serial = state.get('serial')
+        if recorded_serial and recorded_serial != target.serial:
+            raise BridgeError('the 9008 camera is not the camera recorded by identify')
+        if not recorded_serial:
+            prepare.record(path, state, 'identify', 'ok',
+                           {'mode': 'edl', 'serial': target.serial}, serial=target.serial)
+            state = prepare.load(path)
+        require_userdata_confirmation(include_userdata, confirm_userdata, target.serial)
         materials = images.verify(images_dir(images_dir_override),
                                   include_userdata=include_userdata,
                                   **material_options(state, profile, manifest_path))
@@ -515,11 +529,6 @@ def command_unlock(state_dir=None, images_dir_override=None, profile_path=None,
         expected_abl = _material_hash(material_receipt, 'abl')
         expected_devinfo = _material_hash(material_receipt, 'devinfo')
         expected_userdata = _material_hash(material_receipt, 'userdata') if include_userdata else None
-        inventory = _inventory(profile)
-        record = usb.require_edl(serial or state.get('serial'), inventory)
-        target = usb.target_from_record(record)
-        if state['serial'] != target.serial:
-            raise BridgeError('the 9008 camera is not the camera recorded by identify')
         output = unique_session(sessions_root(root), 'prepare')
         guard = state.get('data_guard') or boot.data_guard()
         prepare.record(path, state, 'prepare', 'in-progress', {'session': str(output)},

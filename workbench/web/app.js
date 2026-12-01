@@ -19,6 +19,9 @@ let usbPollGeneration = 0;
 let usbPollInFlight = false;
 let prepareWarning;
 let prepareWarningSession;
+let lastRawError = "";
+let activeMode = "flash";
+let modeInitialized = false;
 
 function packageName(id) { return names[id]?.[0] || id; }
 function nativeState() { return state?.native || {}; }
@@ -86,12 +89,14 @@ async function request(action, options = {}) {
   }
   if (!result.response.ok) {
     const failure = apiError(result.response.status, result.body, !isRead);
-    message(failure.message, true);
+    rememberRawError(failure);
+    message(friendlyError(failure), true);
     throw failure;
   }
   if (!result.data || typeof result.data !== "object" || Array.isArray(result.data)) {
     const failure = apiError(result.response.status, "响应不是有效的 JSON 回执。", !isRead);
-    message(failure.message, true);
+    rememberRawError(failure);
+    message(friendlyError(failure), true);
     throw failure;
   }
   return result.data;
@@ -106,6 +111,44 @@ function message(text, error = false) {
   node.hidden = !text;
   node.textContent = text;
   node.dataset.tone = error ? "error" : "normal";
+}
+
+function rememberRawError(error) {
+  lastRawError = String(error?.message || error || "");
+  const node = $("prepare-raw-error");
+  if (node) {
+    node.hidden = !lastRawError;
+    node.textContent = lastRawError;
+  }
+}
+
+function clearRawError() {
+  lastRawError = "";
+  const node = $("prepare-raw-error");
+  if (node) {
+    node.hidden = true;
+    node.textContent = "";
+  }
+}
+
+function friendlyError(error) {
+  const raw = String(error?.message || error || "").replace(/^API \d+:\s*/, "");
+  if (/Sahara error state/i.test(raw)) {
+    return "相机停在 Sahara 错误状态。请拔掉电池后重新进入 9008，再试一次。";
+  }
+  if (/Firehose configure failed.*timed out/i.test(raw)) {
+    return "进入 Firehose 超时，写入尚未开始。请确认 9008 连接稳定，必要时重新插拔深刷线再试。";
+  }
+  if (/USBError|Pipe error|Input\/Output Error/i.test(raw)) {
+    return "USB 通信中断，写入尚未开始。请重新插拔深刷线或换一个直连 USB 口。";
+  }
+  if (/Invalid Workbench session/i.test(raw)) {
+    return "工作台会话已刷新，请重新加载页面后再试。";
+  }
+  if (/identify the camera/i.test(raw)) {
+    return "还没有完成设备确认。请确认 9008 相机后重试。";
+  }
+  return raw.split("\n")[0].slice(0, 220) || "操作失败，请查看诊断信息。";
 }
 
 function make(tag, attributes = {}, content) {
@@ -128,9 +171,31 @@ function renderPrepare() {
   const deps = prepare.dependencies || {};
   const usb = prepare.usb_state || {};
   const phases = { ordinary: "普通 USB", edl: "9008/EDL", root_adb: "Root ADB", multiple: "多台设备", unavailable: "未检测", absent: "未检测", none: "未连接" };
-  const next = stateInfo.steps?.[stateInfo.next]?.label || stateInfo.next
-    || (usb.state === "dji-normal-no-adb" ? "进入 9008 / EDL" : "无");
-  summary.textContent = `相机：${phases[inventory.mode] || inventory.mode || "未知"} · 准备阶段：${phases[stateInfo.phase] || stateInfo.phase || "未知"} · 下一步：${next}`;
+  const edlSerial = inventory.edl?.[0]?.serial || "";
+  const targetSerial = stateInfo.serial || edlSerial;
+  let summaryText, guidanceText;
+  if (usb.state === "edl-9008") {
+    summaryText = "9008 相机已连接，可以开始备份并解锁";
+    guidanceText = "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。";
+  } else if (usb.state === "qdl-900e") {
+    summaryText = "相机停在 900e 中间态";
+    guidanceText = "请拔掉相机、长按电源，再重新进入 9008；不要在这个状态重复操作。";
+  } else if (usb.state === "dji-normal-no-adb") {
+    summaryText = "普通 USB 已连接，等待进入 9008";
+    guidanceText = "要刷机或解锁，请用深刷线进入 9008。已 Root 的相机可以直接切到“扩展包”。";
+  } else if (stateInfo.phase === "root_adb") {
+    summaryText = "相机已 Root，可以安装扩展包";
+    guidanceText = "切换到“扩展包”选择要安装的能力；刷机和恢复操作仍在当前页。";
+  } else if (!usb.state || usb.state === "absent" || usb.state === "usb-other") {
+    summaryText = "等待相机连接";
+    guidanceText = "普通 USB 用于查看和扩展包；刷机请用深刷线进入 9008。";
+  } else {
+    summaryText = "设备已连接，请查看当前状态";
+    guidanceText = "按当前提示继续；复杂细节在“诊断信息”里。";
+  }
+  summary.textContent = summaryText;
+  const guidance = $("prepare-guidance");
+  if (guidance) guidance.textContent = guidanceText;
   const parts = [];
   if (stateInfo.serial) parts.push("序列号 " + stateInfo.serial);
   parts.push("材料：默认安全路径 " + (materials.ready_for_default ?? materials.ready ? "已就绪" : "未就绪") + (route.allows_userdata === false ? "；本路线保留 userdata" : "；含 userdata " + (materials.ready_for_full ? "已就绪" : "未就绪")));
@@ -173,6 +238,11 @@ function renderPrepare() {
   const bootWords = { pending: "等待启动验证（尚未完成）", ok: "启动验证通过", repaired: "已修复并通过启动验证", needs_replug: "需现场重插/唤醒后重新检测", failed: "启动验证失败；请保留回执并现场处理" };
   $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
   $("prepare-boot").dataset.status = boot.status || "";
+  const rootPhase = stateInfo.phase === "root_adb";
+  $("prepare-unlock").hidden = rootPhase;
+  $("prepare-verify-boot").hidden = !["pending", "needs_replug", "failed"].includes(boot.status);
+  const primaryActions = $("prepare-unlock")?.closest(".primary-actions");
+  if (primaryActions) primaryActions.hidden = rootPhase && $("prepare-verify-boot").hidden;
   const preparation = prepare.preparation_result || {};
   const rawCmdline = boot.cmdline || preparation.cmdline || "";
   const cmdlineValidity = boot.cmdline_valid ?? boot.cmdline_ok ?? preparation.cmdline_valid;
@@ -198,7 +268,7 @@ function renderPrepare() {
   $("prepare-userdata-confirm").disabled = busy || !include.checked;
   $("prepare-refresh").disabled = busy;
   $("prepare-identify").disabled = busy || inventory.mode === "multiple";
-  $("prepare-unlock").disabled = busy || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !!prepareWarning || !(materials.ready_for_default ?? materials.ready) || !stateInfo.serial || (include.checked && $("prepare-userdata-confirm").value !== stateInfo.serial);
+  $("prepare-unlock").disabled = busy || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !!prepareWarning || !(materials.ready_for_default ?? materials.ready) || !targetSerial || (include.checked && $("prepare-userdata-confirm").value !== targetSerial);
   $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(boot.status);
   $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
   $("prepare-restore").disabled = busy || !prepare.restore?.available;
@@ -263,8 +333,12 @@ async function prepareOperation(action, values, notice) {
     // and must not leave the expected no-root 400 as a red page banner.
     try { await refresh(); } catch (error) {
       state = undefined;
-      if (!expectedNoRoot(error)) message(error.message, true);
+      if (!expectedNoRoot(error)) {
+        rememberRawError(error);
+        message(friendlyError(error), true);
+      }
     }
+    clearRawError();
     if (action === "restore" && result.plan) message("恢复计划已生成，核对后再确认写入。");
     else if (action === "verify-boot" || action === "repair") {
       const boot = result.boot_verification || {};
@@ -280,7 +354,8 @@ async function prepareOperation(action, values, notice) {
     return result;
   } catch (error) {
     await refreshPrepare();
-    message(error.message, true);
+    rememberRawError(error);
+    message(friendlyError(error), true);
     return null;
   } finally {
     busy = false;
@@ -301,6 +376,45 @@ function renderRestorePlan(plan) {
   holder.append(list);
   holder.hidden = false;
   $("prepare-restore-confirm").hidden = false;
+}
+
+function extensionsReady() {
+  return Boolean(state && (state.mode === "fixture" || prepare?.state?.phase === "root_adb"));
+}
+
+function renderModes() {
+  const ready = extensionsReady();
+  // Mode is chosen once after the initial device/prepare reads.  It never
+  // switches underneath the user while a flash operation is completing.
+
+  const gate = $("extensions-gate"), content = $("extensions-content");
+  if (gate) gate.hidden = ready;
+  if (content) content.hidden = !ready;
+  const flash = $("flash-mode"), ext = $("extensions-mode");
+  if (flash) flash.hidden = activeMode !== "flash";
+  if (ext) ext.hidden = activeMode !== "extensions";
+  document.body.dataset.mode = activeMode;
+  for (const [id, mode] of [["mode-flash", "flash"], ["mode-extensions", "extensions"]]) {
+    const button = $(id);
+    if (!button) continue;
+    button.setAttribute("aria-selected", String(activeMode === mode));
+    button.dataset.active = String(activeMode === mode);
+  }
+}
+
+function chooseInitialMode() {
+  if (modeInitialized) return;
+  modeInitialized = true;
+  if (!extensionsReady()) return;
+  const boot = prepare?.boot_verification || prepare?.state?.boot_verification || {};
+  const prepareStatus = prepare?.state?.steps?.prepare?.status;
+  const activeFlight = !!prepare?.state?.boot_session || ["pending", "failed", "in-progress"].includes(prepareStatus) || ["pending", "needs_replug", "failed"].includes(boot.status);
+  if (!activeFlight) activeMode = "extensions";
+}
+
+function setMode(mode) {
+  activeMode = mode === "extensions" ? "extensions" : "flash";
+  renderModes();
 }
 
 function render() {
@@ -333,6 +447,7 @@ function render() {
   const usb = prepare?.usb_state || {};
   const usbReady = ["adb-ready", "fastboot-ready", "dji-normal-no-adb", "edl-9008", "qdl-900e"].includes(usb.state);
   connection.textContent = state?.mode === "fixture" ? "模拟设备"
+    : prepare?.state?.phase === "root_adb" ? "相机已 Root"
     : state ? "相机已连接"
     : usb.state === "edl-9008" ? "9008/EDL 已连接"
     : usb.state === "dji-normal-no-adb" ? "普通 USB 已连接"
@@ -344,13 +459,20 @@ function render() {
   $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
   renderPrepare();
+  renderModes();
 }
 
 function renderNative() {
   const section = $("native-section"), list = $("native-packages"), native = nativeState(), entries = nativeEntries();
   list.replaceChildren();
-  section.hidden = !native.supported && !native.pending && !entries.length && !native.error;
-  if (section.hidden) return;
+  // Do not put low-level native runtime diagnostics in the normal package view.
+  // If native is unsupported and there is nothing to install, keep this section
+  // out of the user's way entirely.
+  if (!entries.length && !native.pending && !native.supported) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
   if (native.error) list.append(make("p", { className: "selection-hint error" }, "Native 状态不可用：" + native.error));
   if (native.pending) list.append(make("p", { className: "selection-hint" }, "Native 能力包事务尚未完成；请使用“恢复中断操作”。"));
   if (!entries.length && !native.error) list.append(make("p", { className: "selection-hint" }, native.supported ? "尚未导入 native 能力包。" : "当前 Foundation 不支持 native 能力包。"));
@@ -410,7 +532,8 @@ async function perform(operation, notice) {
     const result = await operation();
     if (typeof result === "string") message(result);
   } catch (error) {
-    message(error.message, true);
+    rememberRawError(error);
+    message(friendlyError(error), true);
   } finally {
     busy = false;
     render();
@@ -541,6 +664,23 @@ $("recover").addEventListener("click", () => perform(async () => {
   return "恢复完成。";
 }, "正在恢复…"));
 
+$("mode-flash").addEventListener("click", () => setMode("flash"));
+$("mode-extensions").addEventListener("click", () => setMode("extensions"));
+$("switch-flash").addEventListener("click", () => setMode("flash"));
+$("copy-diagnostics").addEventListener("click", async () => {
+  const chunks = [
+    $("prepare-detail")?.textContent || "",
+    $("prepare-materials")?.textContent || "",
+    $("prepare-result-detail")?.textContent || "",
+    $("prepare-raw-error")?.textContent || "",
+  ].filter(Boolean);
+  try {
+    await navigator.clipboard.writeText(chunks.join("\n\n"));
+    message("诊断信息已复制，可以粘贴给支持人员。");
+  } catch {
+    message("复制失败；请打开诊断信息手动选择。", true);
+  }
+});
 $("prepare-refresh").addEventListener("click", () => void refreshPrepare());
 $("prepare-include-userdata").addEventListener("change", () => renderPrepare());
 $("prepare-route").addEventListener("change", event => {
@@ -567,12 +707,12 @@ $("prepare-identify").addEventListener("click", () => {
   void prepareOperation("identify", {}, "正在读取普通 USB 相机身份…");
 });
 $("prepare-unlock").addEventListener("click", () => {
-  const serial = prepare?.state?.serial;
-  if (!serial) { message("请先在普通 USB 模式下确认相机身份。", true); return; }
+  const serial = prepare?.state?.serial || prepare?.inventory?.edl?.[0]?.serial;
+  if (!serial) { message("没有检测到唯一的 9008 相机，请重新连接深刷线。", true); return; }
   const include_userdata = $("prepare-include-userdata").checked;
   const confirm_userdata = $("prepare-userdata-confirm").value;
   const dataChoice = include_userdata ? "将替换 userdata，当前扩展配置可能丢失。" : "保留当前 /data 与扩展配置。";
-  if (!window.confirm(`将备份并准备相机 ${serial} 的工程引导。\n${dataChoice}\n写入后还需验证启动。是否继续？`)) return;
+  if (!window.confirm(`检测到 9008 相机 ${serial}。\n将备份并准备这台相机的工程引导。\n${dataChoice}\n写入后还需验证启动。是否继续？`)) return;
   void (async () => {
     const result = await prepareOperation("unlock", { serial, confirm: serial, route: prepare?.route?.id,
       include_userdata, confirm_userdata }, "正在执行单次 9008 工程准备（默认保留数据）…");
@@ -642,3 +782,5 @@ try {
 }
 await refreshPrepare();
 render();
+chooseInitialMode();
+renderModes();
