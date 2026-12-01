@@ -52,7 +52,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(serverUrl);
-  await page.getByText("模拟设备", { exact: true }).waitFor();
+  await page.locator("#connection").filter({ hasText: "模拟设备" }).waitFor();
   assert.equal((await fetch(serverUrl + "api/state")).status, 403);
   assert.equal(await page.locator("#package-foundation").isChecked(), true);
   assert.equal(await page.locator("#package-a5CLI").isChecked(), true);
@@ -62,7 +62,7 @@ try {
     await page.locator("#review").waitFor({ state: "visible" });
     for (const value of expected) assert.ok(await page.locator("#plan").getByText(value).isVisible());
     await page.locator("#confirm").click();
-    await page.getByText("操作完成，设备已通过状态检查。").waitFor();
+    await page.locator("#message").getByText("操作完成，设备已通过状态检查。").waitFor();
   }
   async function importPackage(id, signature, expected) {
     await page.locator("#archive").setInputFiles(files[id].archive);

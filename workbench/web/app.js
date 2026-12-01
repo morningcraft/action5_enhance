@@ -112,9 +112,13 @@ function post(action, values) {
 
 function message(text, error = false) {
   const node = $("message");
-  node.hidden = !text;
-  node.textContent = text;
-  node.dataset.tone = error ? "error" : "normal";
+  if (node) {
+    node.hidden = !text;
+    node.textContent = text;
+    node.dataset.tone = error ? "error" : "normal";
+  }
+  const detail = $("status-detail-message");
+  if (detail) detail.textContent = text || "—";
 }
 
 function rememberRawError(error) {
@@ -124,6 +128,11 @@ function rememberRawError(error) {
     node.hidden = !lastRawError;
     node.textContent = lastRawError;
   }
+  const detail = $("status-detail-raw");
+  if (detail) {
+    detail.hidden = !lastRawError;
+    detail.textContent = lastRawError;
+  }
 }
 
 function clearRawError() {
@@ -132,6 +141,11 @@ function clearRawError() {
   if (node) {
     node.hidden = true;
     node.textContent = "";
+  }
+  const detail = $("status-detail-raw");
+  if (detail) {
+    detail.hidden = true;
+    detail.textContent = "";
   }
 }
 
@@ -190,8 +204,8 @@ function renderPrepare() {
   const targetSerial = stateInfo.serial || edlSerial;
   let summaryText, guidanceText;
   if (stateInfo.phase === "root_adb") {
-    summaryText = "相机已 Root，可以安装扩展包";
-    guidanceText = "切换到“扩展包”选择要安装的能力；刷机和恢复操作仍在当前页。";
+    summaryText = "可以安装扩展包";
+    guidanceText = "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。";
   } else if (usb.state === "edl-9008") {
     summaryText = "9008 相机已连接，可以开始备份并解锁";
     guidanceText = "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。";
@@ -210,6 +224,8 @@ function renderPrepare() {
   }
   summary.textContent = summaryText;
   summary.title = summaryText;
+  const statusDetail = $("status-detail-prepare");
+  if (statusDetail) statusDetail.textContent = summaryText;
   const guidance = $("prepare-guidance");
   if (guidance) guidance.textContent = guidanceText;
   const parts = [];
@@ -448,6 +464,8 @@ function refreshConnection() {
     : usb.state === "adb-ready" ? "ADB 已连接"
     : "等待设备";
   connection.dataset.tone = state?.mode === "fixture" ? "demo" : (state || usbReady) ? "connected" : "";
+  const detail = $("status-detail-connection");
+  if (detail) detail.textContent = connection.textContent;
 }
 
 function render() {
@@ -528,6 +546,7 @@ function controls() {
   $("install").disabled = blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.available : !state.available[id]);
   $("uninstall").disabled = !!state?.targetTest || blocked || [...selected].some(id => isNative(id) ? !nativeEntries().find(entry => entry.id === id)?.installed : !state.installed[id]);
   $("rollback").disabled = blocked;
+  $("uninstall-all").disabled = busy || !state || state.pending || native.pending || !Object.keys(state.installed || {}).length;
   $("recover").hidden = !(state?.pending || native.pending);
   $("recover").disabled = busy;
   $("refresh").disabled = busy;
@@ -543,6 +562,16 @@ async function refresh() {
   selected = new Set([...selected].filter(id => state.available[id] || state.installed[id] || nativeEntries().some(entry => entry.id === id && (entry.available || entry.installed))));
   if (firstLoad && !Object.keys(state.installed).length) selected = new Set(["foundation", "a5CLI"]);
   firstLoad = false;
+}
+
+function cancelTransientStatus() {
+  operationGeneration += 1;
+  operationActive = false;
+  clearInterval(operationTimer);
+  operationTimer = undefined;
+  const box = $("operation-progress");
+  if (box) box.hidden = true;
+  packageFeedback("");
 }
 
 function beginOperation(title, detail) {
@@ -601,7 +630,7 @@ async function waitForCameraReconnect(timeoutMs = 120000, generation = operation
   while (Date.now() - started < timeoutMs) {
     if (generation !== operationGeneration) return false;
     const seconds = Math.floor((Date.now() - started) / 1000);
-    updateOperation("等待相机重新连接…", `相机可能正在重启，已等待 ${seconds} 秒。请不要拔线或重复点击。`);
+    updateOperation("等待相机重新连接…", `相机可能正在重启，已等待 ${seconds} 秒。请不要拔线或重复点击。若相机已进入系统但仍未连接，请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”。`);
     await new Promise(resolve => setTimeout(resolve, 2000));
     const reachable = await stateIsReachable();
     if (!reachable) {
@@ -671,7 +700,10 @@ $("shutdown").addEventListener("click", async () => {
     message(friendlyError(error), true);
   }
 });
-$("refresh").addEventListener("click", () => perform(async () => {
+$("refresh").addEventListener("click", () => {
+  cancelTransientStatus();
+  message("正在刷新状态…");
+  void perform(async () => {
   await refreshPrepare();
   try {
     await refresh();
@@ -680,7 +712,8 @@ $("refresh").addEventListener("click", () => perform(async () => {
     if (expectedNoRoot(error)) return "设备准备状态已更新；Root ADB 尚未就绪。";
     throw error;
   }
-}, "正在读取状态…"));
+}, "正在读取状态…");
+});
 $("import").addEventListener("submit", event => {
   event.preventDefault();
   void perform(async () => {
@@ -697,12 +730,10 @@ $("import").addEventListener("submit", event => {
   }, "正在验证能力包…");
 });
 
-for (const action of ["install", "uninstall", "rollback"]) {
-  $(action).addEventListener("click", () => {
-    const label = { install: "安装", uninstall: "卸载", rollback: "回退" }[action];
-    packageFeedback(`正在读取${label}方案…`);
-    void perform(async () => {
-    const packages = [...selected];
+function requestPackagePlan(action, packages) {
+  const label = { install: "安装", uninstall: "卸载", rollback: "回退" }[action];
+  packageFeedback(`正在读取${label}方案…`);
+  void perform(async () => {
     const plan = await post("plan", { action, packages });
     pendingPlan = { action, packages, token: plan.token };
     $("review-title").textContent = action === "install" ? "确认安装" : action === "uninstall" ? "确认卸载" : "确认回退";
@@ -717,8 +748,22 @@ for (const action of ["install", "uninstall", "rollback"]) {
     $("review").showModal();
     return "";
   }, "正在检查依赖…");
-  });
 }
+
+for (const action of ["install", "uninstall", "rollback"]) {
+  $(action).addEventListener("click", () => requestPackagePlan(action, [...selected]));
+}
+
+$("uninstall-all").addEventListener("click", () => {
+  const installed = Object.keys(state?.installed || {});
+  if (!installed.length) {
+    packageFeedback("当前没有已安装的扩展包。", true);
+    return;
+  }
+  selected = new Set(installed);
+  render();
+  requestPackagePlan("uninstall", installed);
+});
 
 function nativePlanDetails(plan) {
   const details = [];
@@ -778,7 +823,7 @@ $("confirm").addEventListener("click", () => {
       if (reconnected) {
         finishOperation("操作完成", `相机已重新连接，${verb}结果已更新。`, "ok");
       } else {
-        finishOperation("等待相机重连", "写入可能已完成，但相机还没有重新连接；请稍后刷新状态。", "warn");
+        finishOperation("等待相机重连", "写入可能已完成，但相机还没有重新连接。请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”，再点刷新状态。", "warn");
       }
     });
     return receipt?.phase === "committed" ? "操作完成，设备已通过状态检查。" : "操作结束，请查看当前状态。";

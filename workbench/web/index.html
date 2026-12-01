@@ -19,16 +19,36 @@
       </a>
       <div class="bar-meta">
         <span class="build-label">WORKBENCH_BUILD_LABEL</span>
-        <span id="connection" class="connection" role="status" aria-live="polite">正在读取设备</span>
       </div>
     </div>
     <div class="statusbar wrap">
-      <p id="prepare-summary" class="sticky-summary">正在读取设备准备状态…</p>
+      <div class="status-readout">
+        <span class="status-item"><span class="status-label">设备</span><span id="connection" class="connection" role="status" aria-live="polite">正在读取设备</span></span>
+        <span class="status-item"><span class="status-label">状态</span><span id="prepare-summary" class="sticky-summary">正在读取设备准备状态…</span></span>
+        <p id="message" role="status" aria-live="polite" hidden></p>
+      </div>
       <div class="sticky-actions">
         <button id="diagnostics" type="button">导出诊断</button>
         <button id="refresh" type="button">刷新状态</button>
       </div>
     </div>
+    <div id="operation-progress" class="operation-progress wrap" role="status" aria-live="polite" hidden>
+      <span class="operation-spinner" aria-hidden="true"></span>
+      <div class="operation-copy">
+        <strong id="operation-title">正在处理能力包…</strong>
+        <p id="operation-detail">请不要拔线或关机。</p>
+      </div>
+      <span id="operation-elapsed" class="operation-elapsed mono">0s</span>
+    </div>
+    <details id="status-details" class="status-details wrap">
+      <summary>状态详情</summary>
+      <div class="status-details-body">
+        <p><span>设备连接</span><strong id="status-detail-connection">—</strong></p>
+        <p><span>准备状态</span><strong id="status-detail-prepare">—</strong></p>
+        <p><span>最近消息</span><strong id="status-detail-message">—</strong></p>
+        <pre id="status-detail-raw" hidden></pre>
+      </div>
+    </details>
   </header>
 
   <main id="main-content" class="wrap">
@@ -63,7 +83,6 @@
       </section>
     </div>
 
-    <p id="message" role="status" aria-live="polite" hidden></p>
 
     <section id="flash-mode" class="mode-view" role="tabpanel" aria-labelledby="mode-flash">
       <div class="dashboard">
@@ -177,15 +196,7 @@
         <button id="switch-flash" class="primary" type="button">去刷机与解锁</button>
       </div>
       <div id="extensions-content">
-        <div id="operation-progress" class="operation-progress" role="status" aria-live="polite" hidden>
-          <span class="operation-spinner" aria-hidden="true"></span>
-          <div class="operation-copy">
-            <strong id="operation-title">正在处理能力包…</strong>
-            <p id="operation-detail">请不要拔线或关机。</p>
-          </div>
-          <span id="operation-elapsed" class="operation-elapsed mono">0s</span>
-        </div>
-        <p class="extension-wait-note">安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒，请不要拔线或重复点击。</p>
+        <p class="extension-wait-note">安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒。若相机已进入系统但仍未连接，请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”。不要重复点击操作。</p>
         <section class="workspace-section" aria-labelledby="workspace-title">
           <header class="section-head">
             <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先显示方案，再等待你确认。</p></div>
@@ -203,6 +214,7 @@
                 <button id="install" class="primary" type="button" disabled title="安装左侧勾选的能力包">安装所选项</button>
                 <button id="uninstall" type="button" disabled title="卸载左侧勾选的已安装能力包">卸载所选项</button>
                 <button id="rollback" type="button" disabled title="回退到所选能力包上一次已安装版本；卸载后不能回退">回退到上次版本</button>
+                <button id="uninstall-all" type="button" disabled title="一次生成卸载全部已安装扩展的方案">清理全部扩展</button>
                 <button id="recover" type="button" hidden>恢复中断操作</button>
               </footer>
               <p class="package-action-help">这些按钮只作用于左侧勾选的能力包。回退是恢复到该包上一次安装的版本；只要历史上存在安装/卸载记录就可以尝试。没有历史时会给出明确提示，不是静默无反应。</p>

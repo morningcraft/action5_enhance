@@ -937,3 +937,65 @@ main { padding-block: 34px 28px; }
   font-size: 0.78rem;
   line-height: 1.45;
 }
+
+/* Unified sticky status dock */
+.status-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.status-item { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.status-label {
+  flex: none;
+  color: var(--faint);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.statusbar .connection { flex: none; font-size: 0.78rem; }
+.statusbar .sticky-summary { font-size: 0.78rem; }
+#message {
+  margin: 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#message[data-tone="error"] { color: var(--danger); }
+.status-details { border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.status-details summary {
+  padding: 6px 0 7px;
+  color: var(--faint);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.status-details-body {
+  display: grid;
+  gap: 7px;
+  padding: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.status-details-body p { display: flex; gap: 10px; margin: 0; }
+.status-details-body p span { flex: none; width: 64px; color: var(--faint); }
+.status-details-body p strong { font-weight: 500; overflow-wrap: anywhere; }
+.status-details-body pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--surface-2);
+  color: var(--danger);
+  font: 0.68rem/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+#operation-progress.wrap { margin: 0 auto; width: 100%; }
+@media (max-width: 720px) {
+  .status-item { align-items: flex-start; }
+  #message { white-space: normal; }
+  .status-details-body p span { width: 54px; }
+}
