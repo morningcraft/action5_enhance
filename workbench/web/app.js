@@ -5,7 +5,7 @@ const names = {
   foundation: ["Foundation", "启动、依赖与安装恢复"],
   a5CLI: ["a5CLI", "命令行与双屏诊断"],
   "photo-enhance": ["照片强化", "照片 LUT、实时取景、2x、裁切与 JPEG+RAW"],
-  "devtools-ui": ["工程界面", "FactoryMode 与二次下拉调试页"],
+  "devtools-ui": ["工程界面能力包", "FactoryMode 与二次下拉调试页（安装包）"],
 };
 let state;
 let prepare;
@@ -135,6 +135,14 @@ function clearRawError() {
   }
 }
 
+function packageFeedback(text, error = false) {
+  const node = $("package-feedback");
+  if (!node) return;
+  node.hidden = !text;
+  node.dataset.tone = error ? "error" : "normal";
+  node.textContent = text || "";
+}
+
 function friendlyError(error) {
   const raw = String(error?.message || error || "").replace(/^API \d+:\s*/, "");
   if (/Sahara error state/i.test(raw)) {
@@ -151,6 +159,9 @@ function friendlyError(error) {
   }
   if (/identify the camera/i.test(raw)) {
     return "还没有完成设备确认。请确认 9008 相机后重试。";
+  }
+  if (/no completed change to roll back|rollback.*history|history.*rollback/i.test(raw)) {
+    return "所选能力包没有可回退的历史版本。回退不是撤销卸载；只有在之前有安装/卸载记录时才能恢复上一版本。";
   }
   return raw.split("\n")[0].slice(0, 220) || "操作失败，请查看诊断信息。";
 }
@@ -178,7 +189,10 @@ function renderPrepare() {
   const edlSerial = inventory.edl?.[0]?.serial || "";
   const targetSerial = stateInfo.serial || edlSerial;
   let summaryText, guidanceText;
-  if (usb.state === "edl-9008") {
+  if (stateInfo.phase === "root_adb") {
+    summaryText = "相机已 Root，可以安装扩展包";
+    guidanceText = "切换到“扩展包”选择要安装的能力；刷机和恢复操作仍在当前页。";
+  } else if (usb.state === "edl-9008") {
     summaryText = "9008 相机已连接，可以开始备份并解锁";
     guidanceText = "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。";
   } else if (usb.state === "qdl-900e") {
@@ -187,9 +201,6 @@ function renderPrepare() {
   } else if (usb.state === "dji-normal-no-adb") {
     summaryText = "普通 USB 已连接，等待进入 9008";
     guidanceText = "要刷机或解锁，请用深刷线进入 9008。已 Root 的相机可以直接切到“扩展包”。";
-  } else if (stateInfo.phase === "root_adb") {
-    summaryText = "相机已 Root，可以安装扩展包";
-    guidanceText = "切换到“扩展包”选择要安装的能力；刷机和恢复操作仍在当前页。";
   } else if (!usb.state || usb.state === "absent" || usb.state === "usb-other") {
     summaryText = "等待相机连接";
     guidanceText = "普通 USB 用于查看和扩展包；刷机请用深刷线进入 9008。";
@@ -616,11 +627,14 @@ async function perform(operation, notice) {
   message(notice);
   try {
     const result = await operation();
+    packageFeedback("");
     if (typeof result === "string") message(result);
   } catch (error) {
-    if (operationActive) finishOperation("操作失败", friendlyError(error), "error");
+    const friendly = friendlyError(error);
+    if (operationActive) finishOperation("操作失败", friendly, "error");
+    if (activeMode === "extensions") packageFeedback(friendly, true);
     rememberRawError(error);
-    message(friendlyError(error), true);
+    message(friendly, true);
   } finally {
     busy = false;
     render();
@@ -684,12 +698,16 @@ $("import").addEventListener("submit", event => {
 });
 
 for (const action of ["install", "uninstall", "rollback"]) {
-  $(action).addEventListener("click", () => perform(async () => {
+  $(action).addEventListener("click", () => {
+    const label = { install: "安装", uninstall: "卸载", rollback: "回退" }[action];
+    packageFeedback(`正在读取${label}方案…`);
+    void perform(async () => {
     const packages = [...selected];
     const plan = await post("plan", { action, packages });
     pendingPlan = { action, packages, token: plan.token };
+    $("review-title").textContent = action === "install" ? "确认安装" : action === "uninstall" ? "确认卸载" : "确认回退";
     const details = plan.domain === "native" ? nativePlanDetails(plan) : plan.packages.map(id => {
-      const type = action === "rollback" ? (plan.after[id] ? "恢复" : "撤销安装") :
+      const type = action === "rollback" ? (plan.after[id] ? "回退到上一版本" : "回退并移除") :
         action === "uninstall" ? "卸载" : plan.before[id] ? "更新" : "安装";
       const version = plan.after[id] || plan.before[id];
       return make("li", {}, `${type} ${packageName(id)} ${version}`);
@@ -698,7 +716,8 @@ for (const action of ["install", "uninstall", "rollback"]) {
     $("plan").replaceChildren(...details);
     $("review").showModal();
     return "";
-  }, "正在检查依赖…"));
+  }, "正在检查依赖…");
+  });
 }
 
 function nativePlanDetails(plan) {

@@ -108,6 +108,13 @@ class IdentityRuleTests(unittest.TestCase):
             module.require_root_adb(output, '')
         with self.assertRaisesRegex(module.UsbError, 'multiple'):
             module.require_root_adb(output + output.splitlines()[1] + '\n', 'qcs8550_ac204')
+        # After an engineering reboot adb may omit product; the selected USB
+        # location is still sufficient to bind the Root transport.
+        no_product = ('List of devices attached\n'
+                      '123456789ABCDEF device usb:17891328X transport_id:1\n')
+        self.assertEqual(module.require_root_adb(no_product, 'qcs8550_ac204',
+                                                 expected_usb='01110000'),
+                         {'serial': '123456789ABCDEF', 'transport': '1', 'usb': '17891328X'})
 
     def test_target_requires_serial_and_cid(self):
         module = load('usb_devices')

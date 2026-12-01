@@ -70,6 +70,14 @@ class PhaseTests(unittest.TestCase):
                                       'qcs8550_ac204'), 'multiple')
         self.assertEqual(module.phase(support.make_inventory('edl'), '', 'qcs8550_ac204'), 'edl')
         self.assertEqual(module.phase({'mode': 'absent'}, '', 'qcs8550_ac204'), 'absent')
+        # adb may omit product after an engineering reboot; USB location still
+        # binds the selected camera's Root ADB transport.
+        no_product = ('List of devices attached\n'
+                      '123456789ABCDEF device usb:17891328X transport_id:1\n')
+        ordinary_with_location = support.make_inventory(
+            'ordinary', ordinary=[{'serial': support.DEVICE_SERIAL, 'location': '01110000'}])
+        self.assertEqual(module.phase(ordinary_with_location, no_product,
+                                      'qcs8550_ac204'), 'root_adb')
 
     def test_model_is_required(self):
         with self.assertRaisesRegex(prepare.PrepError, 'model'):

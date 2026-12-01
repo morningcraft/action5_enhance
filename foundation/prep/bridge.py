@@ -121,9 +121,9 @@ def adb_shell(target, command, timeout=20, input_text=None):
     return result.stdout.strip()
 
 
-def verify_root(adb_inventory, model):
+def verify_root(adb_inventory, model, expected_usb=None):
     """Require the engineering Root ADB camera and prove ``uid=0``."""
-    target = usb.require_root_adb(adb_inventory, model)
+    target = usb.require_root_adb(adb_inventory, model, expected_usb=expected_usb)
     if not target:
         raise BridgeError('no engineering Root ADB camera detected; boot the prepared camera '
                           'and connect the data cable first')
@@ -411,7 +411,10 @@ def command_status(state_dir=None, images_dir_override=None, profile_path=None,
     payload['inventory'] = inventory
     adb_inventory = adb_output()
     try:
-        payload['adb'] = (usb.require_root_adb(adb_inventory, profile['model'])
+        expected_usb = ((inventory.get('ordinary') or [{}])[0].get('location')
+                        if inventory.get('mode') == 'ordinary' else None)
+        payload['adb'] = (usb.require_root_adb(adb_inventory, profile['model'],
+                                               expected_usb=expected_usb)
                           if profile else None)
     except usb.UsbError:
         payload['adb'] = None
@@ -673,7 +676,9 @@ def command_install(state_dir=None, images_dir_override=None, profile_path=None,
         raise BridgeError('install receipt must be a JSON object')
     if state.get('boot_verification', {}).get('status') in ('pending', 'needs_replug', 'failed'):
         raise BridgeError('verify camera startup before installing extensions')
-    root = verify_root(adb_output(), profile['model'])
+    boot_target = (state.get('boot_verification') or {}).get('target') or {}
+    root = verify_root(adb_output(), profile['model'],
+                       expected_usb=boot_target.get('usb'))
     prepare.record(path, prepare.load(path), 'verify_root', 'ok', root,
                    serial=state.get('serial'))
     result = prepare.run_install(path, prepare.load(path), lambda: payload)

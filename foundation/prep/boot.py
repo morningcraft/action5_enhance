@@ -222,7 +222,7 @@ def select_target(serial, inventory, adb_inventory, model):
     records = inventory.get('ordinary') or []
     if len(records) != 1 or (records[0].get('serial') or '').upper() != serial.upper():
         raise ValueError('normal USB camera differs from the preparation session')
-    target = usb.require_root_adb(adb_inventory, model)
+    target = usb.require_root_adb(adb_inventory, model, expected_usb=records[0].get('location'))
     if not target:
         return None
     location = records[0].get('location')

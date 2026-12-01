@@ -113,6 +113,15 @@ def reset(path, archive=True):
     return state
 
 
+def _usb_location_matches(usb, expected):
+    values = {str(expected), str(expected).lower()}
+    try:
+        values.add(str(int(str(expected), 16)))
+    except ValueError:
+        pass
+    return usb in values or (usb.endswith('X') and usb[:-1] in values)
+
+
 def phase(inventory, adb_output, model):
     """Classify the current device situation from independent observations."""
     if not model:
@@ -122,6 +131,20 @@ def phase(inventory, adb_output, model):
     prepared = [line for line in (adb_output or '').splitlines()[1:]
                 if len(line.split()) > 1 and line.split()[1] == 'device'
                 and 'product:' + model in line.split()]
+    if not prepared and (inventory or {}).get('mode') == 'ordinary':
+        rows = (inventory or {}).get('ordinary') or []
+        location = rows[0].get('location') if len(rows) == 1 else None
+        if location:
+            # adb can omit product after an engineering reboot.  The USB
+            # location already identifies the selected physical camera.
+            for line in (adb_output or '').splitlines()[1:]:
+                words = line.split()
+                if len(words) < 2 or words[1] != 'device':
+                    continue
+                usb = next((word.split(':', 1)[1] for word in words
+                            if word.startswith('usb:')), None)
+                if usb and _usb_location_matches(usb, location):
+                    prepared.append(line)
     if prepared:
         return 'root_adb'
     return (inventory or {}).get('mode') or 'absent'

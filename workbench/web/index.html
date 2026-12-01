@@ -188,7 +188,7 @@
         <p class="extension-wait-note">安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒，请不要拔线或重复点击。</p>
         <section class="workspace-section" aria-labelledby="workspace-title">
           <header class="section-head">
-            <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先检查方案，再等待你确认。</p></div>
+            <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先显示方案，再等待你确认。</p></div>
           </header>
           <div class="workspace">
             <section class="panel packages-panel" aria-labelledby="packages-title">
@@ -200,16 +200,18 @@
               </div>
               <p id="selection-hint" class="selection-hint" hidden></p>
               <footer class="panel-foot actions">
-                <button id="install" class="primary" type="button" disabled>检查安装方案</button>
-                <button id="uninstall" type="button" disabled>检查卸载方案</button>
-                <button id="rollback" type="button" disabled>检查回退方案</button>
+                <button id="install" class="primary" type="button" disabled title="安装左侧勾选的能力包">安装所选项</button>
+                <button id="uninstall" type="button" disabled title="卸载左侧勾选的已安装能力包">卸载所选项</button>
+                <button id="rollback" type="button" disabled title="回退到所选能力包上一次已安装版本；卸载后不能回退">回退到上次版本</button>
                 <button id="recover" type="button" hidden>恢复中断操作</button>
               </footer>
+              <p class="package-action-help">这些按钮只作用于左侧勾选的能力包。回退是恢复到该包上一次安装的版本；只要历史上存在安装/卸载记录就可以尝试。没有历史时会给出明确提示，不是静默无反应。</p>
+              <p id="package-feedback" class="package-feedback" role="status" aria-live="polite" hidden></p>
             </section>
             <aside class="sidebar">
               <form id="import" class="panel import-panel" aria-labelledby="import-title">
                 <header class="panel-head"><div><p class="panel-kicker">本地文件</p><h2 id="import-title">导入可选能力</h2></div></header>
-                <p class="import-help">用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入左侧列表，勾选后再检查安装方案，不会立即安装。</p>
+                <p class="import-help">用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入左侧列表，勾选后再点“安装所选项”，不会立即安装。</p>
                 <label for="archive">能力包（.tar.gz）</label>
                 <input id="archive" type="file" accept=".gz,.tar.gz" required>
                 <label for="signature">签名（.sig）</label>
@@ -222,7 +224,8 @@
                 <button id="import-devtools" type="button">导入工程界面</button>
               </div>
               <section id="engineering" class="panel engineering-panel" hidden>
-                <header class="panel-head"><div><p class="panel-kicker">机身界面</p><h2>工程界面</h2></div></header>
+                <header class="panel-head"><div><p class="panel-kicker">运行时设置</p><h2>工程界面开关</h2></div></header>
+                <p class="import-help">这是安装后的运行时显示开关，不是安装包。安装/卸载请在左侧选择“工程界面能力包”。</p>
                 <label class="switch"><input id="engineering-toggle" type="checkbox"> 显示 FactoryMode 和工程调试页</label>
               </section>
             </aside>
