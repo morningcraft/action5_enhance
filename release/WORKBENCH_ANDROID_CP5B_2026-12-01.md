@@ -434,3 +434,19 @@ PackageCatalog/ArchiveImporter/TarGzReader/PackagePlanner/AndroidPackageRuntime�
   （本轮真机 `/api/adb/verify` 再次通过）；
 - 本轮所有相机操作仅限：ADB shell 只读状态、向 `/data/local/a5-workbench-protocol2` stage 支持文件
   （项目自有暂存区）、一次被安全门拒绝且已回滚的安装尝试；**未写任何分区、未进 EDL**。
+
+## 15. lead 收口：合约补齐与公开 APK 验证（2026-12-02 03:40）
+
+- `workbench/contract.json` 已补齐：Android `packageImport/packageInstall=true`，新增
+  `POST /api/display/wake`（requires `packageInstall`，24 路由 / 15 capability）。
+  `WorkbenchContractTest` 的 `PENDING_CONTRACT_ROUTES` / `ANDROID_RUNTIME_OVERRIDES` 已置空。
+- lead 真机复核（Xiaomi 14 无线 ADB + 相机 `0799FF23`，CP5B APK 与公开 APK）：
+  - `GET /api/state`：`installed={}`、`pending=false`、`root_adb=true`、free≈60.8MB；
+  - `POST /api/display/wake`：200，`primary/secondary AOD_Status :OFF`、`backlight=max`；
+  - `POST /api/plan` install foundation+a5CLI：200，before/after/fingerprints/storage/token 正确；
+  - `POST /api/adb/verify`：200 root=true，三服务 active。
+- **公开 APK** `Action5Workbench-2026-12-01-public.apk` 从 CP5B 包移除 loader/ABL/NOTICE-cp4 后重新
+  zipalign + debug 签名，SHA-256 `f7d33b8bd08305f59437217a7118b0c00490463965d2d8a3ecf57f68781194e9`；
+  已安装验证 state/verify 正常；EDL 读取/写入需用户自备材料后导入。
+- CP5B 本地 PoC APK：`Action5Workbench-2026-12-01-cp5b.apk`，SHA-256 `d31bb8934c22d02aa53df4d30ae0c88ce66b79325c7fc083765b17fca72499dd`，含 loader/ABL，禁止公开分发。
+- JVM 测试 212 项通过；`workbench/verify-release.mjs` 对 public APK + 新 DMG：pass=25/warn=5/fail=0。
