@@ -22,6 +22,13 @@
         <span id="connection" class="connection" role="status" aria-live="polite">正在读取设备</span>
       </div>
     </div>
+    <div class="statusbar wrap">
+      <p id="prepare-summary" class="sticky-summary">正在读取设备准备状态…</p>
+      <div class="sticky-actions">
+        <button id="diagnostics" type="button">导出诊断</button>
+        <button id="refresh" type="button">刷新状态</button>
+      </div>
+    </div>
   </header>
 
   <main id="main-content" class="wrap">
@@ -32,10 +39,6 @@
         <p class="hero-kicker">DJI Action 5 Pro · 本地工作台</p>
         <h1 id="page-title">相机工作台</h1>
         <p class="hero-lede">刷机、解锁、扩展包安装。先看当前状态，再做下一步。</p>
-        <div class="hero-actions">
-          <button id="diagnostics" type="button">导出诊断</button>
-          <button id="refresh" type="button">刷新状态</button>
-        </div>
       </div>
       <ol class="flow" aria-label="操作流程">
         <li><span class="flow-num">01</span><span><strong>连接相机</strong><small>普通 USB 或 9008</small></span></li>
@@ -75,7 +78,6 @@
           </header>
           <div class="prepare-body">
             <div class="prepare-status-card">
-              <p id="prepare-summary" class="prepare-summary">正在读取设备准备状态…</p>
               <p id="prepare-guidance" class="prepare-guidance"></p>
               <div class="status-stack">
                 <p id="prepare-usb" class="status-line prepare-usb" role="status" aria-live="polite"></p>

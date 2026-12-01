@@ -194,6 +194,7 @@ function renderPrepare() {
     guidanceText = "按当前提示继续；复杂细节在“诊断信息”里。";
   }
   summary.textContent = summaryText;
+  summary.title = summaryText;
   const guidance = $("prepare-guidance");
   if (guidance) guidance.textContent = guidanceText;
   const parts = [];

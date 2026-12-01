@@ -799,3 +799,62 @@ dialog[open] { animation: dialog-in 180ms var(--ease-out); }
 }
 
 body[data-mode="extensions"] .flow { display: none; }
+
+/* Compact sticky status: always-visible state + refresh, smaller hero */
+.topbar { box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 65%, transparent); }
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding-block: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.sticky-summary {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sticky-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.sticky-actions button { min-height: 32px; padding: 5px 10px; font-size: 0.76rem; box-shadow: none; }
+.hero { gap: clamp(24px, 4vw, 56px); padding: 8px 0 30px; align-items: start; }
+.hero h1 { font-size: clamp(2.1rem, 4.6vw, 3rem); letter-spacing: -0.055em; margin-top: 12px; }
+.hero-lede { margin-top: 12px; font-size: 0.92rem; max-width: 52ch; }
+main { padding-block: 34px 28px; }
+.prepare-status-card { gap: 10px; }
+.prepare-guidance { font-size: 0.86rem; }
+@media (max-width: 720px) {
+  .statusbar { gap: 10px; }
+  .sticky-summary { white-space: normal; font-size: 0.76rem; line-height: 1.35; }
+  .sticky-actions button { padding-inline: 8px; }
+  main { padding-block: 24px 18px; }
+  .hero { padding-bottom: 22px; }
+  .hero h1 { font-size: clamp(2rem, 10vw, 2.7rem); }
+}
+
+/* Compact the hero: three steps become a single horizontal rail on desktop too. */
+.flow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 18px;
+  border-top: 0;
+}
+.flow li {
+  grid-template-columns: 1fr;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.flow-num { font-size: 0.68rem; }
+@media (max-width: 720px) {
+  .flow { gap: 0 10px; }
+  .flow li { padding-top: 10px; }
+}
