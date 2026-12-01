@@ -281,6 +281,7 @@ function renderPrepare() {
   const restoreUserdata = $("prepare-restore-userdata");
   $("prepare-restore-userdata-confirm-label").hidden = !restoreUserdata.checked;
   $("prepare-restore-userdata-confirm").disabled = busy || !restoreUserdata.checked;
+  refreshConnection();
 }
 
 function stopUsbPolling() {
@@ -422,6 +423,22 @@ function setMode(mode) {
   renderModes();
 }
 
+function refreshConnection() {
+  const connection = $("connection");
+  if (!connection) return;
+  const usb = prepare?.usb_state || {};
+  const usbReady = ["adb-ready", "fastboot-ready", "dji-normal-no-adb", "edl-9008", "qdl-900e"].includes(usb.state);
+  connection.textContent = state?.mode === "fixture" ? "模拟设备"
+    : prepare?.state?.phase === "root_adb" ? "相机已 Root"
+    : state ? "相机已连接"
+    : usb.state === "edl-9008" ? "9008/EDL 已连接"
+    : usb.state === "dji-normal-no-adb" ? "普通 USB 已连接"
+    : usb.state === "qdl-900e" ? "900e 中间态"
+    : usb.state === "adb-ready" ? "ADB 已连接"
+    : "等待设备";
+  connection.dataset.tone = state?.mode === "fixture" ? "demo" : (state || usbReady) ? "connected" : "";
+}
+
 function render() {
   const list = $("packages");
   list.replaceChildren();
@@ -448,18 +465,7 @@ function render() {
   renderNative();
   const targetBanner=$("target-test-banner");
   if (targetBanner) {targetBanner.hidden=!state?.targetTest;targetBanner.textContent="TARGET TEST / NOT FOR PUBLICATION · Phase A · ADAPTERS DISABLED";}
-  const connection = $("connection");
-  const usb = prepare?.usb_state || {};
-  const usbReady = ["adb-ready", "fastboot-ready", "dji-normal-no-adb", "edl-9008", "qdl-900e"].includes(usb.state);
-  connection.textContent = state?.mode === "fixture" ? "模拟设备"
-    : prepare?.state?.phase === "root_adb" ? "相机已 Root"
-    : state ? "相机已连接"
-    : usb.state === "edl-9008" ? "9008/EDL 已连接"
-    : usb.state === "dji-normal-no-adb" ? "普通 USB 已连接"
-    : usb.state === "qdl-900e" ? "900e 中间态"
-    : usb.state === "adb-ready" ? "ADB 已连接"
-    : "等待设备";
-  connection.dataset.tone = state?.mode === "fixture" ? "demo" : (state || usbReady) ? "connected" : "";
+  refreshConnection();
   $("engineering").hidden = !!state?.targetTest || !state?.installed?.["devtools-ui"];
   $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
