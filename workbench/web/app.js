@@ -288,9 +288,12 @@ function renderPrepare() {
   $("prepare-usb").dataset.state = usb.state || "";
   const guard = prepare.data_guard || {};
   const extensions = prepare.extensions_installed;
-  $("prepare-guard").textContent = extensions === true
-    ? "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。"
-    : "数据保护：" + (guard.message || (guard.status === "clear" ? "未检测到已安装扩展；默认仍不写 userdata。" : "状态未知；默认不写 userdata。"));
+  const liveAdb = !!prepare.adb || usb.state === "adb-ready";
+  $("prepare-guard").textContent = !liveAdb
+    ? "数据保护：当前是普通 USB，未读取扩展安装状态；默认不写 userdata。"
+    : extensions === true
+      ? "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。"
+      : "数据保护：" + (guard.message || (guard.status === "clear" ? "未检测到已安装扩展；默认仍不写 userdata。" : "状态未知；默认不写 userdata。"));
   const bootWords = { pending: "等待启动验证（尚未完成）", ok: "启动验证通过", repaired: "已修复并通过启动验证", needs_replug: "需现场重插/唤醒后重新检测", failed: "启动验证失败；请保留回执并现场处理" };
   $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
   $("prepare-boot").dataset.status = boot.status || "";
