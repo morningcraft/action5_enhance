@@ -135,3 +135,9 @@ DMG 版不要求用户输入八位相机 ID。App 可以：
 浏览器自动打开
 安装/刷机完成后点“退出工作台”或关闭 Terminal
 ```
+
+
+## 6. 与 Android APK 的关系
+
+DMG 和 APK 共用同一套 `web-dist` 前端与 `/api` 合约；macOS 后端保留 Node/Python，Android 后端用 Kotlin USB Host。  
+详见 [跨平台架构](WORKBENCH_CROSS_PLATFORM_ARCHITECTURE_2026-12-01.md) 与 [实施计划](WORKBENCH_CROSS_PLATFORM_IMPLEMENTATION_PLAN_2026-12-01.md)。

@@ -13,3 +13,12 @@
 源码模式使用 Node.js 22、Python 3.10+、adb。浏览器、CLI 和模拟验收方法见 [安全流程实施说明](../release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)，支持边界见 [支持范围](SUPPORT_MATRIX.md)。诊断导出保存在本机。
 
 设备准备错误现在显示 API 状态和可读原因，进程诊断日志保存在本机 Prep/logs。过期会话的只读请求可刷新后恢复，写入错误后先核对会话和启动状态。 [最新验收修复](../release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
+
+
+## 跨平台计划
+
+当前工作台是 Mac 源版。后续目标是同一套响应式前端同时发布 macOS DMG 和 Android APK，macOS/Android 各自实现完整后端适配。顺序与 API 合约见：
+
+- [跨平台架构](../release/WORKBENCH_CROSS_PLATFORM_ARCHITECTURE_2026-12-01.md)
+- [实施计划](../release/WORKBENCH_CROSS_PLATFORM_IMPLEMENTATION_PLAN_2026-12-01.md)
+- [实验机验收计划](../release/WORKBENCH_EXPERIMENT_ACCEPTANCE_PLAN_2026-12-01.md)
