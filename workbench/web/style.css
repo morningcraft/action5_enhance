@@ -999,3 +999,84 @@ main { padding-block: 34px 28px; }
   #message { white-space: normal; }
   .status-details-body p span { width: 54px; }
 }
+
+/* Compact status dock v2 */
+.statusbar { gap: 10px; }
+.status-readout {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.statusbar .connection { flex: none; }
+.statusbar .sticky-summary {
+  flex: 0 1 auto;
+  max-width: 42%;
+  font-size: 0.78rem;
+}
+#message {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-left: 4px;
+  border-left: 2px solid color-mix(in srgb, var(--teal) 45%, var(--line));
+  color: var(--muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#message[data-tone="error"] { color: var(--danger); }
+.sticky-actions button { white-space: nowrap; }
+#operation-progress.wrap {
+  margin: 0 auto;
+  padding: 6px 12px;
+  min-height: 34px;
+}
+.operation-copy strong { font-size: 0.78rem; }
+.operation-copy p { font-size: 0.71rem; }
+.status-details {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.status-details[hidden] { display: none; }
+.status-details p { display: flex; gap: 10px; margin: 0; }
+.status-details p span { flex: none; width: 64px; color: var(--faint); }
+.status-details p strong { font-weight: 500; overflow-wrap: anywhere; }
+.status-details pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--surface-2);
+  color: var(--danger);
+  font: 0.68rem/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .status-readout { flex-wrap: wrap; gap: 5px 8px; }
+  .statusbar .sticky-summary { max-width: none; flex: 1 1 auto; }
+  #message { flex-basis: 100%; border-left: 0; padding-left: 0; white-space: normal; }
+  .sticky-actions { gap: 4px; }
+  .sticky-actions button { padding-inline: 7px; font-size: 0.7rem; }
+}
+
+#message {
+  padding: 0;
+  border: 0;
+  border-left: 2px solid color-mix(in srgb, var(--teal) 45%, var(--line));
+  border-radius: 0;
+  background: none;
+}
+#message[data-tone="error"] { border-left-color: var(--danger); }
+#status-details { box-shadow: none; }
+
+/* Extension mode is a working surface: do not spend the first screen on the hero. */
+body[data-mode="extensions"] .hero { display: none; }
+body[data-mode="extensions"] main { padding-top: 22px; }
+body[data-mode="extensions"] .mode-tabs { margin-top: 0; }

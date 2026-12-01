@@ -62,7 +62,7 @@ try {
     await page.locator("#review").waitFor({ state: "visible" });
     for (const value of expected) assert.ok(await page.locator("#plan").getByText(value).isVisible());
     await page.locator("#confirm").click();
-    await page.locator("#message").getByText("操作完成，设备已通过状态检查。").waitFor();
+    await page.locator("#operation-progress").getByText("操作完成", { exact: false }).waitFor();
   }
   async function importPackage(id, signature, expected) {
     await page.locator("#archive").setInputFiles(files[id].archive);

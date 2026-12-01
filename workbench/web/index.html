@@ -23,11 +23,12 @@
     </div>
     <div class="statusbar wrap">
       <div class="status-readout">
-        <span class="status-item"><span class="status-label">设备</span><span id="connection" class="connection" role="status" aria-live="polite">正在读取设备</span></span>
-        <span class="status-item"><span class="status-label">状态</span><span id="prepare-summary" class="sticky-summary">正在读取设备准备状态…</span></span>
+        <span id="connection" class="connection" role="status" aria-live="polite" title="设备连接状态">正在读取设备</span>
+        <span id="prepare-summary" class="sticky-summary" title="当前准备状态">正在读取设备准备状态…</span>
         <p id="message" role="status" aria-live="polite" hidden></p>
       </div>
       <div class="sticky-actions">
+        <button id="status-details-toggle" type="button" aria-expanded="false" aria-controls="status-details">详情</button>
         <button id="diagnostics" type="button">导出诊断</button>
         <button id="refresh" type="button">刷新状态</button>
       </div>
@@ -40,15 +41,11 @@
       </div>
       <span id="operation-elapsed" class="operation-elapsed mono">0s</span>
     </div>
-    <details id="status-details" class="status-details wrap">
-      <summary>状态详情</summary>
-      <div class="status-details-body">
-        <p><span>设备连接</span><strong id="status-detail-connection">—</strong></p>
-        <p><span>准备状态</span><strong id="status-detail-prepare">—</strong></p>
-        <p><span>最近消息</span><strong id="status-detail-message">—</strong></p>
-        <pre id="status-detail-raw" hidden></pre>
-      </div>
-    </details>
+    <div id="status-details" class="status-details wrap" hidden>
+      <p><span>USB</span><strong id="status-detail-usb">—</strong></p>
+      <p><span>准备阶段</span><strong id="status-detail-phase">—</strong></p>
+      <pre id="status-detail-raw" hidden></pre>
+    </div>
   </header>
 
   <main id="main-content" class="wrap">
@@ -79,7 +76,7 @@
       </section>
       <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="相机重启后未连接提示">
         <strong>刷新后没有连接？</strong>
-        <span>重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电/进充电”，再点“刷新状态”。</span>
+        <span>重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电”，再点“刷新状态”；不要据此判断系统未启动。</span>
       </section>
     </div>
 

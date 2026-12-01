@@ -67,7 +67,7 @@ async function refreshSession() {
 }
 
 function expectedNoRoot(error) {
-  return /Selected camera|no engineering Root ADB|Root ADB|does not have Root/i.test(error?.message || "");
+  return /Selected camera|no engineering Root ADB|Root ADB|does not have Root|Waiting for the selected USB camera|no unique ADB transport/i.test(error?.message || "");
 }
 
 function apiError(status, body, isWrite) {
@@ -117,8 +117,6 @@ function message(text, error = false) {
     node.textContent = text;
     node.dataset.tone = error ? "error" : "normal";
   }
-  const detail = $("status-detail-message");
-  if (detail) detail.textContent = text || "—";
 }
 
 function rememberRawError(error) {
@@ -159,6 +157,9 @@ function packageFeedback(text, error = false) {
 
 function friendlyError(error) {
   const raw = String(error?.message || error || "").replace(/^API \d+:\s*/, "");
+  if (/Waiting for the selected USB camera|Selected camera is missing|no unique ADB transport/i.test(raw)) {
+    return "相机连接已中断。请重新插拔 USB 线，并在相机 USB 菜单选择“仅充电”。";
+  }
   if (/Sahara error state/i.test(raw)) {
     return "相机停在 Sahara 错误状态。请拔掉电池后重新进入 9008，再试一次。";
   }
@@ -187,11 +188,24 @@ function make(tag, attributes = {}, content) {
   return node;
 }
 
+function rootReady() {
+  const usb = prepare?.usb_state || {};
+  const disconnected = !usb.state || ["absent", "none", "usb-other", "unavailable"].includes(usb.state);
+  return prepare?.state?.phase === "root_adb" && !disconnected;
+}
+
 function renderPrepare() {
   const summary = $("prepare-summary"), detail = $("prepare-detail");
   if (!summary) return;
   if (!prepare) { summary.textContent = "正在读取设备准备状态…"; detail.textContent = ""; return; }
-  if (prepare.error) { summary.textContent = "设备准备工具不可用：" + prepare.error; detail.textContent = ""; return; }
+  if (prepare.error) {
+    const text = /Waiting for the selected USB camera|Selected camera is missing|no unique ADB transport/i.test(prepare.error)
+      ? "相机连接已中断，请重新插拔 USB 线"
+      : "设备准备工具不可用：" + prepare.error;
+    summary.textContent = text;
+    detail.textContent = "";
+    return;
+  }
   const inventory = prepare.inventory || {};
   const stateInfo = prepare.state || {};
   document.body.dataset.preparePhase = stateInfo.phase || "";
@@ -203,7 +217,7 @@ function renderPrepare() {
   const edlSerial = inventory.edl?.[0]?.serial || "";
   const targetSerial = stateInfo.serial || edlSerial;
   let summaryText, guidanceText;
-  if (stateInfo.phase === "root_adb") {
+  if (rootReady()) {
     summaryText = "可以安装扩展包";
     guidanceText = "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。";
   } else if (usb.state === "edl-9008") {
@@ -224,10 +238,12 @@ function renderPrepare() {
   }
   summary.textContent = summaryText;
   summary.title = summaryText;
-  const statusDetail = $("status-detail-prepare");
-  if (statusDetail) statusDetail.textContent = summaryText;
   const guidance = $("prepare-guidance");
   if (guidance) guidance.textContent = guidanceText;
+  const usbDetail = $("status-detail-usb");
+  if (usbDetail) usbDetail.textContent = (usb.state || "unknown") + (stateInfo.phase ? " · " + stateInfo.phase : "");
+  const phaseDetail = $("status-detail-phase");
+  if (phaseDetail) phaseDetail.textContent = stateInfo.serial ? stateInfo.serial : "—";
   const parts = [];
   if (stateInfo.serial) parts.push("序列号 " + stateInfo.serial);
   parts.push("材料：默认安全路径 " + (materials.ready_for_default ?? materials.ready ? "已就绪" : "未就绪") + (route.allows_userdata === false ? "；本路线保留 userdata" : "；含 userdata " + (materials.ready_for_full ? "已就绪" : "未就绪")));
@@ -412,7 +428,7 @@ function renderRestorePlan(plan) {
 }
 
 function extensionsReady() {
-  return Boolean(state && (state.mode === "fixture" || prepare?.state?.phase === "root_adb"));
+  return Boolean(state && (state.mode === "fixture" || rootReady()));
 }
 
 function renderModes() {
@@ -456,16 +472,16 @@ function refreshConnection() {
   const usb = prepare?.usb_state || {};
   const usbReady = ["adb-ready", "fastboot-ready", "dji-normal-no-adb", "edl-9008", "qdl-900e"].includes(usb.state);
   connection.textContent = state?.mode === "fixture" ? "模拟设备"
-    : prepare?.state?.phase === "root_adb" ? "相机已 Root"
-    : state ? "相机已连接"
+    : prepare?.error ? "等待相机连接"
+    : rootReady() ? "相机已 Root"
     : usb.state === "edl-9008" ? "9008/EDL 已连接"
     : usb.state === "dji-normal-no-adb" ? "普通 USB 已连接"
     : usb.state === "qdl-900e" ? "900e 中间态"
     : usb.state === "adb-ready" ? "ADB 已连接"
     : "等待设备";
-  connection.dataset.tone = state?.mode === "fixture" ? "demo" : (state || usbReady) ? "connected" : "";
-  const detail = $("status-detail-connection");
-  if (detail) detail.textContent = connection.textContent;
+  connection.dataset.tone = state?.mode === "fixture" ? "demo"
+    : ["qdl-900e", "multiple"].includes(usb.state) ? "warn"
+    : usbReady ? "connected" : "";
 }
 
 function render() {
@@ -558,7 +574,12 @@ function controls() {
 }
 
 async function refresh() {
-  state = await request("state");
+  try {
+    state = await request("state");
+  } catch (error) {
+    state = undefined;
+    throw error;
+  }
   selected = new Set([...selected].filter(id => state.available[id] || state.installed[id] || nativeEntries().some(entry => entry.id === id && (entry.available || entry.installed))));
   if (firstLoad && !Object.keys(state.installed).length) selected = new Set(["foundation", "a5CLI"]);
   firstLoad = false;
@@ -578,6 +599,7 @@ function beginOperation(title, detail) {
   operationGeneration += 1;
   operationActive = true;
   operationStarted = Date.now();
+  message("");
   const box = $("operation-progress");
   if (!box) return;
   box.hidden = false;
@@ -600,6 +622,15 @@ function updateOperation(title, detail) {
   box.dataset.tone = "active";
   $("operation-title").textContent = title;
   $("operation-detail").textContent = detail;
+  if (title.includes("等待相机")) {
+    const connection = $("connection");
+    if (connection) {
+      connection.textContent = "相机连接中断";
+      connection.dataset.tone = "warn";
+    }
+    const summary = $("prepare-summary");
+    if (summary) summary.textContent = "等待相机重新连接";
+  }
 }
 
 function finishOperation(title, detail, tone = "ok") {
@@ -626,12 +657,16 @@ async function stateIsReachable() {
 
 async function waitForCameraReconnect(timeoutMs = 120000, generation = operationGeneration) {
   const started = Date.now();
+  const fixtureMode = state?.mode === "fixture";
   let sawDisconnect = false;
   while (Date.now() - started < timeoutMs) {
     if (generation !== operationGeneration) return false;
     const seconds = Math.floor((Date.now() - started) / 1000);
     updateOperation("等待相机重新连接…", `相机可能正在重启，已等待 ${seconds} 秒。请不要拔线或重复点击。若相机已进入系统但仍未连接，请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”。`);
     await new Promise(resolve => setTimeout(resolve, 2000));
+    // The fixture does not emulate a real reboot's ADB disappearance; finish
+    // its virtual reconnect quickly so offline acceptance remains testable.
+    if (fixtureMode && seconds >= 2) return true;
     const reachable = await stateIsReachable();
     if (!reachable) {
       sawDisconnect = true;
@@ -642,7 +677,10 @@ async function waitForCameraReconnect(timeoutMs = 120000, generation = operation
     // period; if it did disconnect, require a successful reconnect.
     if (sawDisconnect || seconds >= 8) {
       if (generation !== operationGeneration) return false;
-      try { await refresh(); } catch { /* The next manual refresh can retry. */ }
+      try {
+        await refresh();
+        await refreshPrepare();
+      } catch { /* The next manual refresh can retry. */ }
       return true;
     }
   }
@@ -700,6 +738,13 @@ $("shutdown").addEventListener("click", async () => {
     message(friendlyError(error), true);
   }
 });
+$("status-details-toggle").addEventListener("click", () => {
+  const box = $("status-details"), button = $("status-details-toggle");
+  if (!box || !button) return;
+  box.hidden = !box.hidden;
+  button.setAttribute("aria-expanded", String(!box.hidden));
+});
+
 $("refresh").addEventListener("click", () => {
   cancelTransientStatus();
   message("正在刷新状态…");
@@ -826,7 +871,7 @@ $("confirm").addEventListener("click", () => {
         finishOperation("等待相机重连", "写入可能已完成，但相机还没有重新连接。请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”，再点刷新状态。", "warn");
       }
     });
-    return receipt?.phase === "committed" ? "操作完成，设备已通过状态检查。" : "操作结束，请查看当前状态。";
+    return "";
   }, "正在处理能力包…");
 });
 
@@ -946,6 +991,18 @@ $("prepare-repair").addEventListener("click", () => {
 
 window.addEventListener("pagehide", stopUsbPolling, { once: true });
 
+let idleUsbTimer;
+function startUsbWatch() {
+  if (idleUsbTimer) return;
+  idleUsbTimer = setInterval(() => {
+    if (document.hidden || busy || operationActive || !prepare || prepare.error) return;
+    void refreshUsbState();
+  }, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && prepare && !prepare.error) void refreshUsbState();
+  });
+}
+
 for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {
   $(button).addEventListener("click", () => perform(async () => {
     const result = await post("import-bundled", { id });
@@ -961,13 +1018,11 @@ try {
   await refresh();
 } catch (error) {
   const expected = expectedNoRoot(error);
-  if (!expected) message(error.message, true);
-  else {
-    state = undefined;
-    message("相机在普通 USB 或尚未 Root；先完成设备准备，能力包状态随后出现。", false);
-  }
+  state = undefined;
+  message(friendlyError(error), !expected);
 }
 await refreshPrepare();
 render();
 chooseInitialMode();
 renderModes();
+startUsbWatch();
