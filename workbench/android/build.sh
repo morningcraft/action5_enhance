@@ -164,6 +164,124 @@ CP6 must replace both with explicit user-supplied/imported files.
 NOTICE
 echo "APK 材料声明     : assets/edl/NOTICE-cp4.txt"
 
+# 1e. Package the camera-side support payload for CP5B package lifecycle.
+#
+#     These files are this project's own source (`foundation/host`,
+#     `foundation/runtime`, `workbench/runtime`); they are pushed to the camera
+#     at apply time and executed by systemd-run.  The APK never executes them on
+#     the phone.  The in-APK notice records that the CP3/CP4 EDL materials
+#     remain local-only PoC material and that support-file licensing ships
+#     with CP6.
+A5_HOST_DIR="$SCRIPT_DIR/app/src/main/assets/a5-host"
+rm -rf "$A5_HOST_DIR"
+mkdir -p "$A5_HOST_DIR"
+SUPPORT_FILES=(
+  camera_lifecycle.py file_transaction.py lifecycle.py packages.py
+  device_services.py workbench_device.py warm_reload.py
+)
+for name in "${SUPPORT_FILES[@]}"; do
+  source_file="$ROOT_DIR/foundation/host/$name"
+  [[ -f "$source_file" ]] || fail "缺少相机侧支持文件：$source_file"
+  cp "$source_file" "$A5_HOST_DIR/$name"
+done
+cp "$ROOT_DIR/foundation/runtime/profile.json" "$A5_HOST_DIR/target-profile.json"
+cp "$ROOT_DIR/workbench/runtime/warm_launch.py" "$A5_HOST_DIR/warm_launch.py"
+cp "$ROOT_DIR/workbench/runtime/liba5_warm_reload.so" "$A5_HOST_DIR/liba5_warm_reload.so"
+[[ -f "$ROOT_DIR/workbench/release-public.pem" ]] || fail "缺少 Ed25519 发布公钥 workbench/release-public.pem"
+cp "$ROOT_DIR/workbench/release-public.pem" "$A5_HOST_DIR/release-public.pem"
+cat > "$A5_HOST_DIR/NOTICE-cp5b.txt" <<'NOTICE'
+Action 5 Workbench CP5B camera-side support payload - NOTICE
+============================================================
+This APK contains the following local research/build payloads:
+
+assets/a5-host/*.py, warm_launch.py, liba5_warm_reload.so,
+target-profile.json
+  Camera-side support files from this project (foundation/host and
+  workbench/runtime).  They are pushed to the rooted camera at apply time and
+  run there by systemd-run.  The project license/notice for these files ships
+  with CP6.
+
+assets/a5-host/release-public.pem
+  Ed25519 public key used to verify imported capability archives.  Public key
+  only; the private signing key is never in the APK.
+
+assets/edl/RedMagicCommon_8Gen2_devprg
+assets/edl/self-built-abl-2026-11-30.img
+  Local CP3/CP4 PoC materials only; MUST NOT be redistributed or included in a
+  public release build (see assets/edl/NOTICE-cp4.txt).  CP6 replaces them with
+  explicit user-supplied imports.
+
+assets/a5-packages/**
+  Capability archives from this project's local-review channel, copied from
+  dist/workbench-acceptance when available.  Redistribution of these archives
+  is not granted by this APK; CP6 must define the distribution policy.
+NOTICE
+echo "CP5B 支持资产   : assets/a5-host（${#SUPPORT_FILES[@]} 个 Python 文件 + profile/runtime/公钥/NOTICE）"
+
+# 1f. Package the capability catalog for /api/import-bundled and default
+#     foundation/a5CLI plans.  Source: dist/workbench-acceptance (local build).
+#     When it is absent the APK still builds; /api/import works, but
+#     /api/import-bundled returns a readable "not_bundled" error and no default
+#     package is available for planning.
+A5_PACKAGE_DIR="$SCRIPT_DIR/app/src/main/assets/a5-packages"
+BUNDLES="$ROOT_DIR/dist/workbench-acceptance"
+rm -rf "$A5_PACKAGE_DIR"
+mkdir -p "$A5_PACKAGE_DIR/optional"
+PACKAGE_PROFILE="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$ROOT_DIR/foundation/runtime/profile.json")"
+if [[ -f "$BUNDLES/build.json" ]]; then
+  python3 - "$BUNDLES" "$A5_PACKAGE_DIR" "$PACKAGE_PROFILE" <<'PY'
+import json, os, shutil, sys
+bundles, target, profile = sys.argv[1], sys.argv[2], sys.argv[3]
+build = json.load(open(os.path.join(bundles, "build.json")))
+artifacts = build.get("artifacts", {})
+optional_prefixes = ("a5-photo-enhance-", "a5-devtools-ui-")
+# AAPT2 auto-decompresses assets whose name ends in ".gz" (dropping the
+# suffix), which would corrupt the archive.  Store the same bytes under
+# ".a5pkg" so the APK asset keeps the exact sha256 from build.json.
+def asset_name(name):
+    if name.endswith(".tar.gz"):
+        return name[:-7] + ".a5pkg"
+    return name
+copy = {}
+for name, digest in artifacts.items():
+    if name.startswith("a5-foundation-") or name.startswith("a5CLI-"):
+        source = os.path.join(bundles, name)
+        if os.path.isfile(source):
+            shutil.copyfile(source, os.path.join(target, asset_name(name)))
+            copy[asset_name(name)] = digest
+for name, digest in artifacts.items():
+    if name.startswith(optional_prefixes):
+        source = os.path.join(bundles, "optional", name)
+        signature = source + ".sig"
+        if os.path.isfile(source) and os.path.isfile(signature):
+            copy_name = asset_name(name)
+            shutil.copyfile(source, os.path.join(target, "optional", copy_name))
+            shutil.copyfile(signature, os.path.join(target, "optional", copy_name + ".sig"))
+            copy[copy_name] = digest
+build["artifacts"] = copy
+build["profile"] = profile
+json.dump(build, open(os.path.join(target, "build.json"), "w"), sort_keys=True)
+print("默认包 %d，可选包 %d" % (
+    len([n for n in copy if not n.startswith(optional_prefixes)]),
+    len([n for n in copy if n.startswith(optional_prefixes)])))
+PY
+  echo "包清单来源       : $BUNDLES"
+  python3 - "$A5_PACKAGE_DIR/build.json" <<'PY'
+import json, sys
+doc = json.load(open(sys.argv[1]))
+for name in sorted(doc["artifacts"]):
+    print("  catalog %s %s" % (doc["artifacts"][name], name))
+PY
+else
+  python3 - "$A5_PACKAGE_DIR" "$PACKAGE_PROFILE" <<'PY'
+import json, sys
+json.dump({"protocol": 2, "profile": sys.argv[2], "channel": "local-review", "artifacts": {}},
+          open(sys.argv[1] + "/build.json", "w"), sort_keys=True)
+PY
+  echo "警告：找不到 $BUNDLES/build.json；APK 不包含默认/可选能力包。" >&2
+  echo "警告：/api/import 仍可用；/api/import-bundled 将返回可读的 not_bundled 错误。" >&2
+fi
+
 # 2. Point AGP at the pinned SDK.
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$SCRIPT_DIR/local.properties"
 
@@ -204,7 +322,7 @@ APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
-OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp5.apk"
+OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp5b.apk"
 cp "$APK" "$OUT"
 
 if command -v shasum >/dev/null 2>&1; then
@@ -306,6 +424,46 @@ if [[ -n "$DEX_ADB" ]]; then
   echo "APK 内含原生 ADB client / Root 验收类：是"
 else
   fail "APK dex 中缺少 CP5 ADB client 类（AdbClient/AdbRootVerification/AndroidAdbRunner）"
+fi
+
+A5_HOST_CHECK="$(unzip -l "$OUT" | grep -E 'assets/a5-host/(workbench_device.py|target-profile.json|warm_launch.py|liba5_warm_reload.so|release-public.pem|NOTICE-cp5b.txt)' | wc -l | tr -d ' ')"
+echo
+echo "== CP5B 相机侧支持资产检查 =="
+if [[ "$A5_HOST_CHECK" == "6" ]]; then
+  unzip -l "$OUT" | grep -E 'assets/a5-host/' | sed 's/^/  /'
+  echo "APK 内含 CP5B 相机侧支持文件：是"
+else
+  fail "APK 内 CP5B 支持资产不完整（找到 $A5_HOST_CHECK/6 个关键文件）"
+fi
+if unzip -p "$OUT" assets/a5-host/NOTICE-cp5b.txt | grep -q "NOT for redistribution\|MUST NOT be redistributed"; then
+  echo "APK 内含 CP5B 材料声明：是"
+else
+  fail "APK 内 CP5B NOTICE 内容异常"
+fi
+
+echo
+echo "== 能力包清单检查 =="
+PACKAGE_ASSETS="$(unzip -l "$OUT" | grep -E 'assets/a5-packages/(build.json|[^/]+\.tar\.gz|optional/)' || true)"
+if [[ -n "$PACKAGE_ASSETS" ]]; then
+  printf '%s\n' "$PACKAGE_ASSETS"
+  unzip -p "$OUT" assets/a5-packages/build.json | grep -q '"artifacts"' \
+    || fail "APK 内 assets/a5-packages/build.json 内容异常"
+  echo "APK 内能力包清单：是"
+else
+  echo "警告：APK 内没有能力包清单资产（构建时可缺少 dist/workbench-acceptance）。" >&2
+fi
+
+DEX_CP5B="$(unzip -p "$OUT" 'classes*.dex' 2>/dev/null \
+  | LC_ALL=C tr -c '[:print:]' '\n' \
+  | grep -oE 'Ldev/action5/workbench/(AdbSync|RemotePackageDevice|PackageService|PackageCatalog|ArchiveImporter|TarGzReader|PackagePlanner|AndroidPackageRuntime);' \
+  | sort -u || true)"
+echo
+echo "== CP5B 包生命周期类检查 =="
+if [[ -n "$DEX_CP5B" ]]; then
+  printf '%s\n' "$DEX_CP5B"
+  echo "APK 内含 CP5B sync/导入/计划/执行类：是"
+else
+  fail "APK dex 中缺少 CP5B 包生命周期类"
 fi
 
 echo

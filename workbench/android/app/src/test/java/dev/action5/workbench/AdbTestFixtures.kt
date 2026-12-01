@@ -96,7 +96,21 @@ internal open class FakeAdbDevice(
     /** Commands for which the device answers OKAY and then stalls. */
     val silentCommands = HashSet<String>()
 
+    /** Virtual files created through the `sync:` service, keyed by device path. */
+    val syncFiles = LinkedHashMap<String, ByteArray>()
+
+    /** Paths for which the device answers a sync FAIL instead of accepting SEND. */
+    val syncFailPaths = HashSet<String>()
+
+    /** DATA chunk sizes observed by the fake sync service, in order. */
+    val syncDataChunks = ArrayList<Int>()
+
+    private var syncOpen = false
+    private var syncPath: String? = null
+    private var syncBuffer = java.io.ByteArrayOutputStream()
+
     private var bannerReplies = 0
+    private var openCount = 0
 
     open fun handle(packet: AdbPacket): List<AdbPacket> = when (packet.command) {
         AdbConstants.CNXN -> {
@@ -109,7 +123,59 @@ internal open class FakeAdbDevice(
         }
         AdbConstants.AUTH -> handleAuth(packet)
         AdbConstants.OPEN -> handleOpen(packet)
+        AdbConstants.WRTE -> handleSyncWrite(packet)
         else -> emptyList()
+    }
+
+    /**
+     * Minimal legacy `sync:` service: understands one request per WRTE payload
+     * (SEND / DATA / DONE / QUIT) and replies with the same sync response ids the
+     * real adbd uses.  This is what [AdbClient.push] must speak.
+     */
+    private fun handleSyncWrite(packet: AdbPacket): List<AdbPacket> {
+        if (!syncOpen) return emptyList()
+        val payload = packet.payload
+        if (payload.size < 8) return emptyList()
+        val id = AdbWire.u32(payload, 0).toInt()
+        val length = AdbWire.u32(payload, 4).toInt()
+        val deviceId = syncDeviceId
+        fun response(body: ByteArray) = listOf(
+            AdbPacketCodec.wrte(deviceId, packet.arg0, body),
+        )
+        return when (id) {
+            AdbSync.SEND -> {
+                val target = String(payload, 8, length, Charsets.UTF_8)
+                val path = target.substringBeforeLast(',')
+                if (path in syncFailPaths) {
+                    val message = "open failed: Permission denied".toByteArray(Charsets.UTF_8)
+                    response(
+                        "FAIL".toByteArray(Charsets.UTF_8) +
+                            AdbWire.le32(message.size) + message,
+                    )
+                } else {
+                    syncPath = path
+                    syncBuffer = java.io.ByteArrayOutputStream()
+                    response("OKAY".toByteArray(Charsets.UTF_8))
+                }
+            }
+            AdbSync.DATA -> {
+                syncDataChunks += length
+                syncBuffer.write(payload, 8, length)
+                response("OKAY".toByteArray(Charsets.UTF_8))
+            }
+            AdbSync.DONE -> {
+                val path = syncPath
+                if (path != null) {
+                    syncFiles[path] = syncBuffer.toByteArray()
+                }
+                response("OKAY".toByteArray(Charsets.UTF_8))
+            }
+            AdbSync.QUIT -> {
+                syncOpen = false
+                listOf(AdbPacketCodec.clse(deviceId, packet.arg0))
+            }
+            else -> response("OKAY".toByteArray(Charsets.UTF_8))
+        }
     }
 
     private fun deviceCnxn(): AdbPacket {
@@ -138,8 +204,16 @@ internal open class FakeAdbDevice(
         else -> emptyList()
     }
 
+    private var syncDeviceId = 0
+
     private fun handleOpen(packet: AdbPacket): List<AdbPacket> {
         val service = String(packet.payload, Charsets.UTF_8).trimEnd('\u0000')
+        if (service == "sync:") {
+            syncOpen = true
+            syncDeviceId = 700 + openCount
+            openCount += 1
+            return listOf(AdbPacketCodec.okay(syncDeviceId, packet.arg0))
+        }
         val v2Prefix = "shell,v2,raw:"
         val legacyPrefix = "shell:"
         val useShellProtocol: Boolean
@@ -158,6 +232,7 @@ internal open class FakeAdbDevice(
         shellRequests += command
         val hostLocalId = packet.arg0
         val deviceLocalId = 64 + shellRequests.size
+        openCount += 1
         val okay = AdbPacketCodec.okay(deviceLocalId, hostLocalId)
         if (useShellProtocol && rejectShellV2) {
             return listOf(AdbPacketCodec.clse(deviceLocalId, hostLocalId))

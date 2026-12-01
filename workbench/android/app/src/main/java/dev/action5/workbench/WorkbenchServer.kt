@@ -53,6 +53,7 @@ class WorkbenchServer(
     private val edlRead: EdlReadRunner? = null,
     private val edlWrite: EdlWriteRunner? = null,
     private val adbVerify: AdbVerifyRunner? = null,
+    private val packages: PackageApi? = null,
     private val onShutdownRequested: () -> Unit,
 ) {
     /**
@@ -240,7 +241,7 @@ class WorkbenchServer(
         }
         return when (request.path) {
             "/api/capabilities" -> jsonReply(capabilitiesPayload())
-            "/api/state" -> jsonReply(statePayload())
+            "/api/state" -> packageReply { statePayload() }
             "/api/prepare" -> jsonReply(preparePayload(usbDevices.refresh()))
             "/api/prepare/usb-state" -> jsonReply(
                 jsonObject(
@@ -253,6 +254,12 @@ class WorkbenchServer(
             "/api/edl/read" -> edlReadReply(request)
             "/api/edl/write" -> edlWriteReply(request)
             "/api/adb/verify" -> adbVerifyReply(request)
+            "/api/plan" -> planReply(request)
+            "/api/apply" -> applyReply(request)
+            "/api/import" -> importReply(request)
+            "/api/import-bundled" -> importBundledReply(request)
+            "/api/engineering" -> engineeringReply(request)
+            "/api/recover" -> recoverReply(request)
             "/api/diagnostics" -> diagnosticsReply(request)
             "/api/shutdown" -> HttpReply(
                 status = 200,
@@ -276,7 +283,13 @@ class WorkbenchServer(
         return jsonObject(fields)
     }
 
-    private fun statePayload(): JsonValue = jsonObject(
+    private fun statePayload(): JsonValue {
+        val service = packages ?: return staticStatePayload()
+        return withAdbOperation { service.statePayload() }
+    }
+
+    /** Pre-CP5B shape; only used by tests that do not inject a package service. */
+    private fun staticStatePayload(): JsonValue = jsonObject(
         linkedMapOf(
             "contract_version" to WorkbenchContract.VERSION,
             "mode" to "android",
@@ -352,7 +365,7 @@ class WorkbenchServer(
                 "data_guard" to linkedMapOf(
                     "status" to "unknown",
                     "message" to if (adbReady) {
-                        "已连接 Root ADB；扩展包状态读取（CP5B）尚未实现，默认不写 userdata。"
+                        "已连接 Root ADB；可读取/安装扩展包，默认不写 userdata。"
                     } else {
                         "Android 端尚未连接 Root ADB，扩展包状态不可读取。"
                     },
@@ -680,6 +693,127 @@ class WorkbenchServer(
         ),
     )
 
+    // ------------------------------------------------------- package lifecycle
+
+    private fun requirePackages(): PackageApi = packages
+        ?: throw HttpError(
+            404,
+            "capability_unavailable",
+            "扩展包服务未初始化（APK 内 assets/a5-host 或 a5-packages 缺失）。",
+        )
+
+    /**
+     * One exclusive ADB pipe for verification and the whole package lifecycle.
+     * A concurrent `/api/state`, plan or apply gets a clean 409 instead of
+     * interleaving two sessions on the same USB endpoint.
+     */
+    private fun withAdbOperation(block: () -> JsonValue): JsonValue {
+        if (!adbBusy.compareAndSet(false, true)) {
+            throw HttpError(409, "operation_busy", "已有 ADB 操作正在进行，请等待完成。")
+        }
+        return try {
+            block()
+        } finally {
+            adbBusy.set(false)
+        }
+    }
+
+    private fun packageReply(block: () -> JsonValue): HttpReply = try {
+        jsonReply(block())
+    } catch (error: HttpError) {
+        throw error
+    } catch (error: PackageException) {
+        errorReply(error.status, error.code, error.message ?: "扩展包操作失败。")
+    } catch (error: AdbException) {
+        errorReply(error.status, "adb_failed", error.message ?: "ADB 操作失败。")
+    } catch (error: Exception) {
+        errorReply(400, "operation_failed", error.message ?: "扩展包操作失败。")
+    }
+
+    private fun jsonBody(request: HttpRequest): JsonValue.Obj {
+        val text = request.body.toString(StandardCharsets.UTF_8).trim()
+        if (text.isEmpty()) throw HttpError(400, "operation_failed", "请求体必须是 JSON 对象。")
+        return JsonParser.parse(text) as? JsonValue.Obj
+            ?: throw HttpError(400, "operation_failed", "请求体必须是 JSON 对象。")
+    }
+
+    private fun stringField(body: JsonValue.Obj, name: String): String =
+        (body.values[name] as? JsonValue.Str)?.value
+            ?: throw HttpError(400, "operation_failed", "请求体缺少字符串字段 $name。")
+
+    private fun packageList(body: JsonValue.Obj): List<String> {
+        val value = body.values["packages"] as? JsonValue.Arr
+            ?: throw HttpError(400, "operation_failed", "请求体缺少 packages 数组。")
+        return value.values.map { element ->
+            (element as? JsonValue.Str)?.value
+                ?: throw HttpError(400, "operation_failed", "packages 必须是字符串数组。")
+        }
+    }
+
+    private fun planReply(request: HttpRequest): HttpReply {
+        val body = jsonBody(request)
+        val action = stringField(body, "action")
+        val selected = packageList(body)
+        val service = requirePackages()
+        return packageReply { withAdbOperation { service.plan(action, selected).toJson() } }
+    }
+
+    private fun applyReply(request: HttpRequest): HttpReply {
+        val body = jsonBody(request)
+        val action = stringField(body, "action")
+        val selected = packageList(body)
+        val token = stringField(body, "token")
+        val service = requirePackages()
+        return packageReply {
+            withAdbOperation { service.apply(action, selected, token) }
+        }
+    }
+
+    private fun engineeringReply(request: HttpRequest): HttpReply {
+        val body = jsonBody(request)
+        val enabled = (body.values["enabled"] as? JsonValue.Bool)?.value
+            ?: throw HttpError(400, "operation_failed", "请求体必须包含布尔字段 enabled。")
+        val service = requirePackages()
+        return packageReply { withAdbOperation { service.engineering(enabled) } }
+    }
+
+    private fun recoverReply(request: HttpRequest): HttpReply {
+        val text = request.body.toString(StandardCharsets.UTF_8).trim()
+        if (text.isNotEmpty()) {
+            JsonParser.parse(text) as? JsonValue.Obj
+                ?: throw HttpError(400, "operation_failed", "恢复请求体必须是 JSON 对象或空。")
+        }
+        val service = requirePackages()
+        return packageReply { withAdbOperation { service.recover() } }
+    }
+
+    /**
+     * `POST /api/import`: raw octet-stream capability archive plus the
+     * `x-a5-signature` 64-byte base64 Ed25519 signature, exactly like the shared
+     * page sends it.  Signature verification never reads query/body JSON.
+     */
+    private fun importReply(request: HttpRequest): HttpReply {
+        val contentType = request.headers["content-type"]
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase(Locale.US)
+            .orEmpty()
+        if (contentType != "application/octet-stream") {
+            throw HttpError(400, "operation_failed", "Choose a local capability archive")
+        }
+        val signature = request.headers["x-a5-signature"]
+            ?: throw HttpError(400, "operation_failed", "需要选择与能力包配套的 Ed25519 签名文件。")
+        val service = requirePackages()
+        return packageReply { service.importArchive(request.body, signature) }
+    }
+
+    private fun importBundledReply(request: HttpRequest): HttpReply {
+        val body = jsonBody(request)
+        val id = stringField(body, "id")
+        val service = requirePackages()
+        return packageReply { service.importBundled(id) }
+    }
+
     private fun diagnosticsReply(request: HttpRequest): HttpReply {
         val contentType = request.headers["content-type"]
             ?.substringBefore(';')
@@ -768,12 +902,17 @@ class WorkbenchServer(
             val value = line.substring(colon + 1).trim()
             headers[name] = if (headers.containsKey(name)) headers.getValue(name) + ", " + value else value
         }
+        // Capability imports are the one raw-upload route: the macOS Workbench
+        // accepts up to 16 MiB; everything else stays at the 1 MiB JSON cap.
+        val importRoute = target.startsWith("/api/import")
+        val maxBody = if (importRoute) MAX_IMPORT_BODY_BYTES else MAX_BODY_BYTES
         val contentLength = headers["content-length"]?.let { raw ->
             raw.toLongOrNull()?.takeIf { it >= 0 }
                 ?: throw HttpError(400, "operation_failed", "无效的 Content-Length。")
         } ?: 0L
-        if (contentLength > MAX_BODY_BYTES) {
-            throw HttpError(400, "operation_failed", "请求体超过 1 MB 上限。")
+        if (contentLength > maxBody) {
+            val limit = if (importRoute) "16 MB" else "1 MB"
+            throw HttpError(400, "operation_failed", "请求体超过 $limit 上限。")
         }
         val body = if (contentLength > 0) readExactly(stream, contentLength.toInt()) else ByteArray(0)
         val path = target.substringBefore('?').substringBefore('#')
@@ -898,6 +1037,7 @@ class WorkbenchServer(
         const val STOP_WAIT_MS = 500L
         const val SHUTDOWN_DELAY_MS = 200L
         const val MAX_BODY_BYTES = 1024L * 1024L
+        const val MAX_IMPORT_BODY_BYTES = 17L * 1024L * 1024L
         const val MAX_LINE_BYTES = 8 * 1024
         const val MAX_HEADERS = 64
         const val SESSION_BYTES = 24

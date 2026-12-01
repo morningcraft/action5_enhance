@@ -28,11 +28,15 @@ object WorkbenchContract {
         "edlRead" to true,
         "edlWrite" to true,
         // CP5: a rooted camera exposes the standard Android ADB interface; the
-        // App implements the ADB client natively over USB Host (post-Root
-        // verification only, no package install yet - CP5B).
+        // App implements the ADB client natively over USB Host.  CP5A added
+        // Root verification; CP5B adds the package lifecycle over the same
+        // connection (sync push + fixed remote commands + receipt polling).
         "adb" to true,
-        "packageImport" to false,
-        "packageInstall" to false,
+        // CP5B: package import (Ed25519-signed capability archives), plan and
+        // apply (install/uninstall/rollback against the camera lifecycle), plus
+        // the engineering toggle and interrupted-operation recovery.
+        "packageImport" to true,
+        "packageInstall" to true,
         "nativeExtension" to false,
         "shutdown" to true,
         "fileImport" to true,

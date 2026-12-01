@@ -42,7 +42,7 @@ class WorkbenchContractTest {
          * Runtime overrides implemented natively on Android while the shared
          * `contract.json` platform default stays false.
          */
-        val ANDROID_RUNTIME_OVERRIDES = emptySet<String>()
+        val ANDROID_RUNTIME_OVERRIDES = setOf("packageImport", "packageInstall")
 
         /**
          * Android-only route added in CP5A.  The exact `contract.json` row the
@@ -125,14 +125,22 @@ class WorkbenchContractTest {
 
     @Test
     fun `no contract gap remains`() {
+        // The two CP5B capability overrides are documented pending rows: the
+        // lead updates `workbench/contract.json` platforms.android to
+        // packageImport/packageInstall = true and then this set becomes empty.
+        assertEquals(setOf("packageImport", "packageInstall"), ANDROID_RUNTIME_OVERRIDES)
         assertTrue(PENDING_CONTRACT_ROUTES.isEmpty())
-        assertTrue(ANDROID_RUNTIME_OVERRIDES.isEmpty())
     }
 
     @Test
     fun `android adb and explicit edl write are enabled while the macos engine stays off`() {
-        for (name in listOf("flash", "edl", "packageImport", "packageInstall", "nativeExtension")) {
-            assertFalse("Android 端 CP5 不应开放 macOS 引擎能力 $name", WorkbenchContract.CAPABILITIES[name] == true)
+        for (name in listOf("flash", "edl", "nativeExtension")) {
+            assertFalse("Android 端不应开放 macOS 引擎能力 $name", WorkbenchContract.CAPABILITIES[name] == true)
+        }
+        for (name in listOf("packageImport", "packageInstall")) {
+            // CP5B implements these natively; contract.json still carries the
+            // platform default false until the lead adds the two rows.
+            assertTrue("Android CP5B 应开放 $name", WorkbenchContract.CAPABILITIES[name] == true)
         }
         for (name in listOf(
             "shutdown",

@@ -66,6 +66,7 @@ class WorkbenchServerTest {
         edlRead: EdlReadRunner? = null,
         edlWrite: EdlWriteRunner? = null,
         adbVerify: AdbVerifyRunner? = null,
+        packages: PackageApi? = null,
     ): Started {
         server?.stop()
         shutdownCount = 0
@@ -88,6 +89,7 @@ class WorkbenchServerTest {
             edlRead = edlRead,
             edlWrite = edlWrite,
             adbVerify = adbVerify,
+            packages = packages,
         ) {
             shutdownCount += 1
         }
@@ -179,8 +181,8 @@ class WorkbenchServerTest {
             "edlRead" to true,
             "edlWrite" to true,
             "adb" to true,
-            "packageImport" to false,
-            "packageInstall" to false,
+            "packageImport" to true,
+            "packageInstall" to true,
             "nativeExtension" to false,
             "shutdown" to true,
             "fileImport" to true,
@@ -338,9 +340,17 @@ class WorkbenchServerTest {
         assertEquals(1, unlockJson.get("contract_version").asInt)
         assertTrue(unlockJson.getAsJsonArray("missing_capabilities").toString().contains("edl"))
 
+        // CP5B enables packageImport/packageInstall, so /api/plan is a live
+        // route now; the server (without an injected package service in this
+        // test) answers a readable 404 only after body validation.
         val plan = call(started.port, "POST", "/api/plan", started.token, body = "{}")
-        assertEquals(404, plan.status)
-        assertEquals("capability_unavailable", JSON(plan.body).get("code").asString)
+        assertEquals(400, plan.status)
+        assertEquals("operation_failed", JSON(plan.body).get("code").asString)
+
+        // A route whose capability is still false stays capability-gated.
+        val nativeLog = call(started.port, "POST", "/api/native-log", started.token, body = "{}")
+        assertEquals(404, nativeLog.status)
+        assertEquals("capability_unavailable", JSON(nativeLog.body).get("code").asString)
 
         // Unknown path and wrong method stay route errors, not capability errors.
         val unknown = call(started.port, "GET", "/api/no-such-route", started.token)
@@ -350,6 +360,323 @@ class WorkbenchServerTest {
         val wrongMethod = call(started.port, "GET", "/api/prepare/unlock", started.token)
         assertEquals(404, wrongMethod.status)
         assertEquals("route_unavailable", JSON(wrongMethod.body).get("code").asString)
+    }
+
+    // ------------------------------------------------- CP5B package lifecycle
+
+    private class FakePackageApi : PackageApi {
+        var stateCalls = 0
+        var lastPlanAction: String? = null
+        var lastPlanPackages: List<String>? = null
+        var lastApplyAction: String? = null
+        var lastApplyToken: String? = null
+        var lastImportArchive: ByteArray? = null
+        var lastImportSignature: String? = null
+        var lastBundledId: String? = null
+        var lastEngineering: Boolean? = null
+        var recoverCalls = 0
+        var failure: PackageException? = null
+        var applyLatch: CountDownLatch? = null
+        val applyStarted = CountDownLatch(1)
+
+        override fun statePayload(): JsonValue {
+            stateCalls += 1
+            failure?.let { throw it }
+            return jsonObject(
+                linkedMapOf(
+                    "contract_version" to 1,
+                    "mode" to "android",
+                    "root_adb" to true,
+                    "installed" to linkedMapOf("foundation" to "0.4.2"),
+                    "available" to linkedMapOf("a5CLI" to linkedMapOf("version" to "0.4.0")),
+                    "pending" to false,
+                    "engineeringEnabled" to false,
+                    "data_total_bytes" to 1000,
+                    "data_free_bytes" to 900,
+                    "data_free_inodes" to 100,
+                    "data_installed_bytes" to 10,
+                    "data_recovery_temp_bytes" to 0,
+                    "native" to linkedMapOf(
+                        "supported" to false,
+                        "available" to emptyMap<String, Any?>(),
+                        "installed" to emptyMap<String, Any?>(),
+                    ),
+                ),
+            )
+        }
+
+        override fun plan(action: String, packages: List<String>): PackagePlan {
+            failure?.let { throw it }
+            lastPlanAction = action
+            lastPlanPackages = packages
+            return PackagePlan(
+                action = action,
+                packages = packages,
+                before = mapOf("foundation" to "0.4.2"),
+                after = mapOf("foundation" to "0.4.2", "a5CLI" to "0.4.0"),
+                fingerprints = mapOf("a5CLI" to "b".repeat(64)),
+                history = null,
+                storage = StorageEstimate(true, 900, 100, 100, 10, false),
+                token = "plan-token",
+            )
+        }
+
+        override fun apply(action: String, packages: List<String>, token: String): JsonValue {
+            failure?.let { throw it }
+            lastApplyAction = action
+            lastApplyToken = token
+            applyStarted.countDown()
+            applyLatch?.await(5, TimeUnit.SECONDS)
+            return jsonObject(
+                linkedMapOf(
+                    "ok" to true,
+                    "domain" to "legacy",
+                    "action" to action,
+                    "phase" to "committed",
+                ),
+            )
+        }
+
+        override fun importArchive(archive: ByteArray, signatureBase64: String): JsonValue {
+            failure?.let { throw it }
+            lastImportArchive = archive
+            lastImportSignature = signatureBase64
+            return jsonObject(linkedMapOf("ok" to true, "id" to "photo-enhance", "version" to "0.4.1"))
+        }
+
+        override fun importBundled(id: String): JsonValue {
+            failure?.let { throw it }
+            lastBundledId = id
+            return jsonObject(linkedMapOf("ok" to true, "id" to id, "version" to "0.4.0", "bundled" to true))
+        }
+
+        override fun engineering(enabled: Boolean): JsonValue {
+            failure?.let { throw it }
+            lastEngineering = enabled
+            return jsonObject(linkedMapOf("ok" to true, "enabled" to enabled))
+        }
+
+        override fun recover(): JsonValue {
+            failure?.let { throw it }
+            recoverCalls += 1
+            return jsonObject(linkedMapOf("ok" to true, "phase" to "committed"))
+        }
+    }
+
+    private fun callRaw(
+        port: Int,
+        path: String,
+        token: String,
+        body: ByteArray,
+        contentType: String,
+        signature: String? = null,
+    ): Reply {
+        val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 5_000
+        connection.setRequestProperty("x-a5-session", token)
+        connection.setRequestProperty("content-type", contentType)
+        if (signature != null) connection.setRequestProperty("x-a5-signature", signature)
+        connection.doOutput = true
+        connection.setFixedLengthStreamingMode(body.size)
+        connection.outputStream.use { it.write(body) }
+        val status = connection.responseCode
+        val stream = if (status >= 400) connection.errorStream else connection.inputStream
+        val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        return Reply(status, text, connection.contentType.orEmpty())
+    }
+
+    @Test
+    fun `state uses the package service shape when injected`() {
+        val api = FakePackageApi()
+        val started = start(packages = api)
+        val json = JSON(call(started.port, "GET", "/api/state", started.token).body)
+        assertEquals("android", json.get("mode").asString)
+        assertTrue(json.get("root_adb").asBoolean)
+        assertEquals("0.4.2", json.getAsJsonObject("installed").get("foundation").asString)
+        assertEquals("0.4.0", json.getAsJsonObject("available").getAsJsonObject("a5CLI").get("version").asString)
+        assertEquals(900L, json.get("data_free_bytes").asLong)
+        assertEquals(100L, json.get("data_free_inodes").asLong)
+        assertEquals(1, api.stateCalls)
+    }
+
+    @Test
+    fun `state maps a missing root adb to the contract error shape`() {
+        val api = FakePackageApi().apply {
+            failure = PackageException(409, "root_adb_unavailable", "未检测到 Root ADB 设备；请连接相机。")
+        }
+        val started = start(packages = api)
+        val reply = call(started.port, "GET", "/api/state", started.token)
+        assertEquals(409, reply.status)
+        val json = JSON(reply.body)
+        assertEquals("root_adb_unavailable", json.get("code").asString)
+        assertTrue(json.get("error").asString.contains("Root ADB"))
+        assertEquals(1, json.get("contract_version").asInt)
+    }
+
+    @Test
+    fun `plan forwards action and packages and returns plan shape`() {
+        val api = FakePackageApi()
+        val started = start(packages = api)
+        val reply = call(
+            started.port,
+            "POST",
+            "/api/plan",
+            started.token,
+            body = """{"action":"install","packages":["foundation","a5CLI"]}""",
+        )
+        assertEquals(200, reply.status)
+        val json = JSON(reply.body)
+        assertEquals("legacy", json.get("domain").asString)
+        assertEquals("install", json.get("action").asString)
+        assertEquals("plan-token", json.get("token").asString)
+        assertEquals(900L, json.getAsJsonObject("storage").get("free_bytes").asLong)
+        assertEquals(listOf("foundation", "a5CLI"), api.lastPlanPackages)
+    }
+
+    @Test
+    fun `plan token mismatch surfaces stale_plan as 400`() {
+        val api = FakePackageApi().apply {
+            failure = PackageException(400, "stale_plan", "安装方案已变化，请重新确认。")
+        }
+        val started = start(packages = api)
+        val reply = call(
+            started.port,
+            "POST",
+            "/api/plan",
+            started.token,
+            body = """{"action":"install","packages":["a5CLI"]}""",
+        )
+        assertEquals(400, reply.status)
+        assertEquals("stale_plan", JSON(reply.body).get("code").asString)
+    }
+
+    @Test
+    fun `apply forwards token and returns receipt result`() {
+        val api = FakePackageApi()
+        val started = start(packages = api)
+        val reply = call(
+            started.port,
+            "POST",
+            "/api/apply",
+            started.token,
+            body = """{"action":"install","packages":["foundation"],"token":"plan-token"}""",
+        )
+        assertEquals(200, reply.status)
+        val json = JSON(reply.body)
+        assertTrue(json.get("ok").asBoolean)
+        assertEquals("committed", json.get("phase").asString)
+        assertEquals("plan-token", api.lastApplyToken)
+        assertEquals("install", api.lastApplyAction)
+    }
+
+    @Test
+    fun `a second ADB operation during apply answers 409 busy`() {
+        val api = FakePackageApi().apply { applyLatch = CountDownLatch(1) }
+        val started = start(packages = api)
+        val executor = Executors.newSingleThreadExecutor()
+        val applyFuture = executor.submit<Reply> {
+            call(
+                started.port,
+                "POST",
+                "/api/apply",
+                started.token,
+                body = """{"action":"install","packages":["foundation"],"token":"t"}""",
+            )
+        }
+        assertTrue("apply 未开始", api.applyStarted.await(5, TimeUnit.SECONDS))
+        val second = call(started.port, "GET", "/api/state", started.token)
+        assertEquals(409, second.status)
+        assertEquals("operation_busy", JSON(second.body).get("code").asString)
+        api.applyLatch!!.countDown()
+        assertEquals(200, applyFuture.get(5, TimeUnit.SECONDS).status)
+        executor.shutdownNow()
+    }
+
+    @Test
+    fun `import accepts raw octet stream with signature header`() {
+        val api = FakePackageApi()
+        val started = start(packages = api)
+        val archive = ByteArray(2048) { it.toByte() }
+        val signature = "A".repeat(86) + "=="
+        val reply = callRaw(
+            started.port,
+            "/api/import",
+            started.token,
+            archive,
+            "application/octet-stream",
+            signature,
+        )
+        assertEquals(200, reply.status)
+        assertEquals("photo-enhance", JSON(reply.body).get("id").asString)
+        assertTrue(archive.contentEquals(api.lastImportArchive))
+        assertEquals(signature, api.lastImportSignature)
+    }
+
+    @Test
+    fun `import rejects a missing signature or wrong content type`() {
+        val api = FakePackageApi()
+        val started = start(packages = api)
+        val wrongType = callRaw(
+            started.port,
+            "/api/import",
+            started.token,
+            ByteArray(3),
+            "application/json",
+            "A".repeat(86) + "==",
+        )
+        assertEquals(400, wrongType.status)
+        assertEquals("operation_failed", JSON(wrongType.body).get("code").asString)
+        val missingSignature = callRaw(
+            started.port,
+            "/api/import",
+            started.token,
+            ByteArray(3),
+            "application/octet-stream",
+            null,
+        )
+        assertEquals(400, missingSignature.status)
+        assertEquals("operation_failed", JSON(missingSignature.body).get("code").asString)
+    }
+
+    @Test
+    fun `import-bundled engineering and recover routes forward requests`() {
+        val api = FakePackageApi()
+        val started = start(packages = api)
+        val bundled = call(
+            started.port,
+            "POST",
+            "/api/import-bundled",
+            started.token,
+            body = """{"id":"devtools-ui"}""",
+        )
+        assertEquals(200, bundled.status)
+        assertEquals("devtools-ui", api.lastBundledId)
+
+        val engineering = call(
+            started.port,
+            "POST",
+            "/api/engineering",
+            started.token,
+            body = """{"enabled":true}""",
+        )
+        assertEquals(200, engineering.status)
+        assertEquals(true, api.lastEngineering)
+
+        val recover = call(started.port, "POST", "/api/recover", started.token, body = "")
+        assertEquals(200, recover.status)
+        assertEquals(1, api.recoverCalls)
+
+        val badEngineering = call(
+            started.port,
+            "POST",
+            "/api/engineering",
+            started.token,
+            body = """{"enabled":"yes"}""",
+        )
+        assertEquals(400, badEngineering.status)
     }
 
     @Test

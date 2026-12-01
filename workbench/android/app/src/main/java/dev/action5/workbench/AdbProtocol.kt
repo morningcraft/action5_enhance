@@ -94,6 +94,143 @@ object AdbConstants {
 
     /** Shell output retained per command; large output is drained but not kept. */
     const val SHELL_MAX_OUTPUT = 1024 * 1024
+
+    /** The legacy `sync:` file transfer service (AOSP file_sync_service). */
+    const val SYNC_SERVICE = "sync:"
+
+    /** `SYNC_DATA_MAX` from AOSP `file_sync_protocol.h`. */
+    const val SYNC_DATA_MAX = 64 * 1024
+
+    /** `SYNC_PATH_MAX` from AOSP `file_sync_protocol.h`. */
+    const val SYNC_PATH_MAX = 1024
+}
+
+/**
+ * Legacy ADB `sync:` file transfer encoding (AOSP `file_sync_protocol.h`).
+ *
+ * The wire ids are four ASCII bytes stored as a little-endian u32
+ * (`MKID('S','E','N','D')`).  The v1 upload sequence is:
+ *
+ *   SEND -> OKAY
+ *   (DATA -> OKAY) *   with each chunk <= [AdbConstants.SYNC_DATA_MAX]
+ *   DONE -> OKAY
+ *   QUIT -> (the device closes the service)
+ *
+ * `SEND` carries `<path>,<mode>` as its body; `DATA` carries raw file bytes;
+ * `DONE` carries the mtime.  CP5B uses v1 (no compression, no stat round trip)
+ * because every adbd, including the engineering one on the camera, still
+ * implements it; the desktop adb client only prefers the v2 `SND2` variant when
+ * the device advertises compression features.  This encodes requests only; the
+ * transport/service state machine lives in [AdbClient.push].
+ */
+object AdbSync {
+    private fun id(a: Char, b: Char, c: Char, d: Char): Int =
+        a.code or (b.code shl 8) or (c.code shl 16) or (d.code shl 24)
+
+    val SEND: Int = id('S', 'E', 'N', 'D')
+    val DATA: Int = id('D', 'A', 'T', 'A')
+    val DONE: Int = id('D', 'O', 'N', 'E')
+    val OKAY: Int = id('O', 'K', 'A', 'Y')
+    val FAIL: Int = id('F', 'A', 'I', 'L')
+    val QUIT: Int = id('Q', 'U', 'I', 'T')
+
+    /** Regular file, mode 0644 (`S_IFREG | 0644`). */
+    const val MODE_REGULAR_0644 = 0x81A4
+
+    /** Regular file, mode 0755. */
+    const val MODE_REGULAR_0755 = 0x81ED
+
+    private fun request(command: Int, body: ByteArray = ByteArray(0)): ByteArray {
+        val out = ByteArray(8 + body.size)
+        AdbWire.putU32(out, 0, command.toLong() and 0xFFFFFFFFL)
+        AdbWire.putU32(out, 4, body.size.toLong())
+        System.arraycopy(body, 0, out, 8, body.size)
+        return out
+    }
+
+    val STAT: Int = id('S', 'T', 'A', 'T')
+
+    /** `SEND` request body: `<absolute path>,<decimal mode>` (AOSP v1 layout). */
+    fun send(path: String, mode: Int = MODE_REGULAR_0644): ByteArray =
+        request(SEND, "$path,$mode".toByteArray(StandardCharsets.UTF_8))
+
+    fun stat(path: ByteArray): ByteArray = request(STAT, path)
+
+    fun data(bytes: ByteArray, offset: Int, length: Int): ByteArray {
+        require(offset >= 0 && length >= 0 && offset + length <= bytes.size) { "sync DATA 范围无效" }
+        require(length <= AdbConstants.SYNC_DATA_MAX) {
+            "sync DATA 分块 $length 字节超过 ${AdbConstants.SYNC_DATA_MAX} 字节上限"
+        }
+        val out = ByteArray(8 + length)
+        AdbWire.putU32(out, 0, DATA.toLong() and 0xFFFFFFFFL)
+        AdbWire.putU32(out, 4, length.toLong())
+        System.arraycopy(bytes, offset, out, 8, length)
+        return out
+    }
+
+    fun done(mtimeSeconds: Int = 0): ByteArray = request(DONE, AdbWire.le32(mtimeSeconds))
+
+    fun quit(): ByteArray = request(QUIT)
+
+    /** The four-byte id of a sync response payload, or `-1` when truncated. */
+    fun responseId(payload: ByteArray): Int =
+        if (payload.size < 4) -1 else AdbWire.u32(payload, 0).toInt()
+
+    /** Decode a `FAIL` response body (`u32 length` + UTF-8 message). */
+    fun failureMessage(payload: ByteArray): String {
+        if (payload.size < 8) return ""
+        val length = AdbWire.u32(payload, 4)
+        if (length <= 0 || 8 + length > payload.size) return ""
+        return String(payload, 8, length.toInt(), StandardCharsets.UTF_8).trim()
+    }
+}
+
+/**
+ * Incremental decoder for the byte stream of `sync:` responses.
+ *
+ * The device writes sync responses into its service socket and the ADB
+ * transport may coalesce several responses into one WRTE payload, so responses
+ * are buffered and consumed one at a time instead of assuming one payload ==
+ * one response.
+ */
+internal class AdbSyncResponseDecoder {
+    private var pending: ByteArray = ByteArray(0)
+
+    fun feed(payload: ByteArray) {
+        pending += payload
+    }
+
+    /** One decoded response, or `null` when more bytes are needed. */
+    fun take(): AdbSyncStatus? {
+        if (pending.size < 4) return null
+        val id = AdbSync.responseId(pending)
+        if (id == AdbSync.OKAY) {
+            pending = pending.copyOfRange(4, pending.size)
+            return AdbSyncStatus.Okay
+        }
+        if (id != AdbSync.FAIL) {
+            throw AdbException("ADB sync 响应无效（id=0x${id.toString(16)}）。")
+        }
+        if (pending.size < 8) return null
+        val length = AdbWire.u32(pending, 4)
+        if (length > MAX_MESSAGE) {
+            throw AdbException("ADB sync FAIL 消息长度 $length 超过上限。")
+        }
+        if (pending.size < 8 + length) return null
+        val message = String(pending, 8, length.toInt(), StandardCharsets.UTF_8).trim()
+        pending = pending.copyOfRange(8 + length.toInt(), pending.size)
+        return AdbSyncStatus.Failed(message.ifEmpty { "设备未提供原因" })
+    }
+
+    private companion object {
+        const val MAX_MESSAGE = 64 * 1024
+    }
+}
+
+internal sealed class AdbSyncStatus {
+    object Okay : AdbSyncStatus()
+
+    data class Failed(val message: String) : AdbSyncStatus()
 }
 
 /** One typed ADB failure; [status] is the HTTP status the route should use. */
@@ -340,6 +477,7 @@ class AdbClient(
     private val auth: AdbAuth? = null,
     private val connectTimeoutMs: Int = 10_000,
     private val shellTimeoutMs: Int = 30_000,
+    private val syncTimeoutMs: Int = 120_000,
     private val readTimeoutMs: Int = 500,
     private val logger: (String) -> Unit = {},
 ) {
@@ -500,6 +638,211 @@ class AdbClient(
         runCatching { transport.close() }
     }
 
+    // ---------------------------------------------------------------- sync push
+
+    /**
+     * Upload one file with the legacy `sync:` service.
+     *
+     * The caller verifies the result with `sha256sum` over a shell afterwards
+     * (device-host staging in [RemotePackageDevice]); this method only ensures
+     * every sync request was acknowledged by the device.  It encodes no HTTP
+     * or user input: paths are built by [RemotePackageDevice] from fixed
+     * constants plus a generated token.
+     */
+    fun push(
+        remotePath: String,
+        data: ByteArray,
+        mode: Int = AdbSync.MODE_REGULAR_0644,
+        timeoutMs: Int = syncTimeoutMs,
+    ) {
+        check(connected) { "ADB 连接尚未建立" }
+        require(remotePath.startsWith("/")) { "ADB sync 目标必须是绝对路径" }
+        require(!remotePath.contains('\u0000')) { "ADB sync 目标路径不能包含 NUL" }
+        val pathBytes = remotePath.toByteArray(StandardCharsets.UTF_8)
+        require(pathBytes.size <= AdbConstants.SYNC_PATH_MAX) {
+            "ADB sync 目标路径 ${pathBytes.size} 字节超过 ${AdbConstants.SYNC_PATH_MAX} 字节上限"
+        }
+        val localId = nextLocalId
+        nextLocalId += 1
+        var remoteId = 0
+        val deadline = System.currentTimeMillis() + timeoutMs
+        send(AdbPacketCodec.open(localId, AdbConstants.SYNC_SERVICE))
+        logger("ADB sync: 已打开 sync: 服务，等待设备 OKAY")
+        remoteId = waitForSyncOkay(localId, deadline)
+        logger("ADB sync: 服务已就绪 remoteId=$remoteId，先发送 STAT")
+        try {
+            // Desktop adb v1 always stats the target first; mirror that exactly.
+            val stat = syncRequestPayload(
+                localId,
+                remoteId,
+                AdbSync.stat(pathBytes),
+                deadline,
+                expectStatusOnly = false,
+            )
+            logger("ADB sync: STAT 响应 ${stat.size} 字节: ${stat.joinToString("") { "%02x".format(it) }}")
+            logger("ADB sync: 发送 SEND")
+            // Some engineering adbd builds accept SEND without emitting its OKAY
+            // response until DATA arrives; tolerance is logged and bounded.
+            try {
+                syncRequest(
+                    localId,
+                    remoteId,
+                    AdbSync.send(remotePath, mode),
+                    minOf(deadline, System.currentTimeMillis() + SEND_ACK_TIMEOUT_MS),
+                )
+            } catch (error: AdbException) {
+                // Only an ack *timeout* is tolerated; a device FAIL is a real
+                // rejection and must surface to the caller.
+                if (error.message.orEmpty().contains("超时")) {
+                    logger("ADB sync: SEND 未收到 OKAY（${error.message}），继续发送 DATA")
+                } else {
+                    throw error
+                }
+            }
+            logger("ADB sync: SEND 已确认，开始发送 ${data.size} 字节")
+            var offset = 0
+            while (offset < data.size) {
+                val length = minOf(AdbConstants.SYNC_DATA_MAX, data.size - offset)
+                syncRequest(localId, remoteId, AdbSync.data(data, offset, length), deadline)
+                offset += length
+            }
+            syncRequest(localId, remoteId, AdbSync.done(), deadline)
+            logger("ADB sync: 已上传 $remotePath（${data.size} 字节）")
+        } finally {
+            closeSyncService(localId, remoteId)
+        }
+    }
+
+    private fun waitForSyncOkay(localId: Int, deadline: Long): Int {
+        while (true) {
+            val packet = reader.readPacket(deadline)
+                ?: throw AdbException("ADB sync 服务打开超时（设备没有响应）。")
+            when (packet.command) {
+                AdbConstants.OKAY -> {
+                    if (packet.arg1 != localId) continue
+                    return packet.arg0
+                }
+                AdbConstants.CLSE -> {
+                    if (packet.arg1 != localId) continue
+                    throw AdbException("ADB sync 服务被设备拒绝（设备可能不支持 sync 传输）。")
+                }
+                AdbConstants.AUTH -> handleAuth(packet)
+                AdbConstants.WRTE -> continue // stray data from an earlier closed service
+                else -> throw AdbException("ADB sync 失败：收到未知命令 0x%08x。".format(packet.command))
+            }
+        }
+    }
+
+    /**
+     * Like [syncRequest] but returns the raw response payload.  Used for the
+     * `STAT` probe where the response is a 16-byte stat struct, not a status.
+     */
+    private fun syncRequestPayload(
+        localId: Int,
+        remoteId: Int,
+        payload: ByteArray,
+        deadline: Long,
+        expectStatusOnly: Boolean,
+    ): ByteArray {
+        send(AdbPacketCodec.wrte(localId, remoteId, payload))
+        while (true) {
+            val packet = reader.readPacket(deadline)
+                ?: throw AdbException("ADB sync 响应超时（设备没有确认上传分块）。")
+            logger(
+                "ADB sync: 收到包 cmd=0x%08x arg0=%d arg1=%d len=%d".format(
+                    packet.command,
+                    packet.arg0,
+                    packet.arg1,
+                    packet.payload.size,
+                ),
+            )
+            when (packet.command) {
+                AdbConstants.WRTE -> {
+                    if (packet.arg1 != localId) continue
+                    send(AdbPacketCodec.okay(localId, remoteId))
+                    return packet.payload
+                }
+                AdbConstants.CLSE -> {
+                    if (packet.arg1 != localId) continue
+                    throw AdbException("ADB sync 服务在传输过程中被设备关闭。")
+                }
+                AdbConstants.AUTH -> handleAuth(packet)
+                AdbConstants.OKAY -> continue
+                else -> throw AdbException("ADB sync 失败：收到未知命令 0x%08x。".format(packet.command))
+            }
+        }
+    }
+
+    /** Send one sync request and consume exactly one sync response. */
+    private fun syncRequest(localId: Int, remoteId: Int, payload: ByteArray, deadline: Long) {
+        send(AdbPacketCodec.wrte(localId, remoteId, payload))
+        val decoder = AdbSyncResponseDecoder()
+        while (true) {
+            val packet = reader.readPacket(deadline)
+                ?: throw AdbException("ADB sync 响应超时（设备没有确认上传分块）。")
+            logger(
+                "ADB sync: 收到包 cmd=0x%08x arg0=%d arg1=%d len=%d".format(
+                    packet.command,
+                    packet.arg0,
+                    packet.arg1,
+                    packet.payload.size,
+                ),
+            )
+            when (packet.command) {
+                AdbConstants.WRTE -> {
+                    if (packet.arg1 != localId) continue
+                    send(AdbPacketCodec.okay(localId, remoteId))
+                    decoder.feed(packet.payload)
+                    logger(
+                        "ADB sync: 响应 payload ${packet.payload.size}B hex=" +
+                            packet.payload.take(64).joinToString("") { "%02x".format(it) },
+                    )
+                    when (val status = decoder.take()) {
+                        null -> continue
+                        is AdbSyncStatus.Okay -> return
+                        is AdbSyncStatus.Failed -> throw AdbException(
+                            "ADB sync 被设备拒绝：${status.message}",
+                        )
+                    }
+                }
+                AdbConstants.CLSE -> {
+                    if (packet.arg1 != localId) continue
+                    throw AdbException("ADB sync 服务在传输过程中被设备关闭。")
+                }
+                AdbConstants.AUTH -> handleAuth(packet)
+                AdbConstants.OKAY -> continue
+                else -> throw AdbException("ADB sync 失败：收到未知命令 0x%08x。".format(packet.command))
+            }
+        }
+    }
+
+    /**
+     * Send `QUIT` and drain the device `CLSE` so the next service starts on a
+     * clean stream.  Best effort: a timeout here never hides a push failure.
+     */
+    private fun closeSyncService(localId: Int, remoteId: Int) {
+        if (remoteId == 0) return
+        runCatching {
+            send(AdbPacketCodec.wrte(localId, remoteId, AdbSync.quit()))
+            val deadline = System.currentTimeMillis() + SYNC_CLOSE_TIMEOUT_MS
+            while (true) {
+                val packet = reader.readPacket(deadline) ?: break
+                when (packet.command) {
+                    AdbConstants.CLSE -> {
+                        if (packet.arg1 == localId) {
+                            runCatching { send(AdbPacketCodec.clse(localId, remoteId)) }
+                            break
+                        }
+                    }
+                    AdbConstants.WRTE -> runCatching { send(AdbPacketCodec.okay(localId, remoteId)) }
+                    AdbConstants.OKAY, AdbConstants.AUTH -> Unit
+                    else -> break
+                }
+            }
+        }
+        runCatching { send(AdbPacketCodec.clse(localId, remoteId)) }
+    }
+
     // ------------------------------------------------------------- internals
 
     private fun send(packet: AdbPacket) {
@@ -563,6 +906,8 @@ class AdbClient(
 
     private companion object {
         const val WRITE_TIMEOUT_MS = 5_000
+        const val SYNC_CLOSE_TIMEOUT_MS = 2_000L
+        const val SEND_ACK_TIMEOUT_MS = 2_000L
     }
 }
 

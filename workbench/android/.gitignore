@@ -11,3 +11,5 @@ app/src/main/assets/web/
 # redistribute in a public build.
 app/src/main/assets/edl/
 app/src/main/assets/edl/self-built-abl-2026-11-30.img
+app/src/main/assets/a5-host/
+app/src/main/assets/a5-packages/
