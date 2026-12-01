@@ -9,7 +9,7 @@
 
 新增两个共享文件，作为 macOS Node 后端、Android Kotlin 后端和浏览器测试的唯一事实源：
 
-- [`workbench/contract.json`](../workbench/contract.json)：`contract_version: 1`，14 个 capability、21 条路由、错误码。
+- [`workbench/contract.json`](../workbench/contract.json)：`contract_version: 1`，15 个 capability、23 条路由、错误码。
 - [`workbench/contract.mjs`](../workbench/contract.mjs)：Node 侧读取、平台默认能力、路由匹配、能力缺口检查、capabilities 响应构造。
 
 `contract.json` 是 JSON，Android 侧可直接复制进 assets 或构建期读取，不需要解析 JS。
@@ -21,9 +21,10 @@
 | capability | macOS | Android（CP2 基线） | 说明 |
 |---|---|---|---|
 | `flash` | true | false | 刷机/解锁页面是否作为主动作 |
-| `edl` | true | false | 9008/EDL 准备、恢复、启动验证（写入/刷机） |
-| `edlRead` | false | true（CP3 起） | Android 独立的 9008 只读备份（GPT/ABL/devinfo），不写分区；macOS 用既有 `edl` 流程 |
-| `adb` | true | false | Root ADB 相关 |
+| `edl` | true | false | macOS 的完整 9008/EDL 准备流程 |
+| `edlRead` | false | true（CP3 起） | Android 独立的 9008 只读备份（GPT/ABL/devinfo），不写分区 |
+| `edlWrite` | false | true（CP4 起） | Android 独立的 9008 写入解锁（D1 devinfo + 候选 ABL 两槽）；macOS 用既有 `edl` 流程 |
+| `adb` | true | true（CP5A 运行时） | Root ADB / 验证相关 |
 | `packageImport` | true | false | 导入能力包 |
 | `packageInstall` | true | false | 安装/卸载/回退、扩展包页 |
 | `nativeExtension` | true | false | native 能力包 |
@@ -46,6 +47,8 @@ Android CP2 只开放设备连接状态；CP3 起新增 `edlRead` 只读备份�
 - `GET /api/prepare`、`GET /api/prepare/usb-state`
 - `POST /api/prepare/{identify,unlock,verify-boot,repair,restore,reset,route}`（requires `edl`）
 - `POST /api/edl/read`（requires `edlRead`；CP3 Android 只读备份，成功返回 GPT/ABL/devinfo 路径与 SHA-256）
+- `POST /api/edl/write`（requires `edlWrite`；CP4 Android 写入解锁，成功返回备份/写入/回读/回滚信息）
+- `POST /api/adb/verify`（requires `adb`；CP5A Android 通过 USB ADB 验证 Root）
 - `POST /api/plan`、`POST /api/apply`（requires `packageInstall`）
 - `POST /api/import`、`POST /api/import-bundled`（requires `packageImport`）
 - `POST /api/engineering`、`POST /api/recover`（requires `packageInstall`）
@@ -93,7 +96,7 @@ node workbench/build-web-dist.mjs [输出目录]
 ```text
 contract_version: 1
 files: app.js / index.html / style.css
-web_dist_sha256: f2b503f18581dd489af9112a267f417e1a8bcac492d9ce758c79b36169a602a3
+web_dist_sha256: 8f629c78ab8c24d6cc1ceba596451194328146c597d33cb9dc3d2d6543270b5b
 ```
 
 改动前端后必须重新构建；`tests/test_web_dist.mjs` 会检测 `dist/web-dist` 是否落后于 `workbench/web`。
@@ -113,7 +116,7 @@ web_dist_sha256: f2b503f18581dd489af9112a267f417e1a8bcac492d9ce758c79b36169a602a
 
 已跑：
 
-- `node tests/test_contract.mjs`：合约版本、14 个 capability、21 条路由、平台默认表、能力覆盖与路由能力缺口；断言前端不嗅探 user agent。
+- `node tests/test_contract.mjs`：合约版本、15 个 capability、23 条路由、平台默认表、能力覆盖与路由能力缺口；断言前端不嗅探 user agent。
 - `node tests/test_web_dist.mjs`：两次构建字节一致、manifest hash 可重算、与 `workbench/web` 源文件一致、`dist/web-dist` 不落后。
 - `A5_PLAYWRIGHT=... node tests/workbench_capabilities_browser.mjs`：同一前端在模拟 macOS 与模拟 Android 能力下加载；Android 隐藏 EDL/扩展包动作、显示能力说明、412×915 无横向溢出、`/api/plan` 返回 `capability_unavailable`、无 pageerror。
 - `A5_PLAYWRIGHT=... node tests/workbench_browser.mjs`：主流程回归通过。

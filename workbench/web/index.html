@@ -117,6 +117,22 @@
               <pre id="edl-read-result" class="edl-read-result" hidden></pre>
             </div>
 
+            <div id="adb-verify" class="edl-read" hidden>
+              <p class="edl-read-help">验证 Root：通过 USB ADB 执行只读命令（id / cmdline / 服务状态），不会改动相机。</p>
+              <div class="actions">
+                <button id="adb-verify-run" class="primary" type="button">验证 Root 状态</button>
+              </div>
+              <pre id="adb-verify-result" class="edl-read-result" hidden></pre>
+            </div>
+
+            <div id="edl-write" class="edl-read edl-write" hidden>
+              <p class="edl-read-help">写入：先备份 ABL/devinfo，生成解锁 devinfo，并把候选工程 ABL 写入需要更新的槽；每次写入都回读校验，失败自动回滚。不会写 userdata。</p>
+              <div class="actions">
+                <button id="edl-write-run" class="danger" type="button">写入解锁并重启（CP4）</button>
+              </div>
+              <pre id="edl-write-result" class="edl-read-result" hidden></pre>
+            </div>
+
             <details id="prepare-diagnostics" class="diagnostics">
               <summary>诊断信息 <span>路径、版本、SHA-256 与操作回执</span></summary>
               <div class="diagnostics-body">

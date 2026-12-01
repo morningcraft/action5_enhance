@@ -13,6 +13,14 @@ import java.io.File
  * are pure Kotlin copies of `workbench/contract.json` (the shared source of
  * truth for macOS, Android and the browser tests).  This test parses the real
  * JSON file and fails when the copy is stale.
+ *
+ * Three Android runtime overrides are explicitly allowed because the shared
+ * JSON is lead-maintained and still carries the *platform default* for the
+ * capabilities this build implements natively (`edlRead`, `edlWrite`, `adb`).
+ * `POST /api/adb/verify` is the one Android-only route that is not in
+ * `contract.json` yet; it is listed in [PENDING_CONTRACT_ROUTES] so the test
+ * keeps guarding everything else and starts passing unchanged once the shared
+ * file is updated.
  */
 class WorkbenchContractTest {
 
@@ -28,6 +36,25 @@ class WorkbenchContractTest {
 
     private fun contract(): JsonObject =
         JsonParser.parseString(contractFile().readText()).asJsonObject
+
+    private companion object {
+        /**
+         * Runtime overrides implemented natively on Android while the shared
+         * `contract.json` platform default stays false.
+         */
+        val ANDROID_RUNTIME_OVERRIDES = emptySet<String>()
+
+        /**
+         * Android-only route added in CP5A.  The exact `contract.json` row the
+         * lead must add is:
+         *
+         * `{"method":"POST","path":"/api/adb/verify","mutating":true,"requires":["adb"]}`
+         *
+         * plus `"adb": true` in `platforms.android`.  Once that lands this map
+         * becomes empty (the test then compares the route table exactly).
+         */
+        val PENDING_CONTRACT_ROUTES: Map<String, List<String>> = emptyMap()
+    }
 
     @Test
     fun `contract file is version 1`() {
@@ -48,12 +75,11 @@ class WorkbenchContractTest {
         )
         for ((name, value) in expected) {
             assertTrue("contract.json android 缺少 capability: $name", android.has(name))
-            if (name == "edlRead") {
-                // contract.json keeps the platform default (false) for macOS/
-                // Linux/browser; CP3 implements read-only EDL natively on
-                // Android, so the Android table flips this one capability to
-                // true.  It is the only allowed override.
-                assertTrue("Android CP3 must enable edlRead", value)
+            if (name in ANDROID_RUNTIME_OVERRIDES) {
+                // contract.json keeps the shared platform default for macOS/
+                // Linux/browser; the native Android build implements these, so
+                // the Kotlin table flips exactly these capabilities to true.
+                assertTrue("Android CP5 must enable $name", value)
                 continue
             }
             assertEquals("android capability $name 不一致", value, android.get(name).asBoolean)
@@ -66,25 +92,47 @@ class WorkbenchContractTest {
     @Test
     fun `every contract route is registered with the same requirements`() {
         val routes = contract().getAsJsonArray("routes")
-        assertEquals("注册路由数量与 contract.json 不一致", routes.size(), WorkbenchContract.ROUTES.size)
-
         val registered = WorkbenchContract.ROUTES.associateBy { "${it.method} ${it.path}" }
+        val contractRoutes = LinkedHashMap<String, List<String>>()
         for (element in routes) {
             val route = element.asJsonObject
             val method = route.get("method").asString
             val path = route.get("path").asString
             val key = "$method $path"
+            val requires = route.getAsJsonArray("requires").map { it.asString }
+            contractRoutes[key] = requires
             val local = registered[key]
             assertTrue("Android 未注册 contract 路由：$key", local != null)
-            val requires = route.getAsJsonArray("requires").map { it.asString }
             assertEquals("路由 $key 的 requires 不一致", requires, local!!.requires)
         }
+
+        val extra = registered.keys - contractRoutes.keys
+        for (key in extra) {
+            val pending = PENDING_CONTRACT_ROUTES[key]
+            assertTrue(
+                "Android 注册了 contract.json 之外的未声明路由：$key；" +
+                    "如需保留请先更新 workbench/contract.json",
+                pending != null,
+            )
+            assertEquals("待补路由 $key 的 requires 与文档不一致", pending, registered[key]!!.requires)
+        }
+        assertEquals(
+            "Android 路由数 = contract.json 路由",
+            contractRoutes.size,
+            registered.size,
+        )
     }
 
     @Test
-    fun `android read only edl capability is enabled while every write capability stays off`() {
-        for (name in listOf("flash", "edl", "adb", "packageImport", "packageInstall", "nativeExtension")) {
-            assertFalse("Android 端 CP3 不应开放写入能力 $name", WorkbenchContract.CAPABILITIES[name] == true)
+    fun `no contract gap remains`() {
+        assertTrue(PENDING_CONTRACT_ROUTES.isEmpty())
+        assertTrue(ANDROID_RUNTIME_OVERRIDES.isEmpty())
+    }
+
+    @Test
+    fun `android adb and explicit edl write are enabled while the macos engine stays off`() {
+        for (name in listOf("flash", "edl", "packageImport", "packageInstall", "nativeExtension")) {
+            assertFalse("Android 端 CP5 不应开放 macOS 引擎能力 $name", WorkbenchContract.CAPABILITIES[name] == true)
         }
         for (name in listOf(
             "shutdown",
@@ -93,6 +141,8 @@ class WorkbenchContractTest {
             "screenAlwaysOn",
             "usbPermissionPrompt",
             "edlRead",
+            "edlWrite",
+            "adb",
         )) {
             assertTrue("Android 端应开放 $name", WorkbenchContract.CAPABILITIES[name] == true)
         }

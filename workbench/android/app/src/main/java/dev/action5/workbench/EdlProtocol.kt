@@ -25,7 +25,10 @@ import java.util.Locale
  * `power` Firehose commands.  [ReadOnlyFirehoseGuard] re-checks every command
  * before it reaches the transport and rejects anything outside that whitelist,
  * so no `program`/`erase`/`patch`/`write` command can enter the send path even
- * if a future edit accidentally adds one.
+ * if a future edit accidentally adds one.  [FirehoseSession] defaults to that
+ * guard and has no `program` method; the only write-capable subclass is
+ * `FirehoseWriteSession` in `EdlWriteProtocol.kt`, reachable only from the
+ * explicit `POST /api/edl/write` session.
  */
 
 /** Constants copied from `foundation/prep/edl.py` and the edlclient tables. */
@@ -77,6 +80,13 @@ class EdlException(
         const val CODE_READ_FAILED = "edl_read_failed"
         const val CODE_USB_PERMISSION = "edl_usb_permission"
         const val CODE_NOT_READY = "edl_not_ready"
+
+        // CP4 write session.
+        const val CODE_WRITE_FAILED = "edl_write_failed"
+        const val CODE_MATERIAL_MISSING = "edl_material_missing"
+        const val CODE_CONFIRM_MISMATCH = "edl_confirm_mismatch"
+        const val CODE_SERIAL_MISMATCH = "edl_serial_mismatch"
+        const val CODE_BUSY = "operation_busy"
     }
 }
 
@@ -92,6 +102,22 @@ interface BulkTransport {
     fun read(maxBytes: Int, timeoutMs: Int): ByteArray
 
     fun close()
+}
+
+/**
+ * Command whitelist enforced before a Firehose command reaches the USB pipe.
+ *
+ * Two implementations exist:
+ *
+ *  * [ReadOnlyFirehoseGuard] — the permanent default for every read session
+ *    (`configure`/`read`/`power` only; CP3 `/api/edl/read` can never program);
+ *  * `FirehoseWriteGuard` (`EdlWriteProtocol.kt`) — only constructed by
+ *    `FirehoseWriteSession`, which is only reachable from the explicit
+ *    `/api/edl/write` session.
+ */
+fun interface FirehoseCommandGuard {
+    /** Throw [EdlException] and drop the command when it is not allowed. */
+    fun assertAllowed(commandXml: String)
 }
 
 /** Thin helpers shared by Sahara and Firehose. */
@@ -691,7 +717,7 @@ object FirehoseXml {
  * element (for example a future copy-paste accident adding `<program ...>`),
  * the command is dropped before it can reach the USB pipe.
  */
-object ReadOnlyFirehoseGuard {
+object ReadOnlyFirehoseGuard : FirehoseCommandGuard {
     val ALLOWED_TAGS: Set<String> = setOf("data", "configure", "read", "power")
     val FORBIDDEN_TAGS: List<String> = listOf(
         "program",
@@ -703,7 +729,7 @@ object ReadOnlyFirehoseGuard {
         "sparse",
     )
 
-    fun assertAllowed(commandXml: String) {
+    override fun assertAllowed(commandXml: String) {
         val tags = Regex("<([A-Za-z_][A-Za-z0-9_]*)").findAll(commandXml)
             .map { it.groupValues[1] }
             .toList()
@@ -739,10 +765,17 @@ object ReadOnlyFirehoseGuard {
  * raw-mode ACK are treated as the beginning of the raw payload (the Python
  * baseline rejects them, but tolerating them is strictly safer for Android's
  * different bulk-transfer chunking).
+ *
+ * The class is `open` and its wire primitives are `protected` so the single
+ * write-capable subclass `FirehoseWriteSession` (`EdlWriteProtocol.kt`) can add
+ * `<program>` without duplicating the transport logic.  The default guard is
+ * [ReadOnlyFirehoseGuard], so this class (and therefore `/api/edl/read`) can
+ * only ever send `configure`/`read`/`power`.
  */
-class FirehoseSession(
-    private val channel: BulkChannel,
-    private val logger: (String) -> Unit = {},
+open class FirehoseSession(
+    protected val channel: BulkChannel,
+    protected val logger: (String) -> Unit = {},
+    private val guard: FirehoseCommandGuard = ReadOnlyFirehoseGuard,
 ) {
     private var pending = ByteArray(0)
     private val logs = ArrayDeque<String>()
@@ -752,12 +785,12 @@ class FirehoseSession(
         private set
 
     /**
-     * False while a raw read is in flight.  A `power reset` must not be sent
-     * while the loader is still streaming raw sectors (the byte stream would
-     * desynchronise).
+     * False while a raw read or a program data phase is in flight.  A
+     * `power reset` must not be sent while the loader is still streaming raw
+     * sectors (the byte stream would desynchronise).
      */
     var resetAllowed: Boolean = true
-        private set
+        protected set
 
     /**
      * Drain the loader's startup logs: read with a short timeout until no more
@@ -876,13 +909,13 @@ class FirehoseSession(
         return response["value"].equals("ACK", ignoreCase = true)
     }
 
-    private fun sendCommand(commandXml: String) {
-        ReadOnlyFirehoseGuard.assertAllowed(commandXml)
+    protected fun sendCommand(commandXml: String) {
+        guard.assertAllowed(commandXml)
         channel.writeAll(commandXml.toByteArray(StandardCharsets.US_ASCII), EdlConstants.FIREHOSE_WRITE_TIMEOUT_MS)
     }
 
     /** Read complete `<data>...</data>` messages until one carries `<response>`. */
-    private fun receiveResponse(): Map<String, String> {
+    protected fun receiveResponse(): Map<String, String> {
         var emptyReads = 0
         repeat(MAX_RESPONSE_MESSAGES) {
             trimLeading()

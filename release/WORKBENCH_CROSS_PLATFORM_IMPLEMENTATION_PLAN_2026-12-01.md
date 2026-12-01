@@ -307,6 +307,7 @@ POST /api/shutdown
 - CP2 Android 壳已实现：Kotlin WebView + 本地 loopback HTTP + USB Host 枚举，32 项 JVM 测试通过，APK 已安装到 Xiaomi 14 并验证 `/api` 与页面渲染；Android 当前只开放设备连接状态（`edl/adb/packageInstall=false`）。见 [CP2 说明](WORKBENCH_ANDROID_CP2_2026-12-01.md)。
 - CP2 真机项已补：无线 ADB 下相机普通 USB（2CA3:0025）与 9008（05C6:9008）均被 Android 识别，`USB_DEVICE_ATTACHED` 自动拉起；手机端进入 9008 比 PC 慢（约 30s），页面已提示按住深刷线按钮直到显示“9008/EDL 已连接”。900E 未测。
 - CP3 已完成并真机验收：Android 原生 Sahara 直传 + Firehose configure + 6 LUN GPT + devinfo/abl_a/abl_b 两次读取与 SHA-256，保存到手机；`POST /api/edl/read` 返回 200（约 2.6s），ABL/devinfo hash 与已知 stock 完全一致，reset=true，未写任何分区。见 [CP3 说明](WORKBENCH_ANDROID_CP3_2026-12-01.md)。
-- 下一步 CP4：Android EDL 写入/二次 Root；仍须保持“先只读、后写入”的门禁，实验机当前 stock。
+- CP4 已完成并真机验收：Android 写入 D1 devinfo + 候选 ABL 两槽，空写自检、回读校验、reset；写入后 Mac ADB 验证 `uid=0(root)`、cmdline engineering、三服务 active、分区 hash 与回执一致。实验机现已 Root；userdata 未写。见 [CP4 说明](WORKBENCH_ANDROID_CP4_2026-12-01.md)。
+- CP5A 离线完成（Android USB Host ADB client + `/api/adb/verify` + `adb=true`，154 项 JVM 测试）；真机已识别 ADB 接口和 `adb-ready`，但 CNXN 握手未通，Root 验证目前由 Mac ADB 完成。CP5A 真机未通过；CP5B（包导入/安装/卸载/回退）未开始。见 [CP5 说明](WORKBENCH_ANDROID_CP5_2026-12-01.md)。
 - 实验机核心 stock→root 已通过；会话回滚/原厂恢复已真机验收并回到 stock；恢复出厂后 debugmode 已消失。
 - 实验机 `0799FF23` 当前为原厂基线，保留给 Android EDL 只读 PoC（CP3）；日用机未动。

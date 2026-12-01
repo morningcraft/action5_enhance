@@ -32,12 +32,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - injects a fresh random session token into `index.html` on every start,
  * - answers the shared `/api` contract v1 routes that the Android platform can
  *   actually provide (`capabilities`, `state`, `prepare`, `prepare/usb-state`,
- *   `edl/read` (read-only backup), `diagnostics`, `shutdown`),
+ *   `edl/read` (read-only backup), `edl/write` (explicit minimal-unlock write),
+ *   `adb/verify` (post-Root ADB acceptance), `diagnostics`, `shutdown`),
  * - returns `404 capability_unavailable` for contract routes this build cannot
  *   serve yet, so the shared page shows a platform note instead of breaking.
  *
- * No external network listener, no Internet access beyond loopback, no Root and
- * no USB data transfer.  Only the Activity lifecycle owns this server.
+ * No external network listener, no Internet access beyond loopback and no Root
+ * request.  USB data transfer happens only inside the three explicit native
+ * sessions (EDL read, EDL write, ADB Root verification).  Only the Activity
+ * lifecycle owns this server.
  *
  * The server takes its assets, USB source and diagnostics directory as plain
  * parameters instead of an Android `Context`, so the full HTTP surface can be
@@ -48,6 +51,8 @@ class WorkbenchServer(
     private val usbDevices: UsbSnapshotSource,
     private val diagnosticsDirectory: File,
     private val edlRead: EdlReadRunner? = null,
+    private val edlWrite: EdlWriteRunner? = null,
+    private val adbVerify: AdbVerifyRunner? = null,
     private val onShutdownRequested: () -> Unit,
 ) {
     /**
@@ -63,8 +68,16 @@ class WorkbenchServer(
 
     private val sessionToken: String = newSessionToken()
     private val running = AtomicBoolean(false)
-    /** Only one read-only EDL session may own the USB pipe at a time. */
-    private val edlReadBusy = AtomicBoolean(false)
+    /**
+     * Exactly one EDL session (read or explicit write) may own the USB pipe at
+     * a time; `/api/edl/read` and `/api/edl/write` share this lock.
+     */
+    private val edlBusy = AtomicBoolean(false)
+    /**
+     * ADB Root verification owns its own USB pipe and busy flag; it must never
+     * take the EDL lock (CP5A verification runs while no EDL session exists).
+     */
+    private val adbBusy = AtomicBoolean(false)
     private val clients: ExecutorService = Executors.newFixedThreadPool(CLIENT_THREADS) { runnable ->
         Thread(runnable, "a5-workbench-http").apply { isDaemon = true }
     }
@@ -238,6 +251,8 @@ class WorkbenchServer(
                 ),
             )
             "/api/edl/read" -> edlReadReply(request)
+            "/api/edl/write" -> edlWriteReply(request)
+            "/api/adb/verify" -> adbVerifyReply(request)
             "/api/diagnostics" -> diagnosticsReply(request)
             "/api/shutdown" -> HttpReply(
                 status = 200,
@@ -279,13 +294,21 @@ class WorkbenchServer(
     /**
      * `/api/prepare` for the shared page.
      *
-     * Nothing here claims EDL/ADB/restore progress: this build only reports USB
-     * presence.  `restore_pending`, `boot_session` and `boot_verification` are
-     * intentionally absent so the page does not enter the macOS restore-wait
-     * state.  `inventory.mode` is `android`, not `edl`, so preparation actions
-     * stay disabled.
+     * ADB presence is reported only after a real ADB USB interface is seen
+     * (`phase = root_adb`, `usb_state.state = adb-ready`); the `adb` object is
+     * JSON null otherwise so the shared page keeps its ordinary-USB branch.
+     * Root acceptance itself is an explicit `POST /api/adb/verify`, never a
+     * side effect of this polled route.  `restore_pending`, `boot_session` and
+     * `boot_verification` are intentionally absent so the page does not enter
+     * the macOS restore-wait state.  `inventory.mode` is `android`, not `edl`,
+     * so preparation actions stay disabled.
      */
     private fun preparePayload(snapshot: UsbSnapshot): JsonValue {
+        val adbReady = snapshot.status.state == UsbClassifier.STATE_ADB_READY
+        val adbDevice = snapshot.devices.firstOrNull {
+            UsbClassifier.classifyDevice(it) == UsbKind.ADB_READY
+        }
+        val adbSerial = adbDevice?.let(UsbClassifier::serialForAdb) ?: snapshot.status.serial
         val usb = jsonArray(
             snapshot.devices.map { device ->
                 jsonObject(
@@ -319,15 +342,33 @@ class WorkbenchServer(
                 "dependencies" to linkedMapOf(
                     "pyusb" to false,
                     "edlclient" to false,
-                    "adb" to false,
+                    // Android-provided flag: the App itself is the ADB client,
+                    // so this flips true only when a Root ADB USB device exists.
+                    "adb" to adbReady,
                 ),
                 "restore" to linkedMapOf("available" to false),
                 "routes" to emptyList<Any?>(),
                 "route_change_allowed" to false,
                 "data_guard" to linkedMapOf(
                     "status" to "unknown",
-                    "message" to "Android 端尚未实现 ADB，扩展包状态不可读取",
+                    "message" to if (adbReady) {
+                        "已连接 Root ADB；扩展包状态读取（CP5B）尚未实现，默认不写 userdata。"
+                    } else {
+                        "Android 端尚未连接 Root ADB，扩展包状态不可读取。"
+                    },
                 ),
+                // The shared page only needs a truthy `prepare.adb` when the
+                // Root ADB transport is actually live; JSON null keeps the
+                // ordinary-USB branch (`!!prepare.adb === false`).
+                "adb" to if (adbReady) {
+                    linkedMapOf(
+                        "ready" to true,
+                        "state" to UsbClassifier.STATE_ADB_READY,
+                        "serial" to adbSerial,
+                    )
+                } else {
+                    null
+                },
                 "extensions_installed" to null,
             ),
         )
@@ -365,8 +406,8 @@ class WorkbenchServer(
                 message = "This platform does not provide: edlRead",
                 missing = listOf("edlRead"),
             )
-        if (!edlReadBusy.compareAndSet(false, true)) {
-            return errorReply(409, "operation_busy", "已有只读 EDL 读取正在进行，请等待完成。")
+        if (!edlBusy.compareAndSet(false, true)) {
+            return errorReply(409, "operation_busy", "已有 EDL 会话正在进行，请等待完成。")
         }
         return try {
             val outcome = try {
@@ -379,7 +420,7 @@ class WorkbenchServer(
                 is EdlReadOutcome.Failure -> errorReply(outcome.status, outcome.code, outcome.message)
             }
         } finally {
-            edlReadBusy.set(false)
+            edlBusy.set(false)
         }
     }
 
@@ -414,6 +455,228 @@ class WorkbenchServer(
                 )
             },
             "reset" to result.reset,
+        ),
+    )
+
+    /**
+     * `POST /api/edl/write`: the only route that may program the camera.
+     *
+     * Request body (both fields are mandatory and checked here, before any USB
+     * transfer): `{"confirm":"WRITE","serial":"0799FF23"}`.  The serial must be
+     * exactly the SN in the camera's USB product string, the USB state must be
+     * `edl-9008` and the device must be authorized.  The route shares one EDL
+     * lock with `/api/edl/read`, so two sessions can never own the USB pipe.
+     *
+     * Failures use the contract error shape `{error, code, contract_version}`:
+     * `400` for confirmation/serial/material/protocol failures and `409` for
+     * USB state conflicts / a session already running.
+     */
+    private fun edlWriteReply(request: HttpRequest): HttpReply {
+        val parsed = JsonParser.parse(request.body.toString(StandardCharsets.UTF_8).trim())
+        if (parsed !is JsonValue.Obj) {
+            throw HttpError(400, "operation_failed", "写入请求体必须是 JSON 对象。")
+        }
+        val confirm = (parsed.values["confirm"] as? JsonValue.Str)?.value
+        if (confirm != WRITE_CONFIRMATION) {
+            return errorReply(
+                400,
+                EdlException.CODE_CONFIRM_MISMATCH,
+                "写入确认无效：请求体必须包含 \"confirm\":\"WRITE\"。",
+            )
+        }
+        val serial = (parsed.values["serial"] as? JsonValue.Str)?.value
+            ?.trim()
+            ?.uppercase(Locale.US)
+        if (serial.isNullOrEmpty() || !SERIAL_PATTERN.matches(serial)) {
+            return errorReply(
+                400,
+                EdlException.CODE_SERIAL_MISMATCH,
+                "写入目标序列号无效：请求体必须包含 8 位十六进制 serial。",
+            )
+        }
+        val runner = edlWrite
+            ?: return errorReply(
+                status = 404,
+                code = "capability_unavailable",
+                message = "This platform does not provide: edlWrite",
+                missing = listOf("edlWrite"),
+            )
+        // One EDL session owns the USB pipe.  Check the shared lock *before*
+        // reading USB state so a concurrent read/write always reports busy,
+        // even while the device is between re-enumerations.
+        if (!edlBusy.compareAndSet(false, true)) {
+            return errorReply(409, "operation_busy", "已有 EDL 会话正在进行，请等待完成。")
+        }
+        return try {
+            val snapshot = usbDevices.refresh()
+            if (snapshot.status.state != UsbClassifier.STATE_EDL_9008) {
+                val message = snapshot.status.message.ifEmpty {
+                    "未检测到 9008/EDL 设备；请先让相机进入 9008 深刷模式。"
+                }
+                return errorReply(409, EdlException.CODE_NOT_READY, message)
+            }
+            val edlDevice = snapshot.devices.firstOrNull {
+                it.vendorId == EdlConstants.VID && it.productId == EdlConstants.PID
+            }
+            if (edlDevice == null) {
+                return errorReply(
+                    409,
+                    EdlException.CODE_NOT_READY,
+                    "未检测到 9008/EDL 设备；请先让相机进入 9008 深刷模式。",
+                )
+            }
+            if (!edlDevice.hasPermission) {
+                return errorReply(
+                    409,
+                    EdlException.CODE_USB_PERMISSION,
+                    "尚未授予 USB 访问权限；请在系统弹窗允许访问 9008 设备后重新点击写入。",
+                )
+            }
+            val usbSerial = EdlSerial.fromProductName(edlDevice.productName)
+                ?: EdlSerial.fromSerialName(edlDevice.serialName)
+            if (usbSerial == null) {
+                return errorReply(
+                    400,
+                    EdlException.CODE_SERIAL_MISMATCH,
+                    "无法从 USB 描述符确认相机序列号；请重新插拔 9008 相机后再试。",
+                )
+            }
+            if (usbSerial != serial) {
+                return errorReply(
+                    400,
+                    EdlException.CODE_SERIAL_MISMATCH,
+                    "请求序列号 $serial 与 USB 相机序列号 $usbSerial 不一致；已拒绝写入。",
+                )
+            }
+            val outcome = try {
+                runner.run(EdlWriteRequest(serial = serial))
+            } catch (error: EdlException) {
+                EdlWriteOutcome.failure(error.code, error.message ?: "EDL 写入失败。")
+            }
+            when (outcome) {
+                is EdlWriteOutcome.Success -> jsonReply(edlWritePayload(outcome.result))
+                is EdlWriteOutcome.Failure -> errorReply(outcome.status, outcome.code, outcome.message)
+            }
+        } finally {
+            edlBusy.set(false)
+        }
+    }
+
+    private fun edlWritePayload(result: EdlWriteResult): JsonValue = jsonObject(
+        linkedMapOf(
+            "ok" to true,
+            "session" to result.session,
+            "directory" to result.directory,
+            "target" to linkedMapOf("serial" to result.targetSerial),
+            "sahara" to linkedMapOf(
+                "serial" to result.sahara.serial,
+                "version" to result.sahara.version,
+            ),
+            "configure" to result.configure,
+            "backup" to result.backup.mapValues { (_, backup) ->
+                linkedMapOf<String, Any?>(
+                    "lun" to backup.lun,
+                    "first" to backup.first,
+                    "sectors" to backup.sectors,
+                    "bytes" to backup.bytes,
+                    "sha256" to backup.sha256,
+                )
+            },
+            "devinfo" to linkedMapOf<String, Any?>(
+                "before_sha256" to result.devinfo.beforeSha256,
+                "after_sha256" to result.devinfo.afterSha256,
+                "flags_before" to result.devinfo.flagsBefore,
+                "flags_after" to result.devinfo.flagsAfter,
+                "generated" to result.devinfo.generated,
+                "status" to result.devinfo.status,
+            ),
+            "abl" to linkedMapOf<String, Any?>(
+                "candidate_sha256" to result.abl.candidateSha256,
+                "slots_written" to result.abl.slotsWritten,
+                "slots_unchanged" to result.abl.slotsUnchanged,
+            ),
+            "writes" to result.writes.mapValues { (_, write) ->
+                linkedMapOf<String, Any?>(
+                    "bytes" to write.bytes,
+                    "sha256" to write.sha256,
+                    "verified" to write.verified,
+                )
+            },
+            "rollback" to result.rollback?.let { rollback ->
+                linkedMapOf<String, Any?>(
+                    "attempted" to rollback.attempted,
+                    "restored" to rollback.restored,
+                    "errors" to rollback.errors,
+                )
+            },
+            "reset" to result.reset,
+            "complete" to result.complete,
+        ),
+    )
+
+    /**
+     * `POST /api/adb/verify`: post-Root acceptance over the native ADB client.
+     *
+     * The request body is optional `{}`; no command, path or package name is
+     * accepted from HTTP - the protocol layer can only run the fixed read-only
+     * commands in [AdbRootVerification].  Failures use the shared error shape
+     * with `code = "adb_verify_failed"`: `409` when no Root ADB device exists /
+     * USB access was not granted / a verification is already running, and
+     * `400` for protocol, authorization or acceptance failures.
+     *
+     * ADB verification deliberately uses a **separate** busy flag from the EDL
+     * read/write sessions; it never acquires [edlBusy].
+     */
+    private fun adbVerifyReply(request: HttpRequest): HttpReply {
+        val bodyText = request.body.toString(StandardCharsets.UTF_8).trim()
+        if (bodyText.isNotEmpty()) {
+            val parsed = JsonParser.parse(bodyText)
+            if (parsed !is JsonValue.Obj) {
+                throw HttpError(400, "operation_failed", "ADB 验证请求体必须是 JSON 对象或空。")
+            }
+        }
+        val runner = adbVerify
+            ?: return errorReply(
+                status = 404,
+                code = "capability_unavailable",
+                message = "This platform does not provide: adb",
+                missing = listOf("adb"),
+            )
+        if (!adbBusy.compareAndSet(false, true)) {
+            return errorReply(409, ADB_VERIFY_FAILED, "已有 ADB Root 验证正在进行，请等待完成。")
+        }
+        return try {
+            val outcome = try {
+                runner.run()
+            } catch (error: AdbException) {
+                AdbVerifyOutcome.Failure(error.status, error.message ?: "ADB Root 验证失败。")
+            }
+            when (outcome) {
+                is AdbVerifyOutcome.Success -> jsonReply(adbVerifyPayload(outcome.result))
+                is AdbVerifyOutcome.Failure -> errorReply(
+                    outcome.status,
+                    ADB_VERIFY_FAILED,
+                    outcome.message,
+                )
+            }
+        } finally {
+            adbBusy.set(false)
+        }
+    }
+
+    private fun adbVerifyPayload(result: AdbVerifyResult): JsonValue = jsonObject(
+        linkedMapOf(
+            "ok" to result.ok,
+            "contract_version" to WorkbenchContract.VERSION,
+            "serial" to result.serial,
+            "root" to result.root,
+            "id" to result.idOutput,
+            "cmdline_ok" to result.cmdlineOk,
+            "cmdline" to result.cmdline,
+            "services" to result.services,
+            "boot_id" to result.bootId,
+            "timings" to result.timings,
+            "authorized" to result.authorized,
         ),
     )
 
@@ -644,6 +907,10 @@ class WorkbenchServer(
         const val CSS_TYPE = "text/css; charset=utf-8"
         const val JSON_TYPE = "application/json; charset=utf-8"
         const val TEXT_TYPE = "text/plain; charset=utf-8"
+
+        const val WRITE_CONFIRMATION = "WRITE"
+        const val ADB_VERIFY_FAILED = "adb_verify_failed"
+        val SERIAL_PATTERN = Regex("^[0-9A-F]{8}$")
 
         const val SESSION_PLACEHOLDER = "WORKBENCH_SESSION"
         const val LABEL_PLACEHOLDER = "WORKBENCH_BUILD_LABEL"

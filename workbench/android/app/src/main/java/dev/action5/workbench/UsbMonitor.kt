@@ -67,19 +67,43 @@ class UsbMonitor(private val context: Context) : UsbSnapshotSource {
     }
 
     private fun inspect(usbManager: UsbManager, device: UsbDevice): UsbDeviceInfo {
-        val target = UsbClassifier.isTarget(device.vendorId, device.productId)
         val granted = usbManager.hasPermission(device)
-        if (target && !granted && requestedDeviceIds.add(device.deviceId)) {
-            requestPermission(usbManager, device)
-        }
-        return UsbDeviceInfo(
+        val info = UsbDeviceInfo(
             vendorId = device.vendorId,
             productId = device.productId,
             productName = safe { device.productName }.orEmpty(),
             serialName = serialNameOf(device),
             deviceName = safe { device.deviceName }.orEmpty(),
             hasPermission = granted,
+            interfaces = interfacesOf(device),
         )
+        // Root ADB detection needs the interface descriptors, so the permission
+        // decision is made on the full snapshot (a rooted camera adds the
+        // FF/42/01 ADB function to the DJI composite device).
+        if (UsbClassifier.isTarget(info) && !granted && requestedDeviceIds.add(device.deviceId)) {
+            requestPermission(usbManager, device)
+        }
+        return info
+    }
+
+    /**
+     * Read every interface descriptor.  This does not need USB permission and
+     * is what distinguishes the standard ADB function (FF/42/01) from the DJI
+     * private image interfaces (FF/43/01).
+     */
+    private fun interfacesOf(device: UsbDevice): List<UsbInterfaceInfo> = try {
+        (0 until device.interfaceCount).map { index ->
+            val usbInterface = device.getInterface(index)
+            UsbInterfaceInfo(
+                id = usbInterface.id,
+                interfaceClass = usbInterface.interfaceClass,
+                interfaceSubclass = usbInterface.interfaceSubclass,
+                interfaceProtocol = usbInterface.interfaceProtocol,
+            )
+        }
+    } catch (_: Exception) {
+        // Device detached mid-enumeration: report no interfaces rather than lie.
+        emptyList()
     }
 
     /**

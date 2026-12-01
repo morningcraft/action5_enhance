@@ -319,18 +319,39 @@ internal class VirtualSaharaTransport(
 /**
  * Virtual Firehose target: answers `configure`/`read`/`power` and serves data
  * from the synthetic GPTs and partitions.
+ *
+ * With `programmable = true` it also accepts `<program>` commands and the raw
+ * data/ZLP batches that follow them, so the complete CP4 write flow (including
+ * read-back and rollback) can run against a virtual device:
+ *
+ *  * `corruptProgramAt` stores one flipped byte on the N-th program command so
+ *    the read-back comparison fails and the session has to roll back;
+ *  * `failProgramAt` / `failProgramFrom` answer NAK for the N-th / N-th-and-
+ *    later program command, which also makes a rollback attempt fail.
  */
 internal class VirtualFirehoseTransport(
     private val gpts: Map<Int, ByteArray>,
-    private val partitions: Map<String, ByteArray>,
+    partitions: Map<String, ByteArray>,
     private val corruptSecondReadOf: String? = null,
     private val answerPower: Boolean = true,
+    private val programmable: Boolean = false,
+    private val corruptProgramAt: Int? = null,
+    private val failProgramAt: Int? = null,
+    private val failProgramFrom: Int? = null,
 ) : BulkTransport {
     private val reads = ArrayDeque<ByteArray>()
     private val readCounts = HashMap<String, Int>()
+    private val storage = LinkedHashMap(partitions)
     val commands = ArrayList<String>()
+    var programCommands = 0
+        private set
+    var programDataWrites = 0
+        private set
+    var zlpCount = 0
+        private set
     private var rawData: ByteArray? = null
     private var rawOffset = 0
+    private var programState: ProgramState? = null
     var closed = false
 
     init {
@@ -338,7 +359,26 @@ internal class VirtualFirehoseTransport(
         queueText("<?xml version=\"1.0\" ?><data><log value=\"Firehose loader ready\"/></data>")
     }
 
+    /** Current bytes of a named partition (after any virtual program). */
+    fun currentBytes(name: String): ByteArray = storage.getValue(name).copyOf()
+
     override fun write(data: ByteArray, timeoutMs: Int): Boolean {
+        if (data.isEmpty()) {
+            // Zero-length packet: closes one raw program batch.
+            zlpCount += 1
+            val state = programState ?: return true
+            if (state.buffer.size() >= state.total) finalizeProgram(state)
+            return true
+        }
+        val state = programState
+        if (state != null) {
+            if (state.buffer.size() + data.size > state.total) {
+                error("virtual program data exceeds the extent length")
+            }
+            state.buffer.write(data)
+            programDataWrites += 1
+            return true
+        }
         val text = String(data, StandardCharsets.UTF_8)
         commands.add(text)
         when {
@@ -349,36 +389,14 @@ internal class VirtualFirehoseTransport(
                         "MaxPayloadSizeToTargetInBytesSupported=\"1048576\" /></data>",
                 )
             }
-            text.contains("<read ") -> {
-                val lun = attribute(text, "physical_partition_number").toInt()
-                val start = attribute(text, "start_sector").toLong()
-                val sectors = attribute(text, "num_partition_sectors").toLong()
-                val key = "$lun/$start/$sectors"
-                val count = (readCounts[key] ?: 0) + 1
-                readCounts[key] = count
-                var payload = when {
-                    start == 0L && gpts.containsKey(lun) -> gpts.getValue(lun)
-                    else -> partitions.entries.firstOrNull { (name, _) ->
-                        partitionsForName(name, lun, start, sectors)
-                    }?.value
-                }
-                if (payload == null) error("virtual Firehose asked for unknown extent $key")
-                if (corruptSecondReadOf != null && count == 2 && key == partitionKeyFor(corruptSecondReadOf)) {
-                    payload = payload.copyOf()
-                    payload[0] = (payload[0].toInt() xor 0xFF).toByte()
-                }
-                queueText(
-                    "<?xml version=\"1.0\" ?><data><response value=\"ACK\" rawmode=\"true\" /></data>",
-                )
-                rawData = payload
-                rawOffset = 0
-            }
+            text.contains("<program") -> handleProgram(text)
+            text.contains("<read ") -> handleRead(text)
             text.contains("<power") -> {
                 if (answerPower) {
                     queueText("<?xml version=\"1.0\" ?><data><response value=\"ACK\" /></data>")
                 }
             }
-            else -> error("virtual Firehose received a non read-only command: $text")
+            else -> error("virtual Firehose received an unsupported command: $text")
         }
         return true
     }
@@ -410,6 +428,71 @@ internal class VirtualFirehoseTransport(
         closed = true
     }
 
+    private fun handleProgram(text: String) {
+        if (!programmable) {
+            error("virtual Firehose received a non read-only command: $text")
+        }
+        programCommands += 1
+        val command = programCommands
+        val fail = failProgramAt == command ||
+            (failProgramFrom != null && command >= failProgramFrom)
+        if (fail) {
+            queueText("<?xml version=\"1.0\" ?><data><response value=\"NAK\"/></data>")
+            return
+        }
+        val lun = attribute(text, "physical_partition_number").toInt()
+        val start = attribute(text, "start_sector").toLong()
+        val sectors = attribute(text, "num_partition_sectors").toLong()
+        val target = PARTITION_EXTENTS.entries.firstOrNull { (_, extent) ->
+            extent.lun == lun && extent.first == start && extent.sectors == sectors
+        } ?: error("virtual Firehose asked to program unknown extent: $text")
+        val total = (sectors * 4096).toInt()
+        programState = ProgramState(
+            name = target.key,
+            total = total,
+            commandIndex = command,
+        )
+        queueText("<?xml version=\"1.0\" ?><data><response value=\"ACK\" /></data>")
+    }
+
+    private fun finalizeProgram(state: ProgramState) {
+        require(state.buffer.size() == state.total) {
+            "virtual program received ${state.buffer.size()} of ${state.total} bytes"
+        }
+        val bytes = state.buffer.toByteArray()
+        if (corruptProgramAt == state.commandIndex) {
+            bytes[0] = (bytes[0].toInt() xor 0xFF).toByte()
+        }
+        storage[state.name] = bytes
+        programState = null
+        queueText("<?xml version=\"1.0\" ?><data><response value=\"ACK\" /></data>")
+    }
+
+    private fun handleRead(text: String) {
+        val lun = attribute(text, "physical_partition_number").toInt()
+        val start = attribute(text, "start_sector").toLong()
+        val sectors = attribute(text, "num_partition_sectors").toLong()
+        val key = "$lun/$start/$sectors"
+        val count = (readCounts[key] ?: 0) + 1
+        readCounts[key] = count
+        var payload = when {
+            start == 0L && gpts.containsKey(lun) -> gpts.getValue(lun)
+            else -> PARTITION_EXTENTS.entries.firstOrNull { (_, extent) ->
+                extent.lun == lun && extent.first == start && extent.sectors == sectors
+            }?.let { (name, _) -> storage.getValue(name) }
+        }
+        if (payload == null) error("virtual Firehose asked for unknown extent $key")
+        if (corruptSecondReadOf != null && count == 2 && key == partitionKeyFor(corruptSecondReadOf)) {
+            payload = payload.copyOf()
+            payload[0] = (payload[0].toInt() xor 0xFF).toByte()
+        }
+        queueText(
+            "<?xml version=\"1.0\" ?><data><response value=\"ACK\" rawmode=\"true\" /></data>",
+        )
+        rawData = payload
+        rawOffset = 0
+    }
+
     private fun finalAck(): ByteArray = finalAckXml().toByteArray(StandardCharsets.UTF_8)
 
     private fun finalAckXml(): String =
@@ -423,15 +506,14 @@ internal class VirtualFirehoseTransport(
         Regex("$name\\s*=\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1)
             ?: error("attribute $name missing in $text")
 
-    private fun partitionsForName(name: String, lun: Int, start: Long, sectors: Long): Boolean {
-        val extent = PARTITION_EXTENTS[name] ?: return false
-        return extent.lun == lun && extent.first == start && extent.sectors == sectors
-    }
-
     /** Maps a partition name to the extent coordinates used by the virtual device. */
     private fun partitionKeyFor(name: String): String {
         val extent = PARTITION_EXTENTS.getValue(name)
         return "${extent.lun}/${extent.first}/${extent.sectors}"
+    }
+
+    private class ProgramState(val name: String, val total: Int, val commandIndex: Int) {
+        val buffer = ByteArrayOutputStream(total)
     }
 
     companion object {

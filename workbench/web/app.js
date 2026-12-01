@@ -11,7 +11,7 @@ const names = {
 // fallback keeps an older macOS backend fully usable, but no UI branch may
 // test the platform name itself.
 const FULL_CAPABILITIES = {
-  flash: true, edl: true, edlRead: false, adb: true, packageImport: true, packageInstall: true,
+  flash: true, edl: true, edlRead: false, edlWrite: false, adb: true, packageImport: true, packageInstall: true,
   nativeExtension: true, shutdown: true, fileImport: true, diagnosticsExport: true,
   download: true, clipboard: true, screenAlwaysOn: false, usbPermissionPrompt: false,
 };
@@ -185,7 +185,8 @@ function applyCapabilities() {
   const note = $("capability-note");
   if (note) {
     let text = "";
-    if (!cap("edl") && cap("edlRead")) text = "Android 端支持 9008 只读备份（GPT/ABL/devinfo），不会写入分区；刷机与扩展包安装尚未开放。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。";
+    if (!cap("edl") && cap("edlWrite")) text = "Android 端支持 9008 只读备份与写入解锁：会先备份、写入后回读校验，失败自动回滚，userdata 不写。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。";
+    else if (!cap("edl") && cap("edlRead")) text = "Android 端支持 9008 只读备份（GPT/ABL/devinfo），不会写入分区；刷机与扩展包安装尚未开放。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。";
     else if (!cap("edl") && !cap("adb")) text = "Android 端当前只提供设备连接状态；9008/EDL 刷机与扩展包安装将在后续版本开放。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。";
     else if (!cap("edl")) text = "当前平台版本暂不提供 9008/EDL 刷机；可以继续查看设备状态。";
     else if (!cap("adb")) text = "当前平台版本暂不提供 Root ADB；扩展包安装不可用。";
@@ -312,8 +313,13 @@ function renderPrepare() {
     summaryText = bootStatus === "needs_replug" ? "恢复已写入，等待相机重新开机" : "恢复已写入，等待相机启动确认";
     guidanceText = "请断开深刷线，让相机完全关机；改用普通 USB 数据线开机，并在相机 USB 菜单选择“仅充电”。然后点“重新检测启动状态”。";
   } else if (rootReady()) {
-    summaryText = "可以安装扩展包";
-    guidanceText = "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。";
+    if (cap("packageInstall")) {
+      summaryText = "可以安装扩展包";
+      guidanceText = "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。";
+    } else {
+      summaryText = "Root ADB 已连接";
+      guidanceText = "相机已 Root 且 ADB 就绪；扩展包安装将在后续版本开放。";
+    }
   } else if (usb.state === "edl-9008") {
     summaryText = cap("edl") ? "9008 相机已连接，可以开始备份并解锁" : "9008/EDL 已连接（只读）";
     guidanceText = cap("edl")
@@ -437,6 +443,29 @@ function renderPrepare() {
   }
   const edlReadHelp = document.querySelector(".edl-read-help");
   if (edlReadHelp) edlReadHelp.hidden = usb.state !== "edl-9008";
+  const edlWritePanel = $("edl-write");
+  const edlWriteBox = $("edl-write-result");
+  const hasWriteResult = !!edlWriteBox && !edlWriteBox.hidden && edlWriteBox.textContent.trim().length > 0;
+  if (edlWritePanel) edlWritePanel.hidden = !(cap("edlWrite") && (usb.state === "edl-9008" || hasWriteResult));
+  const edlWriteButton = $("edl-write-run");
+  if (edlWriteButton) {
+    edlWriteButton.hidden = usb.state !== "edl-9008";
+    edlWriteButton.disabled = busy || usb.state !== "edl-9008";
+  }
+  const edlWriteHelp = document.querySelector("#edl-write .edl-read-help");
+  if (edlWriteHelp) edlWriteHelp.hidden = usb.state !== "edl-9008";
+  const adbPanel = $("adb-verify");
+  const adbBox = $("adb-verify-result");
+  const hasAdbResult = !!adbBox && !adbBox.hidden && adbBox.textContent.trim().length > 0;
+  const adbReady = cap("adb") && (stateInfo.phase === "root_adb" || usb.state === "adb-ready");
+  if (adbPanel) adbPanel.hidden = !(adbReady || hasAdbResult);
+  const adbButton = $("adb-verify-run");
+  if (adbButton) {
+    adbButton.hidden = !adbReady;
+    adbButton.disabled = busy || !adbReady;
+  }
+  const adbHelp = document.querySelector("#adb-verify .edl-read-help");
+  if (adbHelp) adbHelp.hidden = !adbReady;
   $("prepare-restore-mode").disabled = busy || restorePending;
   $("prepare-original-manifest").disabled = busy || restorePending;
   const restoreUserdata = $("prepare-restore-userdata");
@@ -1167,6 +1196,81 @@ $("edl-read-run").addEventListener("click", () => {
       message("只读读取完成；未写入任何分区。");
     } catch (error) {
       finishOperation("读取失败", friendlyError(error), "error");
+      rememberRawError(error);
+      message(friendlyError(error), true);
+    } finally {
+      busy = false;
+      render();
+    }
+  })();
+});
+$("adb-verify-run").addEventListener("click", () => {
+  if (busy) return;
+  if (!window.confirm("通过 USB ADB 执行只读验证（id / cmdline / 服务状态），不会改动相机。继续？")) return;
+  void (async () => {
+    busy = true;
+    render();
+    beginOperation("正在验证 Root…", "通过 USB ADB 执行只读命令；不会写入相机。");
+    try {
+      const result = await request("adb/verify", {
+        method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+      });
+      const lines = [];
+      if (result.serial) lines.push("序列号：" + result.serial);
+      lines.push(result.root ? "Root：是（uid=0）" : "Root：否");
+      if (result.id) lines.push("id：" + result.id.split("\n")[0]);
+      if (result.cmdline) lines.push("cmdline：" + result.cmdline);
+      if (result.cmdline_ok !== undefined) lines.push("cmdline 判定：" + (result.cmdline_ok ? "符合 engineering" : "不符合"));
+      if (result.services) lines.push("服务：" + Object.entries(result.services).map(([k, v]) => k + "=" + v).join(" · "));
+      if (result.boot_id) lines.push("boot_id：" + result.boot_id);
+      if (result.timings) lines.push("耗时：" + JSON.stringify(result.timings));
+      const box = $("adb-verify-result");
+      if (box) { box.hidden = false; box.textContent = lines.join("\n"); }
+      finishOperation("Root 验证完成", result.root ? "相机已 Root 且 cmdline/服务符合工程启动。" : "已连接 ADB，但未确认 Root。", result.root ? "ok" : "warn");
+      message(result.root ? "Root 验证通过。" : "ADB 已连接，但 Root 判定未通过；请查看结果。", !result.root);
+    } catch (error) {
+      finishOperation("Root 验证失败", friendlyError(error), "error");
+      rememberRawError(error);
+      message(friendlyError(error), true);
+    } finally {
+      busy = false;
+      render();
+    }
+  })();
+});
+$("edl-write-run").addEventListener("click", () => {
+  if (busy) return;
+  const product = prepare?.inventory?.usb?.find(item => /SN:/.test(item.product || ""))?.product || "";
+  const serial = product.match(/SN:([0-9A-Fa-f]{8})/)?.[1]?.toUpperCase() || "";
+  if (!window.confirm(`写入解锁会把候选 ABL 写入相机、把 devinfo 改为解锁标志。\n目标：${serial || "当前 9008 相机"}\n会先备份，每次写入后回读校验，失败自动回滚；userdata 不写。是否继续？`)) return;
+  if (!window.confirm("最后确认：写入期间请保持深刷线连接和 App 前台。开始写入？")) return;
+  void (async () => {
+    busy = true;
+    render();
+    beginOperation("正在写入解锁…", "先备份 ABL/devinfo，再写入并回读校验；不要拔线。");
+    try {
+      const result = await request("edl/write", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ confirm: "WRITE", serial }),
+      });
+      const lines = [];
+      if (result.session) lines.push("会话：" + result.session);
+      if (result.target?.serial) lines.push("目标：" + result.target.serial);
+      const devinfo = result.devinfo || {};
+      if (devinfo.before_sha256) lines.push(`devinfo：${devinfo.before_sha256} → ${devinfo.after_sha256 || "—"}（flags ${JSON.stringify(devinfo.flags_before || {})} → ${JSON.stringify(devinfo.flags_after || {})}）`);
+      if (result.abl?.candidate_sha256) lines.push("候选 ABL：" + result.abl.candidate_sha256);
+      if (result.abl?.slots_written?.length) lines.push("已写入槽：" + result.abl.slots_written.join(", "));
+      if (result.abl?.slots_unchanged?.length) lines.push("无需写入槽：" + result.abl.slots_unchanged.join(", "));
+      for (const [name, entry] of Object.entries(result.writes || {})) lines.push(`回读校验：${name} ${entry.sha256}`);
+      if (result.directory) lines.push("回执目录：" + result.directory);
+      lines.push(result.reset === true ? "已请求退出 9008；相机重启后请等待启动。" : "未请求 reset；请按提示处理。");
+      const box = $("edl-write-result");
+      if (box) { box.hidden = false; box.textContent = lines.join("\n"); }
+      finishOperation("写入完成", result.reset === true ? "已回读校验；相机正在重启。" : "已回读校验；请按提示处理。", "ok");
+      message("写入完成并已回读校验；userdata 未写。");
+      await refreshPrepare().catch(() => {});
+    } catch (error) {
+      finishOperation("写入失败", friendlyError(error), "error");
       rememberRawError(error);
       message(friendlyError(error), true);
     } finally {

@@ -105,6 +105,65 @@ else
   echo "警告：可用 A5_EDL_LOADER=/path/to/RedMagicCommon_8Gen2_devprg 指定本地文件。" >&2
 fi
 
+# 1c. Copy the local self-built candidate ABL for the CP4 write PoC.
+#
+#     This image is local PoC material from the experiment, NOT a vendor image
+#     and not part of any public release.  It is gitignored and must never be
+#     redistributed; CP6 has to move it to an explicit user-supplied import.
+#     build.sh only warns when it is missing: the APK still installs and
+#     /api/edl/write returns the readable "candidate ABL missing" error.
+ABL_ASSET="$LOADER_ASSET_DIR/self-built-abl-2026-11-30.img"
+ABL_DEFAULT="/Users/raven/Library/Application Support/Action5 Workbench/Images/self-built-abl-2026-11-30.img"
+ABL_EXPECTED_SHA="b5c0cebac4b685184f04387e462776d74bdabcc37e5d4793cf1f3ff1f1280734"
+ABL_EXPECTED_BYTES="1048576"
+ABL_SOURCE="${A5_ABL_CANDIDATE:-$ABL_DEFAULT}"
+ABL_PRESENT=0
+ABL_SHA=""
+if [[ -f "$ABL_SOURCE" ]]; then
+  cp "$ABL_SOURCE" "$ABL_ASSET"
+  ABL_PRESENT=1
+  ABL_BYTES="$(wc -c < "$ABL_ASSET" | tr -d ' ')"
+  if command -v shasum >/dev/null 2>&1; then
+    ABL_SHA="$(shasum -a 256 "$ABL_ASSET" | awk '{print $1}')"
+  else
+    ABL_SHA="$(sha256sum "$ABL_ASSET" | awk '{print $1}')"
+  fi
+  echo "候选 ABL 来源   : $ABL_SOURCE"
+  echo "候选 ABL 大小   : $ABL_BYTES bytes"
+  echo "候选 ABL SHA256 : $ABL_SHA"
+  if [[ "$ABL_BYTES" != "$ABL_EXPECTED_BYTES" ]]; then
+    echo "警告：候选 ABL 大小不是 ${ABL_EXPECTED_BYTES} 字节；APK 运行时将拒绝写入。" >&2
+  fi
+  if [[ "$ABL_SHA" != "$ABL_EXPECTED_SHA" ]]; then
+    echo "警告：候选 ABL SHA-256 与已验证值不一致。" >&2
+    echo "警告：APK 运行时将拒绝写入未经本次验证的 ABL（edl_material_missing）。" >&2
+    echo "警告：如确需更换候选，请先在实验机离线验证并同步 EdlWriteMaterial.CANDIDATE_ABL_SHA256。" >&2
+  fi
+else
+  echo "警告：找不到候选 ABL（${ABL_SOURCE}）。" >&2
+  echo "警告：APK 将不包含候选 ABL；/api/edl/write 会返回可读的“候选 ABL 缺失”错误。" >&2
+  echo "警告：可用 A5_ABL_CANDIDATE=/path/to/self-built-abl-2026-11-30.img 指定本地文件。" >&2
+fi
+
+# 1d. In-APK notice for the two local, non-redistributable PoC materials.
+NOTICE_ASSET="$LOADER_ASSET_DIR/NOTICE-cp4.txt"
+cat > "$NOTICE_ASSET" <<'NOTICE'
+Action 5 Workbench CP4 local PoC materials - NOT for redistribution
+===================================================================
+assets/edl/RedMagicCommon_8Gen2_devprg
+  Qualcomm/device-vendor signed Firehose programmer. Local research PoC only;
+  must not be redistributed or included in any public release build.
+
+assets/edl/self-built-abl-2026-11-30.img
+  Locally built engineering ABL for the CP4 minimal-unlock write PoC. Not a
+  vendor image. Local research PoC only; must not be redistributed or included
+  in any public release build. The app verifies its size and SHA-256 before
+  writing anything.
+
+CP6 must replace both with explicit user-supplied/imported files.
+NOTICE
+echo "APK 材料声明     : assets/edl/NOTICE-cp4.txt"
+
 # 2. Point AGP at the pinned SDK.
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$SCRIPT_DIR/local.properties"
 
@@ -145,7 +204,7 @@ APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
-OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp3.apk"
+OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp5.apk"
 cp "$APK" "$OUT"
 
 if command -v shasum >/dev/null 2>&1; then
@@ -204,6 +263,49 @@ else
   if [[ "$LOADER_PRESENT" == "1" ]]; then
     echo "警告：loader 已复制到 assets 但未出现在 APK 中，请检查打包流程。" >&2
   fi
+fi
+
+ABL_LISTING="$(unzip -l "$OUT" | grep -E 'assets/edl/self-built-abl-2026-11-30\.img' || true)"
+echo
+echo "== 候选 ABL 检查 =="
+if [[ -n "$ABL_LISTING" ]]; then
+  printf '%s\n' "$ABL_LISTING"
+  APK_ABL_SHA="$(unzip -p "$OUT" assets/edl/self-built-abl-2026-11-30.img | shasum -a 256 | awk '{print $1}')"
+  echo "APK 内候选 ABL sha256 : $APK_ABL_SHA"
+  echo "APK 内含候选 ABL：是（仅限本地 CP4 PoC，不可随公开发行包分发）"
+  if [[ "$APK_ABL_SHA" != "$ABL_EXPECTED_SHA" ]]; then
+    echo "警告：APK 内候选 ABL SHA 与已验证值不一致。" >&2
+  fi
+else
+  echo "APK 内含候选 ABL：否（构建警告，未失败；/api/edl/write 会返回候选 ABL 缺失错误）"
+  if [[ "$ABL_PRESENT" == "1" ]]; then
+    echo "警告：候选 ABL 已复制到 assets 但未出现在 APK 中，请检查打包流程。" >&2
+  fi
+fi
+
+NOTICE_LISTING="$(unzip -l "$OUT" | grep -E 'assets/edl/NOTICE-cp4.txt' || true)"
+echo
+echo "== APK 内材料声明检查 =="
+if [[ -n "$NOTICE_LISTING" ]]; then
+  printf '%s\n' "$NOTICE_LISTING"
+  unzip -p "$OUT" assets/edl/NOTICE-cp4.txt | grep -q "NOT for redistribution" \
+    || fail "APK 内材料声明内容异常"
+  echo "APK 内含材料声明：是（assets/edl/NOTICE-cp4.txt，声明仅限本地 PoC、不可分发）"
+else
+  fail "APK 内缺少 assets/edl/NOTICE-cp4.txt 材料声明"
+fi
+
+DEX_ADB="$(unzip -p "$OUT" 'classes*.dex' 2>/dev/null \
+  | LC_ALL=C tr -c '[:print:]' '\n' \
+  | grep -oE 'Ldev/action5/workbench/(AdbClient|AdbRootVerification|AndroidAdbRunner|RsaAdbAuth|AdbPacketCodec);' \
+  | sort -u || true)"
+echo
+echo "== CP5 ADB 类检查 =="
+if [[ -n "$DEX_ADB" ]]; then
+  printf '%s\n' "$DEX_ADB"
+  echo "APK 内含原生 ADB client / Root 验收类：是"
+else
+  fail "APK dex 中缺少 CP5 ADB client 类（AdbClient/AdbRootVerification/AndroidAdbRunner）"
 fi
 
 echo

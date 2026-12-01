@@ -97,9 +97,10 @@ try {
       assert.equal(capabilities.body.platform, "android");
       assert.equal(capabilities.body.capabilities.flash, false);
       assert.equal(capabilities.body.capabilities.edl, false);
-      assert.equal(capabilities.body.capabilities.adb, false);
+      assert.equal(capabilities.body.capabilities.adb, true);
       assert.equal(capabilities.body.capabilities.packageInstall, false);
       assert.equal(capabilities.body.capabilities.edlRead, true);
+      assert.equal(capabilities.body.capabilities.edlWrite, true);
       assert.equal(capabilities.body.capabilities.download, false);
       assert.equal(capabilities.body.capabilities.screenAlwaysOn, true);
       assert.equal(await page.evaluate(() => document.body.dataset.platform), "android");

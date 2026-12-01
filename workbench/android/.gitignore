@@ -6,6 +6,8 @@ local.properties
 # Shared web frontend copied in by build.sh; never edit these by hand.
 app/src/main/assets/web/
 
-# Qualcomm-signed Firehose programmer for the local CP3 read-only PoC.
-# Copied in by build.sh; never commit or redistribute in a public build.
+# Qualcomm-signed Firehose programmer (CP3 read and CP4 write PoC) and the
+# local self-built candidate ABL (CP4). Copied in by build.sh; never commit or
+# redistribute in a public build.
 app/src/main/assets/edl/
+app/src/main/assets/edl/self-built-abl-2026-11-30.img

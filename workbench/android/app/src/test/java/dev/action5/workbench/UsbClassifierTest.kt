@@ -18,13 +18,29 @@ class UsbClassifierTest {
         serial: String = "",
         name: String = "",
         granted: Boolean = true,
+        product: String = "Action 5 Pro",
+        interfaces: List<UsbInterfaceInfo> = emptyList(),
     ) = UsbDeviceInfo(
         vendorId = vendorId,
         productId = productId,
-        productName = "Action 5 Pro",
+        productName = product,
         serialName = serial,
         deviceName = name,
         hasPermission = granted,
+        interfaces = interfaces,
+    )
+
+    /** The rooted camera composite: DJI private port(s) plus the ADB function. */
+    private val adbInterfaces = listOf(
+        UsbInterfaceInfo(0, 0xFF, 0xFF, 0x30),
+        UsbInterfaceInfo(1, 0xFF, 0x42, 0x01),
+    )
+
+    /** Non-rooted DJI private interfaces: FF/FF/30 and FF/43/01, never FF/42/01. */
+    private val privateDjiInterfaces = listOf(
+        UsbInterfaceInfo(0, 0xFF, 0xFF, 0x30),
+        UsbInterfaceInfo(1, 0xFF, 0x43, 0x01),
+        UsbInterfaceInfo(2, 0xFF, 0x43, 0x01),
     )
 
     @Test
@@ -115,6 +131,145 @@ class UsbClassifierTest {
         assertTrue(status.multiple)
         assertEquals("", status.serial)
         assertTrue(status.message.contains("多台"))
+    }
+
+    @Test
+    fun `a dji composite with the adb interface is root adb ready`() {
+        val status = UsbClassifier.evaluate(
+            listOf(
+                device(
+                    vendorId = 0x2CA3,
+                    productId = 0x0025,
+                    product = "qcs8550_ac204_SN:0799FF23",
+                    interfaces = adbInterfaces,
+                ),
+            ),
+        )
+        assertEquals("adb-ready", status.state)
+        assertEquals("root_adb", status.phase)
+        assertEquals("0799FF23", status.serial)
+        assertTrue(status.message.contains("Root ADB"))
+        assertEquals("", status.authorizationHint)
+        assertFalse(status.multiple)
+    }
+
+    @Test
+    fun `a plain dji private port is never mistaken for root adb`() {
+        val status = UsbClassifier.evaluate(
+            listOf(
+                device(
+                    vendorId = 0x2CA3,
+                    productId = 0x0025,
+                    product = "OsmoAction5pro_SN:A535E1B8",
+                    interfaces = privateDjiInterfaces,
+                ),
+            ),
+        )
+        assertEquals("dji-normal-no-adb", status.state)
+        assertEquals("ordinary", status.phase)
+        assertEquals("", status.serial)
+        assertFalse(status.message.contains("Root"))
+    }
+
+    @Test
+    fun `a qualcomm gadget with the adb interface is root adb ready`() {
+        val status = UsbClassifier.evaluate(
+            listOf(
+                device(
+                    vendorId = 0x05C6,
+                    productId = 0x901D,
+                    name = "/dev/bus/usb/001/004",
+                    product = "qcs8550_ac204",
+                    interfaces = adbInterfaces,
+                ),
+            ),
+        )
+        assertEquals("adb-ready", status.state)
+        assertEquals("root_adb", status.phase)
+        assertEquals("/dev/bus/usb/001/004", status.serial)
+    }
+
+    @Test
+    fun `an adb interface on an unrelated vendor is not a target`() {
+        val status = UsbClassifier.evaluate(
+            listOf(
+                device(
+                    vendorId = 0x18D1,
+                    productId = 0x4EE7,
+                    interfaces = listOf(UsbInterfaceInfo(0, 0xFF, 0x42, 0x01)),
+                ),
+            ),
+        )
+        assertEquals("usb-other", status.state)
+        assertEquals("absent", status.phase)
+        assertFalse(UsbClassifier.isAdbCandidate(
+            device(vendorId = 0x18D1, productId = 0x4EE7, interfaces = adbInterfaces),
+        ))
+    }
+
+    @Test
+    fun `unauthorized root adb is still detected and asks for permission`() {
+        val status = UsbClassifier.evaluate(
+            listOf(
+                device(
+                    vendorId = 0x2CA3,
+                    productId = 0x0025,
+                    granted = false,
+                    product = "qcs8550_ac204_SN:0799FF23",
+                    interfaces = adbInterfaces,
+                ),
+            ),
+        )
+        assertEquals("adb-ready", status.state)
+        assertEquals("root_adb", status.phase)
+        assertEquals(UsbClassifier.PERMISSION_HINT, status.message)
+        assertEquals(UsbClassifier.PERMISSION_HINT, status.authorizationHint)
+    }
+
+    @Test
+    fun `root adb plus edl is multiple and claims no serial`() {
+        val status = UsbClassifier.evaluate(
+            listOf(
+                device(
+                    vendorId = 0x2CA3,
+                    productId = 0x0025,
+                    product = "qcs8550_ac204_SN:0799FF23",
+                    interfaces = adbInterfaces,
+                ),
+                device(vendorId = 0x05C6, productId = 0x9008, serial = "0799FF23"),
+            ),
+        )
+        assertEquals("multiple", status.phase)
+        assertTrue(status.multiple)
+        assertEquals("", status.serial)
+    }
+
+    @Test
+    fun `adb serial prefers the product sn and falls back to the usb serial`() {
+        assertEquals(
+            "0799FF23",
+            UsbClassifier.serialForAdb(
+                device(
+                    vendorId = 0x2CA3,
+                    productId = 0x0025,
+                    product = "something_SN:0799ff23",
+                    serial = "123456789ABCDEF",
+                    interfaces = adbInterfaces,
+                ),
+            ),
+        )
+        assertEquals(
+            "123456789ABCDEF",
+            UsbClassifier.serialForAdb(
+                device(
+                    vendorId = 0x2CA3,
+                    productId = 0x0025,
+                    product = "no serial here",
+                    serial = "123456789ABCDEF",
+                    interfaces = adbInterfaces,
+                ),
+            ),
+        )
     }
 
     @Test

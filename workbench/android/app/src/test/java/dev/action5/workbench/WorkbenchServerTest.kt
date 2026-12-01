@@ -13,6 +13,9 @@ import java.net.Socket
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * End-to-end JVM tests for the loopback backend: the real [WorkbenchServer]
@@ -61,6 +64,8 @@ class WorkbenchServerTest {
     private fun start(
         snapshot: UsbSnapshot = UsbSnapshot.absent(),
         edlRead: EdlReadRunner? = null,
+        edlWrite: EdlWriteRunner? = null,
+        adbVerify: AdbVerifyRunner? = null,
     ): Started {
         server?.stop()
         shutdownCount = 0
@@ -81,6 +86,8 @@ class WorkbenchServerTest {
             usbDevices = UsbSnapshotSource { snapshot },
             diagnosticsDirectory = File(root, "diagnostics"),
             edlRead = edlRead,
+            edlWrite = edlWrite,
+            adbVerify = adbVerify,
         ) {
             shutdownCount += 1
         }
@@ -155,7 +162,7 @@ class WorkbenchServerTest {
     }
 
     @Test
-    fun `capabilities report all fourteen android flags from contract v1`() {
+    fun `capabilities report all fifteen android flags from contract v1`() {
         val started = start()
         val reply = call(started.port, "GET", "/api/capabilities", started.token)
         assertEquals(200, reply.status)
@@ -170,7 +177,8 @@ class WorkbenchServerTest {
             "flash" to false,
             "edl" to false,
             "edlRead" to true,
-            "adb" to false,
+            "edlWrite" to true,
+            "adb" to true,
             "packageImport" to false,
             "packageInstall" to false,
             "nativeExtension" to false,
@@ -183,7 +191,7 @@ class WorkbenchServerTest {
             "usbPermissionPrompt" to true,
         )
         val capabilities = json.getAsJsonObject("capabilities")
-        assertEquals(14, capabilities.size())
+        assertEquals(15, capabilities.size())
         for ((name, value) in expected) {
             assertEquals("capability $name", value, capabilities.get(name).asBoolean)
         }
@@ -527,6 +535,564 @@ class WorkbenchServerTest {
         assertEquals("edl_read_failed", json.get("code").asString)
         assertTrue(json.get("error").asString.contains("模拟会话异常"))
         assertEquals(1, json.get("contract_version").asInt)
+    }
+
+    // ------------------------------------------------------------- EDL write
+
+    private fun edl9008Device(
+        serial: String = "0799FF23",
+        permission: Boolean = true,
+    ): UsbDeviceInfo = UsbDeviceInfo(
+        vendorId = 0x05C6,
+        productId = 0x9008,
+        productName = "QUSB_BULK_CID:0411_SN:$serial",
+        serialName = serial,
+        deviceName = "/dev/bus/usb/001/002",
+        hasPermission = permission,
+    )
+
+    private fun fakeWriteResult(): EdlWriteResult = EdlWriteResult(
+        session = "edl-write-20261202-010203",
+        directory = "/storage/emulated/0/Android/data/dev.action5.workbench/files/" +
+            "edl-writes/edl-write-20261202-010203",
+        targetSerial = "0799FF23",
+        sahara = EdlSaharaInfo(serial = "0799FF23", version = 3),
+        configure = linkedMapOf(
+            "MemoryName" to "UFS",
+            "MaxPayloadSizeToTargetInBytes" to "1048576",
+        ),
+        backup = linkedMapOf(
+            "devinfo" to EdlWriteBackupEntry("devinfo", 4, 239752, 1, 4096, "a".repeat(64)),
+            "abl_a" to EdlWriteBackupEntry("abl_a", 4, 66566, 256, 1048576, "b".repeat(64)),
+            "abl_b" to EdlWriteBackupEntry("abl_b", 4, 190279, 256, 1048576, "c".repeat(64)),
+        ),
+        devinfo = DevinfoPlan(
+            generated = true,
+            status = "generated",
+            beforeSha256 = "d".repeat(64),
+            afterSha256 = "e".repeat(64),
+            flagsBefore = linkedMapOf("0x10" to 0, "0x18" to 0),
+            flagsAfter = linkedMapOf("0x10" to 1, "0x18" to 1),
+            payload = ByteArray(0),
+        ),
+        abl = EdlAblOutcome(
+            candidateSha256 = EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+            slotsWritten = listOf("abl_a", "abl_b"),
+            slotsUnchanged = emptyList(),
+        ),
+        writes = linkedMapOf(
+            "devinfo" to EdlWriteVerification("devinfo", 4096, "e".repeat(64), true, 0.2),
+            "abl_a" to EdlWriteVerification(
+                "abl_a",
+                1048576,
+                EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+                true,
+                1.1,
+            ),
+            "abl_b" to EdlWriteVerification(
+                "abl_b",
+                1048576,
+                EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+                true,
+                1.2,
+            ),
+        ),
+        rollback = null,
+        reset = true,
+        complete = true,
+    )
+
+    // ------------------------------------------------------------ CP5 adb fixtures
+
+    private fun adbDevice(
+        vendorId: Int = 0x2CA3,
+        productId: Int = 0x0025,
+        product: String = "qcs8550_ac204_SN:0799FF23",
+        serial: String = "",
+        permission: Boolean = true,
+        withAdbInterface: Boolean = true,
+    ) = UsbDeviceInfo(
+        vendorId = vendorId,
+        productId = productId,
+        productName = product,
+        serialName = serial,
+        deviceName = "/dev/bus/usb/001/007",
+        hasPermission = permission,
+        interfaces = if (withAdbInterface) {
+            listOf(
+                UsbInterfaceInfo(0, 0xFF, 0xFF, 0x30),
+                UsbInterfaceInfo(1, 0xFF, 0x42, 0x01),
+            )
+        } else {
+            listOf(UsbInterfaceInfo(0, 0xFF, 0xFF, 0x30), UsbInterfaceInfo(1, 0xFF, 0x43, 0x01))
+        },
+    )
+
+    private fun fakeAdbResult(): AdbVerifyResult = AdbVerifyResult(
+        serial = "0799FF23",
+        root = true,
+        idOutput = "uid=0(root) gid=0(root) groups=0(root) context=u:r:su:s0",
+        cmdline = "console=ttyMSM0 mp_state=engineering androidboot.secure_debug=1 boot_hsusb_comp=8008",
+        cmdlineOk = true,
+        services = linkedMapOf("dji_system" to "active", "dji_camera3" to "active", "adbd" to "active"),
+        bootId = "bdfd1d09-e8b2-46b4-9514-02e9a1f4ba19",
+        timings = linkedMapOf("connect_ms" to 123L, "shell_ms" to 45L),
+        authorized = true,
+        deviceBanner = "device::ro.product.name=qcs8550_ac204;features=shell_v2,cmd",
+    )
+
+    private fun fakeReadResult(): EdlReadResult = EdlReadResult(
+        session = "edl-read-20261202-010203",
+        sahara = EdlSaharaInfo("0799FF23", 3),
+        configure = linkedMapOf("MemoryName" to "UFS"),
+        directory = "/tmp/edl-read",
+        lunCount = 6,
+        gptPartitions = emptyMap(),
+        partitions = emptyList(),
+        reset = true,
+    )
+
+    private val validWriteBody = "{\"confirm\":\"WRITE\",\"serial\":\"0799FF23\"}"
+
+    @Test
+    fun `edl write rejects invalid confirmation and body`() {
+        var runs = 0
+        val started = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlWrite = EdlWriteRunner {
+                runs += 1
+                EdlWriteOutcome.Success(fakeWriteResult())
+            },
+        )
+        for (body in listOf(
+            "{\"serial\":\"0799FF23\"}",
+            "{\"confirm\":\"write\",\"serial\":\"0799FF23\"}",
+            "{\"confirm\":\"WRITE!\"}",
+        )) {
+            val reply = call(started.port, "POST", "/api/edl/write", started.token, body = body)
+            assertEquals(400, reply.status)
+            assertEquals("edl_confirm_mismatch", JSON(reply.body).get("code").asString)
+            assertEquals(1, JSON(reply.body).get("contract_version").asInt)
+        }
+        for (body in listOf("not json", "[]", "")) {
+            val reply = call(started.port, "POST", "/api/edl/write", started.token, body = body)
+            assertEquals(400, reply.status)
+            assertEquals("operation_failed", JSON(reply.body).get("code").asString)
+        }
+        assertEquals(0, runs)
+    }
+
+    @Test
+    fun `edl write requires an authorized matching 9008 camera`() {
+        var runs = 0
+        val runner = EdlWriteRunner {
+            runs += 1
+            EdlWriteOutcome.Success(fakeWriteResult())
+        }
+
+        val absent = start(edlWrite = runner)
+        val notReady = call(absent.port, "POST", "/api/edl/write", absent.token, body = validWriteBody)
+        assertEquals(409, notReady.status)
+        assertEquals("edl_not_ready", JSON(notReady.body).get("code").asString)
+
+        val unauthorized = start(
+            snapshot = usbSnapshot(edl9008Device(permission = false)),
+            edlWrite = runner,
+        )
+        val permission = call(
+            unauthorized.port,
+            "POST",
+            "/api/edl/write",
+            unauthorized.token,
+            body = validWriteBody,
+        )
+        assertEquals(409, permission.status)
+        assertEquals("edl_usb_permission", JSON(permission.body).get("code").asString)
+
+        val otherSerial = start(
+            snapshot = usbSnapshot(edl9008Device(serial = "AABBCCDD")),
+            edlWrite = runner,
+        )
+        val mismatch = call(otherSerial.port, "POST", "/api/edl/write", otherSerial.token, body = validWriteBody)
+        assertEquals(400, mismatch.status)
+        assertEquals("edl_serial_mismatch", JSON(mismatch.body).get("code").asString)
+
+        val invalidSerial = call(
+            otherSerial.port,
+            "POST",
+            "/api/edl/write",
+            otherSerial.token,
+            body = "{\"confirm\":\"WRITE\",\"serial\":\"nope\"}",
+        )
+        assertEquals(400, invalidSerial.status)
+        assertEquals("edl_serial_mismatch", JSON(invalidSerial.body).get("code").asString)
+
+        val noSerialProduct = start(
+            snapshot = usbSnapshot(
+                UsbDeviceInfo(
+                    vendorId = 0x05C6,
+                    productId = 0x9008,
+                    productName = "QUSB_BULK_CID:0411",
+                    serialName = "",
+                    deviceName = "/dev/bus/usb/001/009",
+                    hasPermission = true,
+                ),
+            ),
+            edlWrite = runner,
+        )
+        val unknown = call(
+            noSerialProduct.port,
+            "POST",
+            "/api/edl/write",
+            noSerialProduct.token,
+            body = validWriteBody,
+        )
+        assertEquals(400, unknown.status)
+        assertEquals("edl_serial_mismatch", JSON(unknown.body).get("code").asString)
+        assertEquals(0, runs)
+    }
+
+    @Test
+    fun `edl write returns the shape the shared page renders`() {
+        val started = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlWrite = EdlWriteRunner { request ->
+                assertEquals("0799FF23", request.serial)
+                EdlWriteOutcome.Success(fakeWriteResult())
+            },
+        )
+        val reply = call(started.port, "POST", "/api/edl/write", started.token, body = validWriteBody)
+        assertEquals(200, reply.status)
+        val json = JSON(reply.body)
+        assertTrue(json.get("ok").asBoolean)
+        assertEquals("edl-write-20261202-010203", json.get("session").asString)
+        assertTrue(json.get("directory").asString.endsWith("edl-write-20261202-010203"))
+        assertEquals("0799FF23", json.getAsJsonObject("target").get("serial").asString)
+        assertEquals(3, json.getAsJsonObject("sahara").get("version").asInt)
+        assertEquals("UFS", json.getAsJsonObject("configure").get("MemoryName").asString)
+        assertEquals(
+            "a".repeat(64),
+            json.getAsJsonObject("backup").getAsJsonObject("devinfo").get("sha256").asString,
+        )
+        val devinfo = json.getAsJsonObject("devinfo")
+        assertEquals("d".repeat(64), devinfo.get("before_sha256").asString)
+        assertEquals("e".repeat(64), devinfo.get("after_sha256").asString)
+        assertEquals(0, devinfo.getAsJsonObject("flags_before").get("0x10").asInt)
+        assertEquals(1, devinfo.getAsJsonObject("flags_after").get("0x18").asInt)
+        assertTrue(devinfo.get("generated").asBoolean)
+        val abl = json.getAsJsonObject("abl")
+        assertEquals(EdlWriteMaterial.CANDIDATE_ABL_SHA256, abl.get("candidate_sha256").asString)
+        assertEquals(2, abl.getAsJsonArray("slots_written").size())
+        val writes = json.getAsJsonObject("writes")
+        assertEquals(3, writes.size())
+        assertTrue(writes.getAsJsonObject("abl_a").get("verified").asBoolean)
+        assertTrue(writes.getAsJsonObject("devinfo").get("verified").asBoolean)
+        assertTrue(json.get("rollback").isJsonNull)
+        assertTrue(json.get("reset").asBoolean)
+        assertTrue(json.get("complete").asBoolean)
+    }
+
+    @Test
+    fun `edl write maps runner failures and missing capability`() {
+        val material = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlWrite = EdlWriteRunner {
+                EdlWriteOutcome.failure(
+                    EdlException.CODE_MATERIAL_MISSING,
+                    "应用内没有候选 ABL",
+                )
+            },
+        )
+        val materialReply = call(material.port, "POST", "/api/edl/write", material.token, body = validWriteBody)
+        assertEquals(400, materialReply.status)
+        val materialJson = JSON(materialReply.body)
+        assertEquals("edl_material_missing", materialJson.get("code").asString)
+        assertTrue(materialJson.get("error").asString.contains("候选 ABL"))
+        assertFalse(materialJson.has("ok"))
+
+        val failed = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlWrite = EdlWriteRunner {
+                EdlWriteOutcome.failure(
+                    EdlException.CODE_WRITE_FAILED,
+                    "回读校验失败；已回滚所有已尝试分区的原字节",
+                )
+            },
+        )
+        val failedReply = call(failed.port, "POST", "/api/edl/write", failed.token, body = validWriteBody)
+        assertEquals(400, failedReply.status)
+        assertEquals("edl_write_failed", JSON(failedReply.body).get("code").asString)
+
+        val permission = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlWrite = EdlWriteRunner {
+                EdlWriteOutcome.failure(
+                    EdlException.CODE_USB_PERMISSION,
+                    "尚未授予 USB 访问权限",
+                )
+            },
+        )
+        val permissionReply = call(permission.port, "POST", "/api/edl/write", permission.token, body = validWriteBody)
+        assertEquals(409, permissionReply.status)
+        assertEquals("edl_usb_permission", JSON(permissionReply.body).get("code").asString)
+
+        val thrown = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlWrite = EdlWriteRunner {
+                throw EdlException("模拟写入会话异常", EdlException.CODE_WRITE_FAILED)
+            },
+        )
+        val thrownReply = call(thrown.port, "POST", "/api/edl/write", thrown.token, body = validWriteBody)
+        assertEquals(400, thrownReply.status)
+        assertEquals("edl_write_failed", JSON(thrownReply.body).get("code").asString)
+        assertTrue(JSON(thrownReply.body).get("error").asString.contains("模拟写入会话异常"))
+
+        // Registered route without an injected runner stays capability-gated.
+        val noRunner = start(snapshot = usbSnapshot(edl9008Device()))
+        val unavailable = call(noRunner.port, "POST", "/api/edl/write", noRunner.token, body = validWriteBody)
+        assertEquals(404, unavailable.status)
+        assertEquals("capability_unavailable", JSON(unavailable.body).get("code").asString)
+        assertTrue(
+            JSON(unavailable.body).getAsJsonArray("missing_capabilities").toString().contains("edlWrite"),
+        )
+    }
+
+    @Test
+    fun `edl read and write share one session lock`() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val started = start(
+            snapshot = usbSnapshot(edl9008Device()),
+            edlRead = EdlReadRunner { EdlReadOutcome.Success(fakeReadResult()) },
+            edlWrite = EdlWriteRunner {
+                entered.countDown()
+                if (!release.await(5, TimeUnit.SECONDS)) {
+                    throw EdlException("lock test timeout", EdlException.CODE_WRITE_FAILED)
+                }
+                EdlWriteOutcome.Success(fakeWriteResult())
+            },
+        )
+        val executor = Executors.newSingleThreadExecutor()
+        var readStartedLatch: CountDownLatch? = null
+        var readReleaseLatch: CountDownLatch? = null
+        try {
+            val write = executor.submit<Reply> {
+                call(started.port, "POST", "/api/edl/write", started.token, body = validWriteBody)
+            }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val busyRead = call(started.port, "POST", "/api/edl/read", started.token, body = "{}")
+            assertEquals(409, busyRead.status)
+            assertEquals("operation_busy", JSON(busyRead.body).get("code").asString)
+            release.countDown()
+            assertEquals(200, write.get(10, TimeUnit.SECONDS).status)
+
+            // Reverse direction: a blocking read makes a write return 409.
+            val readStarted = CountDownLatch(1)
+            val readRelease = CountDownLatch(1)
+            readStartedLatch = readStarted
+            readReleaseLatch = readRelease
+            val blocked = start(
+                snapshot = usbSnapshot(edl9008Device()),
+                edlRead = EdlReadRunner {
+                    readStarted.countDown()
+                    if (!readRelease.await(5, TimeUnit.SECONDS)) {
+                        throw EdlException("lock test timeout", EdlException.CODE_READ_FAILED)
+                    }
+                    EdlReadOutcome.Success(fakeReadResult())
+                },
+                edlWrite = EdlWriteRunner { EdlWriteOutcome.Success(fakeWriteResult()) },
+            )
+            val read = executor.submit<Reply> {
+                call(blocked.port, "POST", "/api/edl/read", blocked.token, body = "{}")
+            }
+            assertTrue(readStarted.await(5, TimeUnit.SECONDS))
+            val busyWrite = call(blocked.port, "POST", "/api/edl/write", blocked.token, body = validWriteBody)
+            assertEquals(409, busyWrite.status)
+            assertEquals("operation_busy", JSON(busyWrite.body).get("code").asString)
+            readRelease.countDown()
+            assertEquals(200, read.get(10, TimeUnit.SECONDS).status)
+        } finally {
+            release.countDown()
+            readReleaseLatch?.countDown()
+            executor.shutdownNow()
+        }
+    }
+
+    // ---------------------------------------------------------------- CP5 adb
+
+    @Test
+    fun `prepare reports root adb without restore or boot claims`() {
+        val started = start(snapshot = usbSnapshot(adbDevice()))
+        val json = JSON(call(started.port, "GET", "/api/prepare", started.token).body)
+        assertEquals(1, json.get("contract_version").asInt)
+
+        val state = json.getAsJsonObject("state")
+        assertEquals("root_adb", state.get("phase").asString)
+        assertEquals("0799FF23", state.get("serial").asString)
+
+        val usbState = json.getAsJsonObject("usb_state")
+        assertEquals("adb-ready", usbState.get("state").asString)
+        assertTrue(usbState.get("message").asString.contains("Root ADB"))
+        assertEquals("", usbState.get("authorization_hint").asString)
+
+        val adb = json.getAsJsonObject("adb")
+        assertTrue(adb.get("ready").asBoolean)
+        assertEquals("adb-ready", adb.get("state").asString)
+        assertEquals("0799FF23", adb.get("serial").asString)
+        assertTrue(json.getAsJsonObject("dependencies").get("adb").asBoolean)
+        assertTrue(
+            json.getAsJsonObject("data_guard").get("message").asString.contains("Root ADB"),
+        )
+
+        // The shared page treats these as the macOS restore-wait state.
+        for (forbidden in listOf("restore_pending", "boot_session", "boot_verification", "preparation_result")) {
+            assertFalse("prepare must not contain $forbidden", json.has(forbidden))
+        }
+    }
+
+    @Test
+    fun `prepare keeps an ordinary dji camera out of root adb`() {
+        val started = start(
+            snapshot = usbSnapshot(
+                adbDevice(
+                    product = "OsmoAction5pro_SN:A535E1B8",
+                    withAdbInterface = false,
+                ),
+            ),
+        )
+        val json = JSON(call(started.port, "GET", "/api/prepare", started.token).body)
+        val state = json.getAsJsonObject("state")
+        assertEquals("ordinary", state.get("phase").asString)
+        assertEquals("", state.get("serial").asString)
+        assertEquals("dji-normal-no-adb", json.getAsJsonObject("usb_state").get("state").asString)
+        assertTrue(json.get("adb").isJsonNull)
+        assertFalse(json.getAsJsonObject("dependencies").get("adb").asBoolean)
+    }
+
+    @Test
+    fun `adb verify returns the shape the shared page and lead curl expect`() {
+        var runs = 0
+        val started = start(
+            snapshot = usbSnapshot(adbDevice()),
+            adbVerify = AdbVerifyRunner {
+                runs += 1
+                AdbVerifyOutcome.Success(fakeAdbResult())
+            },
+        )
+        val reply = call(started.port, "POST", "/api/adb/verify", started.token, body = "{}")
+        assertEquals(200, reply.status)
+        assertTrue(reply.contentType.startsWith("application/json"))
+        val json = JSON(reply.body)
+        assertEquals(1, json.get("contract_version").asInt)
+        assertTrue(json.get("ok").asBoolean)
+        assertEquals("0799FF23", json.get("serial").asString)
+        assertTrue(json.get("root").asBoolean)
+        assertTrue(json.get("id").asString.contains("uid=0(root)"))
+        assertTrue(json.get("cmdline_ok").asBoolean)
+        assertTrue(json.get("cmdline").asString.contains("mp_state=engineering"))
+        assertTrue(json.get("cmdline").asString.contains("androidboot.secure_debug=1"))
+        val services = json.getAsJsonObject("services")
+        assertEquals("active", services.get("dji_system").asString)
+        assertEquals("active", services.get("dji_camera3").asString)
+        assertEquals("active", services.get("adbd").asString)
+        assertEquals("bdfd1d09-e8b2-46b4-9514-02e9a1f4ba19", json.get("boot_id").asString)
+        val timings = json.getAsJsonObject("timings")
+        assertEquals(123L, timings.get("connect_ms").asLong)
+        assertEquals(45L, timings.get("shell_ms").asLong)
+        assertTrue(json.get("authorized").asBoolean)
+        assertEquals(1, runs)
+    }
+
+    @Test
+    fun `adb verify maps failures to the shared adb_verify_failed error`() {
+        val failed = start(
+            snapshot = usbSnapshot(adbDevice()),
+            adbVerify = AdbVerifyRunner {
+                AdbVerifyOutcome.Failure(400, "Root 验收未通过：adb shell id 不是 uid=0(root)")
+            },
+        )
+        val failedReply = call(failed.port, "POST", "/api/adb/verify", failed.token, body = "{}")
+        assertEquals(400, failedReply.status)
+        val failedJson = JSON(failedReply.body)
+        assertEquals("adb_verify_failed", failedJson.get("code").asString)
+        assertEquals(1, failedJson.get("contract_version").asInt)
+        assertTrue(failedJson.get("error").asString.contains("uid=0(root)"))
+        assertFalse(failedJson.has("ok"))
+
+        val notReady = start(
+            adbVerify = AdbVerifyRunner {
+                AdbVerifyOutcome.Failure(409, "未检测到 Root ADB 设备")
+            },
+        )
+        val notReadyReply = call(notReady.port, "POST", "/api/adb/verify", notReady.token, body = "{}")
+        assertEquals(409, notReadyReply.status)
+        assertEquals("adb_verify_failed", JSON(notReadyReply.body).get("code").asString)
+
+        val thrown = start(
+            snapshot = usbSnapshot(adbDevice()),
+            adbVerify = AdbVerifyRunner { throw AdbException("模拟 ADB 协议异常") },
+        )
+        val thrownReply = call(thrown.port, "POST", "/api/adb/verify", thrown.token, body = "{}")
+        assertEquals(400, thrownReply.status)
+        assertEquals("adb_verify_failed", JSON(thrownReply.body).get("code").asString)
+        assertTrue(JSON(thrownReply.body).get("error").asString.contains("模拟 ADB 协议异常"))
+
+        // The body is optional, but if present it must be a JSON object.
+        val invalid = call(thrown.port, "POST", "/api/adb/verify", thrown.token, body = "not json")
+        assertEquals(400, invalid.status)
+        assertEquals("operation_failed", JSON(invalid.body).get("code").asString)
+        val array = call(thrown.port, "POST", "/api/adb/verify", thrown.token, body = "[]")
+        assertEquals(400, array.status)
+        assertEquals("operation_failed", JSON(array.body).get("code").asString)
+
+        // Registered route without an injected runner stays capability-gated.
+        val noRunner = start(snapshot = usbSnapshot(adbDevice()))
+        val unavailable = call(noRunner.port, "POST", "/api/adb/verify", noRunner.token, body = "{}")
+        assertEquals(404, unavailable.status)
+        assertEquals("capability_unavailable", JSON(unavailable.body).get("code").asString)
+
+        val wrongMethod = call(noRunner.port, "GET", "/api/adb/verify", noRunner.token)
+        assertEquals(404, wrongMethod.status)
+        assertEquals("route_unavailable", JSON(wrongMethod.body).get("code").asString)
+    }
+
+    @Test
+    fun `adb verify does not take the edl session lock`() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val started = start(
+            snapshot = usbSnapshot(adbDevice()),
+            edlRead = EdlReadRunner { EdlReadOutcome.Success(fakeReadResult()) },
+            adbVerify = AdbVerifyRunner {
+                entered.countDown()
+                if (!release.await(5, TimeUnit.SECONDS)) {
+                    throw AdbException("adb lock test timeout")
+                }
+                AdbVerifyOutcome.Success(fakeAdbResult())
+            },
+        )
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val adb = executor.submit<Reply> {
+                call(started.port, "POST", "/api/adb/verify", started.token, body = "{}")
+            }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+            // A second ADB verification is rejected by the *ADB* busy flag ...
+            val second = call(started.port, "POST", "/api/adb/verify", started.token, body = "{}")
+            assertEquals(409, second.status)
+            assertEquals("adb_verify_failed", JSON(second.body).get("code").asString)
+
+            // ... while the EDL read route is independent and still succeeds.
+            val edl = call(started.port, "POST", "/api/edl/read", started.token, body = "{}")
+            assertEquals(200, edl.status)
+
+            release.countDown()
+            assertEquals(200, adb.get(10, TimeUnit.SECONDS).status)
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
     }
 
     @Test

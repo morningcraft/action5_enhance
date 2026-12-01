@@ -1173,3 +1173,8 @@ body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.edl-write {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}

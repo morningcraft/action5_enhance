@@ -5,6 +5,7 @@
       "flash": true,
       "edl": true,
       "edlRead": false,
+      "edlWrite": false,
       "adb": true,
       "packageImport": true,
       "packageInstall": true,
@@ -21,6 +22,7 @@
       "flash": true,
       "edl": true,
       "edlRead": false,
+      "edlWrite": false,
       "adb": true,
       "packageImport": true,
       "packageInstall": true,
@@ -37,7 +39,8 @@
       "flash": false,
       "edl": false,
       "edlRead": true,
-      "adb": false,
+      "edlWrite": true,
+      "adb": true,
       "packageImport": false,
       "packageInstall": false,
       "nativeExtension": false,
@@ -54,6 +57,7 @@
     "flash",
     "edl",
     "edlRead",
+    "edlWrite",
     "adb",
     "packageImport",
     "packageInstall",
@@ -153,6 +157,22 @@
       "mutating": false,
       "requires": [
         "edlRead"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/edl/write",
+      "mutating": true,
+      "requires": [
+        "edlWrite"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/adb/verify",
+      "mutating": false,
+      "requires": [
+        "adb"
       ]
     },
     {

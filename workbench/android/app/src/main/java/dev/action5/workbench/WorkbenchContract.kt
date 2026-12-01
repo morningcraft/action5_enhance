@@ -22,9 +22,15 @@ object WorkbenchContract {
         "flash" to false,
         "edl" to false,
         // CP3: read-only EDL (Sahara + Firehose GPT/ABL/devinfo backup) is
-        // implemented natively; `edl` (write/unlock/restore) stays false.
+        // implemented natively.  CP4: the explicit minimal-unlock write session
+        // (`POST /api/edl/write`) is implemented natively too; `edl` (the
+        // macOS-style prepare/unlock/restore engine) stays false.
         "edlRead" to true,
-        "adb" to false,
+        "edlWrite" to true,
+        // CP5: a rooted camera exposes the standard Android ADB interface; the
+        // App implements the ADB client natively over USB Host (post-Root
+        // verification only, no package install yet - CP5B).
+        "adb" to true,
         "packageImport" to false,
         "packageInstall" to false,
         "nativeExtension" to false,
@@ -55,6 +61,11 @@ object WorkbenchContract {
         ContractRoute("POST", "/api/prepare/reset", listOf("edl")),
         ContractRoute("POST", "/api/prepare/route", listOf("edl")),
         ContractRoute("POST", "/api/edl/read", listOf("edlRead")),
+        ContractRoute("POST", "/api/edl/write", listOf("edlWrite")),
+        // Android-only CP5 route.  `workbench/contract.json` is lead-maintained
+        // and does not list it yet; the contract drift test treats it as a
+        // documented pending route until the shared file is updated.
+        ContractRoute("POST", "/api/adb/verify", listOf("adb")),
         ContractRoute("POST", "/api/plan", listOf("packageInstall")),
         ContractRoute("POST", "/api/apply", listOf("packageInstall")),
         ContractRoute("POST", "/api/import", listOf("packageImport")),

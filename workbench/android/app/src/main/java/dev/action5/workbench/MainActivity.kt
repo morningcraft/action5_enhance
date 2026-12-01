@@ -36,8 +36,11 @@ import java.io.File
  * `workbench/web` frontend in a WebView and keeps the USB view of the camera up
  * to date.  CP3 adds a read-only EDL session ([AndroidEdlReadRunner]: Sahara
  * loader upload, Firehose UFS configure, GPT/ABL/devinfo backup, reset) through
- * `POST /api/edl/read`.  No Root, no partition writes and no phone settings are
- * touched by this build.
+ * `POST /api/edl/read` and the explicit CP4 write session.  CP5 adds the native
+ * ADB client ([AndroidAdbRunner]) used only for post-Root acceptance
+ * (`POST /api/adb/verify`): the App is the USB host, so the camera's `adbd` is
+ * reached over USB bulk transfer instead of a desktop adb binary.  No package
+ * install/rollback yet (CP5B) and no phone settings are touched.
  */
 class MainActivity : Activity() {
 
@@ -86,11 +89,35 @@ class MainActivity : Activity() {
                 null
             }
         }
+        // CP4 only: the self-built engineering ABL is local PoC material.  When
+        // build.sh could not find it the APK still installs and the write route
+        // returns a readable "candidate ABL missing" error.
+        val candidateAblProvider: () -> ByteArray? = {
+            try {
+                assets.open(EdlWriteMaterial.CANDIDATE_ABL_ASSET).use { it.readBytes() }
+            } catch (error: Exception) {
+                Log.w(
+                    TAG,
+                    "APK 内缺少候选 ABL: ${EdlWriteMaterial.CANDIDATE_ABL_ASSET}",
+                    error,
+                )
+                null
+            }
+        }
         val workbench = WorkbenchServer(
             assets = WorkbenchServer.Assets { path -> assets.open(path).use { it.readBytes() } },
             usbDevices = usbMonitor,
             diagnosticsDirectory = File(diagnosticsBase, "diagnostics"),
             edlRead = AndroidEdlReadRunner(this, usbMonitor, loaderProvider),
+            edlWrite = AndroidEdlWriteRunner(
+                this,
+                usbMonitor,
+                loaderProvider,
+                candidateAblProvider,
+            ),
+            // CP5A: Root acceptance over the camera's engineering adbd.  The
+            // runner only runs the fixed read-only commands in AdbRootVerification.
+            adbVerify = AndroidAdbRunner(this, usbMonitor),
         ) {
             runOnUiThread { finishAffinity() }
         }
