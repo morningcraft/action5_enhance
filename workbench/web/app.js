@@ -22,6 +22,10 @@ let prepareWarningSession;
 let lastRawError = "";
 let activeMode = "flash";
 let modeInitialized = false;
+let operationActive = false;
+let operationStarted = 0;
+let operationTimer;
+let operationGeneration = 0;
 
 function packageName(id) { return names[id]?.[0] || id; }
 function nativeState() { return state?.native || {}; }
@@ -524,6 +528,81 @@ async function refresh() {
   firstLoad = false;
 }
 
+function beginOperation(title, detail) {
+  operationGeneration += 1;
+  operationActive = true;
+  operationStarted = Date.now();
+  const box = $("operation-progress");
+  if (!box) return;
+  box.hidden = false;
+  box.dataset.tone = "active";
+  $("operation-title").textContent = title;
+  $("operation-detail").textContent = detail;
+  $("operation-elapsed").textContent = "0s";
+  clearInterval(operationTimer);
+  operationTimer = setInterval(() => {
+    if (!operationActive) return;
+    $("operation-elapsed").textContent = Math.floor((Date.now() - operationStarted) / 1000) + "s";
+  }, 1000);
+}
+
+function updateOperation(title, detail) {
+  if (!operationActive) return;
+  const box = $("operation-progress");
+  if (!box) return;
+  box.hidden = false;
+  box.dataset.tone = "active";
+  $("operation-title").textContent = title;
+  $("operation-detail").textContent = detail;
+}
+
+function finishOperation(title, detail, tone = "ok") {
+  operationActive = false;
+  clearInterval(operationTimer);
+  operationTimer = undefined;
+  const box = $("operation-progress");
+  if (!box) return;
+  box.hidden = false;
+  box.dataset.tone = tone;
+  $("operation-title").textContent = title;
+  $("operation-detail").textContent = detail;
+  $("operation-elapsed").textContent = "";
+}
+
+async function stateIsReachable() {
+  try {
+    const result = await apiResponse("state");
+    return !!(result.response.ok && result.data && typeof result.data === "object");
+  } catch {
+    return false;
+  }
+}
+
+async function waitForCameraReconnect(timeoutMs = 120000, generation = operationGeneration) {
+  const started = Date.now();
+  let sawDisconnect = false;
+  while (Date.now() - started < timeoutMs) {
+    if (generation !== operationGeneration) return false;
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    updateOperation("等待相机重新连接…", `相机可能正在重启，已等待 ${seconds} 秒。请不要拔线或重复点击。`);
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const reachable = await stateIsReachable();
+    if (!reachable) {
+      sawDisconnect = true;
+      continue;
+    }
+    // The camera may still answer for a moment after the write before the
+    // reboot starts. If it never disconnects, stop waiting after a short grace
+    // period; if it did disconnect, require a successful reconnect.
+    if (sawDisconnect || seconds >= 8) {
+      if (generation !== operationGeneration) return false;
+      try { await refresh(); } catch { /* The next manual refresh can retry. */ }
+      return true;
+    }
+  }
+  return false;
+}
+
 async function perform(operation, notice) {
   if (busy) return;
   busy = true;
@@ -533,6 +612,7 @@ async function perform(operation, notice) {
     const result = await operation();
     if (typeof result === "string") message(result);
   } catch (error) {
+    if (operationActive) finishOperation("操作失败", friendlyError(error), "error");
     rememberRawError(error);
     message(friendlyError(error), true);
   } finally {
@@ -559,6 +639,17 @@ $("diagnostics").addEventListener("click", () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   message("诊断文件已生成，请先检查内容再分享。");
+});
+$("shutdown").addEventListener("click", async () => {
+  if (busy) return;
+  if (!window.confirm("退出工作台？相机的安装/刷机状态不会因此回滚。")) return;
+  try {
+    await request("shutdown", { method: "POST" });
+    message("工作台已退出，可以关闭此页面。");
+    document.body.classList.add("workbench-stopped");
+  } catch (error) {
+    message(friendlyError(error), true);
+  }
 });
 $("refresh").addEventListener("click", () => perform(async () => {
   await refreshPrepare();
@@ -636,11 +727,36 @@ $("confirm").addEventListener("click", () => {
   const plan = pendingPlan;
   $("review").close();
   if (!plan) return;
+  const verb = plan.action === "install" ? "安装" : plan.action === "uninstall" ? "卸载" : "回退";
   void perform(async () => {
-    const receipt = await post("apply", plan);
+    beginOperation(`正在${verb}能力包…`, "正在写入相机，请不要拔线或关机。");
+    let receipt;
+    let failure;
+    try {
+      receipt = await post("apply", plan);
+    } catch (error) {
+      failure = error;
+    }
+    if (failure) {
+      finishOperation("操作失败", friendlyError(failure), "error");
+      throw failure;
+    }
+    // The JSON request can complete while the camera is already rebooting.
+    // Return the operation result immediately, then keep the progress panel live
+    // while the page waits for the camera to come back.
     selected.clear();
-    await refresh();
-    return receipt.phase === "committed" ? "操作完成，设备已通过状态检查。" : "操作结束，请查看当前状态。";
+    try { await refresh(); } catch { state = undefined; }
+    updateOperation("相机正在重启", "写入已完成，正在等待相机重新连接；通常需要 10–60 秒。请不要拔线。");
+    const generation = operationGeneration;
+    void waitForCameraReconnect(120000, generation).then(reconnected => {
+      if (generation !== operationGeneration) return;
+      if (reconnected) {
+        finishOperation("操作完成", `相机已重新连接，${verb}结果已更新。`, "ok");
+      } else {
+        finishOperation("等待相机重连", "写入可能已完成，但相机还没有重新连接；请稍后刷新状态。", "warn");
+      }
+    });
+    return receipt?.phase === "committed" ? "操作完成，设备已通过状态检查。" : "操作结束，请查看当前状态。";
   }, "正在处理能力包…");
 });
 

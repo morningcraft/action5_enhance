@@ -177,6 +177,15 @@
         <button id="switch-flash" class="primary" type="button">去刷机与解锁</button>
       </div>
       <div id="extensions-content">
+        <div id="operation-progress" class="operation-progress" role="status" aria-live="polite" hidden>
+          <span class="operation-spinner" aria-hidden="true"></span>
+          <div class="operation-copy">
+            <strong id="operation-title">正在处理能力包…</strong>
+            <p id="operation-detail">请不要拔线或关机。</p>
+          </div>
+          <span id="operation-elapsed" class="operation-elapsed mono">0s</span>
+        </div>
+        <p class="extension-wait-note">安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒，请不要拔线或重复点击。</p>
         <section class="workspace-section" aria-labelledby="workspace-title">
           <header class="section-head">
             <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先检查方案，再等待你确认。</p></div>
@@ -199,7 +208,8 @@
             </section>
             <aside class="sidebar">
               <form id="import" class="panel import-panel" aria-labelledby="import-title">
-                <header class="panel-head"><div><p class="panel-kicker">本地文件</p><h2 id="import-title">导入能力包</h2></div></header>
+                <header class="panel-head"><div><p class="panel-kicker">本地文件</p><h2 id="import-title">导入可选能力</h2></div></header>
+                <p class="import-help">用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入左侧列表，勾选后再检查安装方案，不会立即安装。</p>
                 <label for="archive">能力包（.tar.gz）</label>
                 <input id="archive" type="file" accept=".gz,.tar.gz" required>
                 <label for="signature">签名（.sig）</label>
@@ -223,7 +233,7 @@
 
     <footer class="page-footer">
       <span>本机运行 · 不上传设备数据</span>
-      <span>Action 5 Pro · 本地工作台</span>
+      <span class="page-footer-actions"><span>Action 5 Pro · 本地工作台</span><button id="shutdown" class="quiet" type="button">退出工作台</button></span>
     </footer>
 
     <dialog id="review" aria-labelledby="review-title">

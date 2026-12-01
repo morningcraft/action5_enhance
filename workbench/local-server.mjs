@@ -386,12 +386,19 @@ const server = createServer(async (req, res) => {
   const prepareName = prepareRoute ? action.slice("prepare".length).replace(/^\//, "") : "";
   const allowed = route.startsWith("/api/") && (
     (req.method === "GET" && (action === "state" || action === "prepare" || action === "prepare/usb-state")) ||
-    (req.method === "POST" && (["plan", "apply", "import", "import-bundled", "engineering", "recover", "native-log"].includes(action) ||
+    (req.method === "POST" && (["plan", "apply", "import", "import-bundled", "engineering", "recover", "native-log", "shutdown"].includes(action) ||
       (prepareRoute && ["identify", "unlock", "verify-boot", "repair", "restore", "reset", "route"].includes(prepareName) &&
        route === "/api/prepare/" + prepareName))));
   if (!allowed) return respond(404, { error: "This Workbench route is unavailable" });
   const mutating = ["apply", "import", "import-bundled", "engineering", "recover"].includes(action) ||
     (req.method === "POST" && prepareRoute && prepareName);
+  if (action === "shutdown") {
+    if (writing) return respond(409, { error: "另一个操作尚未完成，暂时不能退出。" });
+    respond(200, { ok: true, message: "工作台已退出。" });
+    server.close();
+    setTimeout(() => process.exit(0), 150);
+    return;
+  }
   if (writing && mutating) return respond(409, { error: "另一个操作尚未完成。" });
   if (mutating) writing = true;
   try {

@@ -858,3 +858,64 @@ main { padding-block: 34px 28px; }
   .flow { gap: 0 10px; }
   .flow li { padding-top: 10px; }
 }
+
+/* Capacity-package operation progress */
+.operation-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--line));
+  border-radius: var(--radius-small);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.operation-progress[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.operation-progress[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.operation-progress[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.operation-spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: operation-spin 900ms linear infinite;
+}
+.operation-progress[data-tone="ok"] .operation-spinner,
+.operation-progress[data-tone="error"] .operation-spinner,
+.operation-progress[data-tone="warn"] .operation-spinner { display: none; }
+.operation-copy { min-width: 0; flex: 1; }
+.operation-copy strong { display: block; color: inherit; font-size: 0.84rem; }
+.operation-copy p { margin-top: 2px; color: inherit; font-size: 0.76rem; opacity: 0.88; }
+.operation-elapsed { flex: none; color: inherit; font-size: 0.72rem; opacity: 0.8; }
+@keyframes operation-spin { to { transform: rotate(360deg); } }
+.extension-wait-note {
+  margin: -2px 0 16px;
+  color: var(--faint);
+  font-size: 0.76rem;
+}
+.import-help {
+  margin: -2px 24px 12px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.page-footer-actions { display: inline-flex; align-items: center; gap: 14px; }
+.page-footer-actions .quiet { min-height: 30px; padding: 3px 7px; font-size: 0.7rem; }
+@media (prefers-reduced-motion: reduce) {
+  .operation-spinner { animation: none; }
+}
