@@ -4,11 +4,10 @@
 
 <img src="branding/png/action5-workbench-icon-256.png" width="128" alt="Action 5 Workbench">
 
-# Action 5 Workbench
+<h1>Action 5 Workbench</h1>
 
-**Turn the Action 5 Pro into a camera that runs your LUTs and your own features.**
-
-Phone unlock · photo-mode LUTs · 2x · capability packages
+<p><b>Turn the Action 5 Pro into a camera that runs your LUTs and your own features.</b></p>
+<p>Phone unlock · photo-mode LUTs · 2x · capability packages</p>
 
 [![Release](https://img.shields.io/github/v/release/morningcraft/action5_enhance?label=release)](https://github.com/morningcraft/action5_enhance/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)

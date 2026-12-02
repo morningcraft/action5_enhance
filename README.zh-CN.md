@@ -4,11 +4,10 @@
 
 <img src="branding/png/action5-workbench-icon-256.png" width="128" alt="Action 5 Workbench">
 
-# Action 5 Workbench
+<h1>Action 5 Workbench</h1>
 
-**把 Action 5 Pro 变成一台可以装 LUT、也能自己加功能的相机。**
-
-手机解锁 Root · 拍照 LUT · 2x · 自定义能力包
+<p><b>把 Action 5 Pro 变成一台可以装 LUT、也能自己加功能的相机。</b></p>
+<p>手机解锁 Root · 拍照 LUT · 2x · 自定义能力包</p>
 
 [![Release](https://img.shields.io/github/v/release/morningcraft/action5_enhance?label=release)](https://github.com/morningcraft/action5_enhance/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
