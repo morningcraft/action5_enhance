@@ -1,18 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Action 5 Workbench icon">
   <rect width="1024" height="1024" fill="#F4EFE5"/>
-  <!-- top button -->
-  <rect x="246" y="236" width="112" height="52" rx="26" fill="#1C1F22"/>
-  <!-- camera body -->
-  <rect x="212" y="300" width="600" height="520" rx="110" fill="#1C1F22"/>
-  <!-- lens -->
-  <circle cx="512" cy="552" r="204" fill="#F4EFE5"/>
-  <circle cx="512" cy="552" r="164" fill="#1C1F22"/>
-  <circle cx="512" cy="552" r="104" fill="#F4EFE5"/>
-  <!-- highlight -->
-  <circle cx="458" cy="496" r="30" fill="#FFFFFF" opacity=".86"/>
+  <!-- top record button -->
+  <rect x="238" y="246" width="110" height="46" rx="23" fill="#1C1F22"/>
+  <!-- camera body: wider rounded rectangle -->
+  <rect x="160" y="300" width="680" height="500" rx="108" fill="#1C1F22"/>
+  <!-- side power button -->
+  <rect x="840" y="445" width="32" height="110" rx="16" fill="#1C1F22"/>
+  <!-- front screen -->
+  <rect x="214" y="362" width="232" height="302" rx="34" fill="#F4EFE5"/>
+  <!-- lens: concentric rings -->
+  <circle cx="640" cy="552" r="196" fill="#F4EFE5"/>
+  <circle cx="640" cy="552" r="158" fill="#1C1F22"/>
+  <circle cx="640" cy="552" r="112" fill="#F4EFE5"/>
+  <circle cx="640" cy="552" r="58" fill="#1C1F22"/>
+  <circle cx="590" cy="500" r="25" fill="#FFFFFF" opacity=".82"/>
   <!-- add-capability badge -->
-  <circle cx="820" cy="210" r="146" fill="#F4EFE5"/>
-  <circle cx="820" cy="210" r="126" fill="#E54833"/>
-  <rect x="754" y="193" width="132" height="34" rx="17" fill="#F4EFE5"/>
-  <rect x="803" y="144" width="34" height="132" rx="17" fill="#F4EFE5"/>
+  <circle cx="820" cy="205" r="146" fill="#F4EFE5"/>
+  <circle cx="820" cy="205" r="126" fill="#E54833"/>
+  <rect x="754" y="188" width="132" height="34" rx="17" fill="#F4EFE5"/>
+  <rect x="803" y="139" width="34" height="132" rx="17" fill="#F4EFE5"/>
 </svg>
