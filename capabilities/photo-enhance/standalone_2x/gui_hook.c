@@ -1231,6 +1231,11 @@ static uint32_t lut_menu_get_enabled(void *context) {
 /* A fresh userdata may still hold "0 60": no LUT is selected yet. The menu
  * already exposes the visible rows, so enabling there must choose one instead
  * of writing id 0 back and leaving the switch Off. */
+static int lut_menu_is_visible(const A5LutMenuContext *menu,unsigned id) {
+    if(!menu||!id)return 0;
+    return menu->source==A5_LUT_MENU_VIDEO?
+        a5_catalog_video_is_visible(menu->profile,id):a5_catalog_is_visible(id);
+}
 static unsigned lut_menu_default_id(const A5LutMenuContext *menu) {
     for(uint32_t i=0;menu&&i<catalog_count;i++) {
         uint32_t id=catalog_ids[i];
@@ -1245,7 +1250,7 @@ static void lut_menu_set_enabled(void *context,uint32_t enabled) {
     const A5LutMenuContext *menu=context;A5LutSetting setting={0,0};
     if(!lut_menu_can_write("ENABLE")||!lut_context_selected_strict(menu,&setting))return;
     unsigned id=enabled?lut_context_last_style(menu):0;
-    if(enabled&&!id)id=lut_menu_default_id(menu);
+    if(enabled&&!lut_menu_is_visible(menu,id))id=lut_menu_default_id(menu);
     int ok=lut_context_write(menu,id,setting.strength);
     if(ok&&setting.id!=id)schedule_lut_redraw();
     gui_log("LUT_ENABLE_SET source=%u profile=%u on=%u id=%u strength=%u ok=%d",menu->source,menu->profile,enabled,id,setting.strength,ok);
