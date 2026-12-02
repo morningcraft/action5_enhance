@@ -228,7 +228,13 @@ def _derived_abl_proof(receipt):
     source_slot = derived.get('source_slot')
     if source_slot not in ('abl_a', 'abl_b'):
         return None
-    if not _sha256(source) or abl_hashes.get(source_slot) != source:
+    if not _sha256(source) or source != abl_derive.STOCK_ABL_SHA256:
+        return None
+    # The current live slot is the source on the normal path; on the recovery
+    # path the source is this Workbench's own serial-bound stock backup.
+    if abl_hashes.get(source_slot) != source and not (
+            derived.get('source_kind') == 'session-backup'
+            and isinstance(derived.get('source_session'), str)):
         return None
     if derived.get('payload_sha256') != abl_derive.DERIVED_PAYLOAD_SHA256:
         return None

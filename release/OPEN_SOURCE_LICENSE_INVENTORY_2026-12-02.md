@@ -74,7 +74,8 @@
 | adb / fastboot | Android SDK Platform-Tools 37.0.1 | 设备连接 | Apache-2.0 + NOTICE | ❌ **缺 NOTICE**（`runtime/platform-tools/` 只有二进制） | **P0**：补 `third_party/portable/ANDROID-PLATFORM-TOOLS-NOTICE.txt` |
 | libusb | 1.0.30 | PyUSB 后端 | LGPL-2.1-or-later | ✅ `runtime/licenses/libusb-COPYING.txt` | 保持；LGPL 动态库，需提供源码获取/可替换说明 |
 | PyUSB | 1.3.1 | 用户态 USB | BSD-3-Clause | ✅ 在 `site-packages/pyusb-1.3.1.dist-info/LICENSE`（随包） | 建议汇总到 `runtime/licenses/` |
-| edlclient（bkerler/edl） | 未内置 | EDL 写入（用户外部安装） | GPL-3.0-or-later | n/a（未打包；构建警告 `edlclient=missing`） | 若未来内置：必须随附源码/许可 |
+| edlclient（bkerler/edl） 3.62 | DMG Python runtime 内置 | EDL 写入 | GPL-3.0-or-later | `runtime/licenses/edlclient-GPL-3.0.txt`；源码 tar `third_party/python/edlclient-3.62-colorama-0.4.6.tar.gz` | 已随 DMG 分发；源码随仓库/发布源码包提供 |
+| colorama 0.4.6 | DMG Python runtime 内置 | edlclient 终端输出 | BSD-3-Clause | `runtime/licenses/colorama-BSD-3-Clause.txt`；源码在同一 tar | 已随 DMG 分发 |
 | AppKit / WebKit 等系统框架 | Apple SDK | App 壳 | Apple SDK 许可 | 不随包（系统提供） | 保持 |
 | 内置能力包（0.4 四包） | 项目自有源码构建（`local-review` 通道） | 安装/回退演示 | GPL-3.0-or-later | 包内**无许可文本**；DMG 内**无对应源码** | **P0**：随包/随发布提供源码与许可，见 §4 |
 | 项目签名公钥 | `release-public.pem`、`review-public.pem` | 导包验签 | 项目自生成（无版权问题） | 随包 | 注意两者 SPKI **当前相同**，见 U4 |

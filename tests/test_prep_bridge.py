@@ -142,7 +142,9 @@ class UnlockTests(BridgeCase):
         return {
             'image': candidate,
             'source_slot': 'abl_a',
-            'source_sha256': support.sha(stock),
+            'source_kind': 'session-backup',
+            'source_session': 'offline-test',
+            'source_sha256': abl_derive.STOCK_ABL_SHA256,
             'stock_payload_sha256': '0' * 64,
             'payload_sha256': abl_derive.DERIVED_PAYLOAD_SHA256,
             'derived_sha256': support.sha(candidate),

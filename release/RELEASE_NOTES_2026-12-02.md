@@ -217,7 +217,8 @@ Android 包生命周期已真机通过（安装 foundation/a5CLI、可选包安�
 
 - **Android 端**：APK 不再包含候选 ABL；`/api/edl/write` 在备份后从本机 stock `abl_a`（非 stock 时 `abl_b`）现场派生候选，再写两槽。
   结构解析/两条指令补丁/LZMA/FV/FFS/PH2 SHA-384 全部在手机端完成；loader 保留在 APK（按用户决定本地打包）。
-- **PC 端**：`self-built-engineering-2026-12-01` 路线材料只剩 loader；EDL 备份后由 `foundation/prep/abl_derive.py` 现场派生。
+- **PC 端**：`self-built-engineering-2026-12-01` 路线材料只剩 loader；EDL 备份后由 `foundation/prep/abl_derive.py` 现场派生；若两槽已是工程镜像，回退读取本机 Workbench 历史 session 的 stock 备份（仅限同序列号、SHA-256 固定的 stock）。
+- **DMG 内置 EDL 依赖**：edlclient 3.62 + colorama 0.4.6 已随 Python 3.12 runtime 打包，导入检查通过；用户不需要另装 Python 依赖。
 - 两端共享同一契约：stock SHA `c7e1b5c3…`、patched payload SHA `70d12636…`、输出 1 MiB、两条补丁 RVA `0x4a5e4/0x4a5f4`。
 - **Android 真机自取写入已通过**（2026-12-02 11:32）：实验机两槽原为 `b5c0…`，App 从本机历史 stock 备份 `c7e1…` 现场派生 `0c1f…`，写两槽并回读校验，reset 后 Root 验收通过（uid=0、cmdline 符合、三个服务 active）。
 - PC 端真机自取写入仍未验（需相机接 Mac 深刷线）。
@@ -226,7 +227,7 @@ Android 包生命周期已真机通过（安装 foundation/a5CLI、可选包安�
 
 | 平台 | 文件 | 字节数 | SHA-256 | 内置 web_dist_sha256 |
 |---|---|---:|---|---|
-| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 105,875,719 | `a829d443067fdfe001f29fc87346ab4778a98e19db86c9c17702a463b0e4cc73` | `f66783bf45e8c3757d15e654817c94d803de524eda6b9f4b6f66df385523fecb` |
+| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 106,750,673 | `b3b5aab228cd984e5facdfe2739978c960976d0e4121cd4c33171fe65a49d78c` | `f66783bf45e8c3757d15e654817c94d803de524eda6b9f4b6f66df385523fecb` |
 | Android | `dist/android/Action5Workbench-2026-12-01-public.apk` | 3,403,459 | `a3b90b8b9b101ab8fb9b6ba8683471b8dd21dc871c3ed5f543a9dc4f371dbe91` | 同上 |
 
 - `workbench/verify-release.mjs`：**pass=20 / warn=4 / fail=0**（warn：Android debug、APK 内置 loader、macOS ad-hoc/未公证）。

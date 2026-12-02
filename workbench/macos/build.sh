@@ -186,11 +186,25 @@ install_python_deps() {
   else
     warn "pip 安装 pyusb 失败；真实相机 EDL/pyusb 路径会提示缺依赖"
   fi
-  if "$python" -m pip install --disable-pip-version-check --no-input edlclient \
-      >>"$OUT/build.log" 2>&1; then
-    log "pip：edlclient 安装成功"
+  # edlclient is not published on PyPI under that name.  A reviewed source
+  # archive is vendored in third_party/python and extracted into the runtime so
+  # a fresh DMG can do real EDL without the user installing an external Python.
+  local edl_vendor="$REPO/third_party/python/edlclient-3.62-colorama-0.4.6.tar.gz"
+  local site_packages="$RUNTIME/python/lib/python3.12/site-packages"
+  if [[ -f "$edl_vendor" ]]; then
+    tar -xzf "$edl_vendor" -C "$site_packages" || die "edlclient 内置包解压失败"
+    mkdir -p "$RUNTIME/licenses"
+    cp "$REPO/third_party/python/EDLCLIENT-LICENSE-GPL-3.0.txt" "$RUNTIME/licenses/edlclient-GPL-3.0.txt"
+    cp "$REPO/third_party/python/COLORAMA-LICENSE-BSD-3-Clause.txt" "$RUNTIME/licenses/colorama-BSD-3-Clause.txt"
+    log "edlclient：内置源码包已解压到 runtime"
   else
-    warn "edlclient 无法从 PyPI 安装（PyPI 没有该包名）；EDL 写入仍需用户在外部 Python 环境安装 edlclient。App 的 fixture 离线模式不受影响。"
+    warn "缺少 third_party/python/edlclient-3.62-colorama-0.4.6.tar.gz；真实 EDL 可能不可用"
+  fi
+  if ! "$python" -c 'from edlclient.Library.Connection.usblib import usb_class; from edlclient.Library.sahara import sahara; import colorama' \
+      >>"$OUT/build.log" 2>&1; then
+    warn "内置 edlclient 导入失败；真实 EDL 可能不可用（fixture 不受影响）"
+  else
+    log "edlclient：导入检查通过"
   fi
   {
     echo "python=$("$python" --version 2>&1)"

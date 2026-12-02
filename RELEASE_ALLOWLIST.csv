@@ -328,3 +328,7 @@ foundation/prep/abl/__init__.py,ABL self-derivation package,GPL-3.0-or-later,loc
 foundation/prep/abl/abl_common.py,Qualcomm ABL ELF/FV/FFS/LZMA/PH2 primitives,GPL-3.0-or-later,local-review
 foundation/prep/abl/abl_patch.py,Reviewed ABL patch application,GPL-3.0-or-later,local-review
 foundation/prep/abl/specs/cand_c_w22_minimal.json,Reviewed two-instruction ABL patch spec,GPL-3.0-or-later,local-review
+third_party/python/README.md,Bundled Python EDL runtime provenance,CC-BY-SA-4.0,local-review
+third_party/python/edlclient-3.62-colorama-0.4.6.tar.gz,edlclient 3.62 source (GPL-3.0) + colorama 0.4.6 (BSD-3-Clause),GPL-3.0-or-later / BSD-3-Clause,local-review
+third_party/python/EDLCLIENT-LICENSE-GPL-3.0.txt,edlclient license text,GPL-3.0,local-review
+third_party/python/COLORAMA-LICENSE-BSD-3-Clause.txt,colorama license text,BSD-3-Clause,local-review

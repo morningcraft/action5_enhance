@@ -344,6 +344,10 @@ rm -f release/ABL_SELF_DERIVE_PC_2026-12-02.md
 
 ---
 
+## DMG 内置 EDL 依赖
+
+macOS DMG 的 Python 3.12 runtime 现在内置 edlclient 3.62 + colorama 0.4.6（GPL-3.0 / BSD-3-Clause，源码 tar 在 `third_party/python/`，许可文本在 `runtime/licenses/`），构建时做导入检查；用户无需外部 Python/`edlclient`。
+
 ## Android 真机回执（供 PC 对照）
 
 2026-12-02 11:32，Android 端在实验机 `0799FF23` 上用本机 stock 备份（`c7e1…`）现场派生 `0c1f0f68…`，写两槽并回读；reset 后 Root 验收通过（uid=0、cmdline 符合、三个服务 active）。这证明同一套派生语义（payload `70d126…`、两条补丁、FV/FFS/PH2）在该固件上可被 XBL 接受。PC 端真机写入仍待相机接 Mac 深刷线后执行；Python 派生与本机 fixture 已离线通过。

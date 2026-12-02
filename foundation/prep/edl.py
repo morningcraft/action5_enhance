@@ -477,18 +477,50 @@ def _loader_for_start(materials):
     return source
 
 
-def _derive_abl_from_stock(origin, output, entry):
-    """Derive the candidate ABL from the device's own twice-read stock slot.
+def _stock_abl_from_sessions(output, serial):
+    """Find a verified stock ABL in this Workbench's earlier prep sessions.
+
+    Recovery path for a camera whose two slots already contain an engineering
+    image (e.g. after an earlier PoC/Android write).  Only a session recorded
+    for this exact serial and a file matching the pinned stock SHA-256 is used;
+    the backup remains on this machine and is not a user-supplied material.
+    """
+    sessions = Path(output).parent
+    if not sessions.is_dir():
+        return None
+    for session in sorted((p for p in sessions.iterdir() if p.is_dir()), reverse=True):
+        receipt_path = session / 'receipt.json'
+        if not receipt_path.is_file():
+            continue
+        try:
+            receipt = json.loads(receipt_path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not str(receipt.get('mode') or '').startswith('engineering-preparation'):
+            continue
+        target = receipt.get('target') if isinstance(receipt.get('target'), dict) else {}
+        if (receipt.get('serial') or target.get('serial')) not in (None, serial):
+            continue
+        for slot in ('abl_a', 'abl_b'):
+            candidate = session / (slot + '.bin')
+            if candidate.is_file() and digest_file(candidate) == ABL_STOCK_SHA256:
+                return slot, candidate.read_bytes(), session.name
+    return None
+
+
+def _derive_abl_from_stock(origin, output, entry, serial):
+    """Derive the candidate ABL from a stock image belonging to this device.
 
     Runs after both ABL backups are verified and before any program command,
-    including the harmless self-test.  Tries ``abl_a`` first and falls back to
-    ``abl_b``; a slot that is not the pinned stock image is rejected by
-    :func:`derive_abl`.  The derived image is written into the session directory
-    and recorded by digest; the EDL write path below consumes that file exactly
-    like a user-supplied engineering image.
+    including the harmless self-test.  Tries the current ``abl_a``/``abl_b``
+    slots, then this Workbench's earlier serial-bound stock backup.  The derived
+    image is written into the session directory and recorded by digest; the EDL
+    write path below consumes that file exactly like an engineering image.
     """
     derived = None
     slot = None
+    source_kind = 'device-slot'
+    source_session = None
     errors = []
     for candidate_slot in ('abl_a', 'abl_b'):
         try:
@@ -497,15 +529,26 @@ def _derive_abl_from_stock(origin, output, entry):
             break
         except AblDeriveError as error:
             errors.append(str(error))
-    if derived is None or slot is None:
-        raise EdlError(errors[-1] if errors else
-                       'ABL 不是本路线支持的 stock 基线（abl_a/abl_b 均不匹配）')
+    if derived is None:
+        backup = _stock_abl_from_sessions(output, serial)
+        if backup is None:
+            raise EdlError(errors[-1] if errors else
+                           'ABL 不是本路线支持的 stock 基线（abl_a/abl_b 均不匹配）')
+        slot, stock, source_session = backup
+        source_kind = 'session-backup'
+        try:
+            derived = derive_abl(stock)
+        except AblDeriveError as error:
+            raise EdlError(str(error)) from error
     image = derived.pop('image')
     path = Path(output) / DERIVED_ABL_NAME
     path.write_bytes(image)
     if digest_file(path) != derived['derived_sha256']:
         raise EdlError('derived ABL changed after it was written')
-    derived['source_slot'] = slot
+    derived.setdefault('source_slot', slot)
+    derived.setdefault('source_kind', source_kind)
+    if source_session:
+        derived.setdefault('source_session', source_session)
     entry['abl_derived'] = derived
     return {'name': DERIVED_ABL_NAME, 'path': path,
             'sha256': derived['derived_sha256'], 'bytes': len(image),
@@ -651,7 +694,7 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         if minimal_unlock:
             # Derive the candidate ABL from the verified stock slot before any
             # program command, including the otherwise harmless self-test.
-            abl = _derive_abl_from_stock(origin, output, entry)
+            abl = _derive_abl_from_stock(origin, output, entry, target.serial)
             stage('abl-derived', {'source_sha256': entry['abl_derived']['source_sha256'],
                                   'payload_sha256': entry['abl_derived']['payload_sha256'],
                                   'derived_sha256': entry['abl_derived']['derived_sha256'],
