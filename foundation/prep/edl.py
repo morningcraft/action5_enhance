@@ -34,6 +34,8 @@ import time
 import xml.etree.ElementTree as ET
 import zlib
 
+from abl_derive import AblDeriveError, derive_abl
+
 VID, PID = 0x05C6, 0x9008
 SECTOR = 4096
 BOOT_PARTITIONS = {'devinfo': 1, 'abl_a': 256, 'abl_b': 256}
@@ -41,6 +43,8 @@ BOOT_PARTITIONS = {'devinfo': 1, 'abl_a': 256, 'abl_b': 256}
 GPT_LUNS = {0: 3, 1: 3, 2: 3, 3: 3, 4: 5, 5: 3}
 MAX_PAYLOAD = 16 * 1024 * 1024
 DEFAULT_PAYLOAD = 1024 * 1024
+DERIVED_ABL_NAME = 'abl-derived.img'
+ABL_STOCK_SHA256 = 'c7e1b5c33a4ef860e5f8085cba5340694c93f1a56b79b25a667a5a1a296cb469'
 SHA256 = re.compile(r'^[0-9a-f]{64}$')
 EDLCLIENT_HINT = ('edlclient is not installed: pip install edlclient, '
                   'or point A5_EDL_PYTHON at an interpreter that already has it')
@@ -473,6 +477,41 @@ def _loader_for_start(materials):
     return source
 
 
+def _derive_abl_from_stock(origin, output, entry):
+    """Derive the candidate ABL from the device's own twice-read stock slot.
+
+    Runs after both ABL backups are verified and before any program command,
+    including the harmless self-test.  Tries ``abl_a`` first and falls back to
+    ``abl_b``; a slot that is not the pinned stock image is rejected by
+    :func:`derive_abl`.  The derived image is written into the session directory
+    and recorded by digest; the EDL write path below consumes that file exactly
+    like a user-supplied engineering image.
+    """
+    derived = None
+    slot = None
+    errors = []
+    for candidate_slot in ('abl_a', 'abl_b'):
+        try:
+            derived = derive_abl(origin[candidate_slot])
+            slot = candidate_slot
+            break
+        except AblDeriveError as error:
+            errors.append(str(error))
+    if derived is None or slot is None:
+        raise EdlError(errors[-1] if errors else
+                       'ABL 不是本路线支持的 stock 基线（abl_a/abl_b 均不匹配）')
+    image = derived.pop('image')
+    path = Path(output) / DERIVED_ABL_NAME
+    path.write_bytes(image)
+    if digest_file(path) != derived['derived_sha256']:
+        raise EdlError('derived ABL changed after it was written')
+    derived['source_slot'] = slot
+    entry['abl_derived'] = derived
+    return {'name': DERIVED_ABL_NAME, 'path': path,
+            'sha256': derived['derived_sha256'], 'bytes': len(image),
+            'sectors': 256}
+
+
 def _minimal_unlock_devinfo(origin, output, entry):
     """Build the D1 payload from this device's backed-up devinfo only."""
     if len(origin) != SECTOR:
@@ -573,7 +612,9 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         if minimal_unlock and include_userdata:
             raise EdlError('self-built route never permits userdata')
         devinfo = None if minimal_unlock else _material_for_write(materials, 'devinfo', 'devinfo')
-        abl = _material_for_write(materials, 'abl', 'abl')
+        # The self-built route derives the candidate from this device's own
+        # twice-read stock ABL after the backup, so it has no ABL material.
+        abl = None if minimal_unlock else _material_for_write(materials, 'abl', 'abl')
         user = (_material_for_write(materials, 'userdata', 'userdata')
                 if include_userdata else None)
         loader = _loader_for_start(materials)
@@ -608,6 +649,14 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         entry['abl_hashes'] = {name: digest(origin[name]) for name in ('abl_a', 'abl_b')}
         stage('backup-verified', {name: digest(data) for name, data in origin.items()})
         if minimal_unlock:
+            # Derive the candidate ABL from the verified stock slot before any
+            # program command, including the otherwise harmless self-test.
+            abl = _derive_abl_from_stock(origin, output, entry)
+            stage('abl-derived', {'source_sha256': entry['abl_derived']['source_sha256'],
+                                  'payload_sha256': entry['abl_derived']['payload_sha256'],
+                                  'derived_sha256': entry['abl_derived']['derived_sha256'],
+                                  'patches': len(entry['abl_derived']['patches']),
+                                  'compression': entry['abl_derived']['compression']['mode']})
             # Validate and construct D1 before *any* program command, including
             # the otherwise harmless devinfo self-test.
             devinfo = _minimal_unlock_devinfo(origin['devinfo'], output, entry)
@@ -632,6 +681,8 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
             stage('devinfo-already-unlocked')
         # 5. Only differing ABL slots. Both originals are already backed up;
         # recovery covers every attempted slot without assuming an active slot.
+        if abl is None:
+            raise EdlError('engineering ABL is unavailable before write')
         if digest_file(abl['path']) != abl['sha256']:
             raise EdlError('ABL source digest changed before programming')
         entry['abl_sha256'] = abl['sha256']

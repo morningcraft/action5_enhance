@@ -1,0 +1,18 @@
+XZ for Java 1.10 (org.tukaani:xz)
+=================================
+File   : app/libs/xz-1.10.jar
+Source : https://repo1.maven.org/maven2/org/tukaani/xz/1.10/xz-1.10.jar
+SHA-256: 95c63c1a55b22dd6453890a419cc1a640f790bbf7d8ae82db1e30aefefb08888
+License: Public Domain (see the upstream "Public Domain" notice; the library
+         carries no copyleft obligations and is redistributable).
+
+Used by: dev.action5.workbench.AblPatcher
+
+AblPatcher compresses the patched 528,584-byte UEFI payload into a raw LZMA1
+".lzma" stream (dict 16 MiB, lc=3/lp=0/pb=2, MODE_NORMAL, nice_len=32,
+MF_BT4, depth 0) and decompresses the stock ABL stream while deriving the CP4
+engineering ABL from the device's own read-back partition.  The jar is a build
+input only; it is bundled into the APK but never modified.
+
+The jar is pinned by SHA-256 in workbench/android/build.sh; builds fail when it
+is missing or the digest does not match.

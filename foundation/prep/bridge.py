@@ -34,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import abl_derive
 import edl
 import boot
 import images
@@ -211,6 +212,46 @@ def _sha256(value):
     return isinstance(value, str) and len(value) == 64 and all(char in '0123456789abcdef' for char in value)
 
 
+def _derived_abl_proof(receipt):
+    """Validate the self-built session's derived-ABL metadata.
+
+    The legacy route proves the engineering ABL from a pinned user material.
+    The self-built route has no ABL material: the candidate must instead prove
+    it was derived in this very session from the twice-read stock ``abl_a`` and
+    that the patched payload still matches the reviewed contract.
+    """
+    derived = receipt.get('abl_derived')
+    abl_hashes = receipt.get('abl_hashes')
+    if not isinstance(derived, dict) or not isinstance(abl_hashes, dict):
+        return None
+    source = derived.get('source_sha256')
+    source_slot = derived.get('source_slot')
+    if source_slot not in ('abl_a', 'abl_b'):
+        return None
+    if not _sha256(source) or abl_hashes.get(source_slot) != source:
+        return None
+    if derived.get('payload_sha256') != abl_derive.DERIVED_PAYLOAD_SHA256:
+        return None
+    if not _sha256(derived.get('derived_sha256')):
+        return None
+    patches = derived.get('patches')
+    if not isinstance(patches, list) or len(patches) != 2:
+        return None
+    for index, item in enumerate(patches):
+        if (not isinstance(item, dict) or item.get('index') != index
+                or not isinstance(item.get('offset'), int) or item.get('offset') < 0
+                or not isinstance(item.get('size'), int) or item.get('size') != 4):
+            return None
+        new_hex = item.get('new_hex')
+        if not isinstance(new_hex, str) or len(new_hex) != 8:
+            return None
+        try:
+            bytes.fromhex(new_hex)
+        except ValueError:
+            return None
+    return derived
+
+
 def _verified_unlock_receipt(receipt, serial, expected_abl, expected_devinfo, expected_userdata=None):
     """Prove writes/no-ops from the actual EDL receipt, never booleans alone."""
     target = receipt.get('target') if isinstance(receipt, dict) else None
@@ -220,18 +261,31 @@ def _verified_unlock_receipt(receipt, serial, expected_abl, expected_devinfo, ex
             or 'rollback_errors' in receipt or 'rollback_error' in receipt):
         return False
     writes = receipt.get('writes')
-    if not isinstance(writes, dict) or not _sha256(expected_abl):
+    if not isinstance(writes, dict):
         return False
-    # The receipt's pinned material identity must agree with the exact
-    # verified input selected before opening this session.
-    if receipt.get('abl_sha256') != expected_abl or _material_hash(receipt.get('materials'), 'abl') != expected_abl:
-        return False
+    if expected_abl is None:
+        # Self-built route: the ABL was derived after the backup and has no
+        # user material; require the derivation record instead.
+        derived = _derived_abl_proof(receipt)
+        if receipt.get('route') != routes.SELF_BUILT_ROUTE or derived is None:
+            return False
+        if receipt.get('abl_sha256') != derived.get('derived_sha256'):
+            return False
+        effective_abl = derived['derived_sha256']
+    else:
+        if not _sha256(expected_abl):
+            return False
+        # The receipt's pinned material identity must agree with the exact
+        # verified input selected before opening this session.
+        if receipt.get('abl_sha256') != expected_abl or _material_hash(receipt.get('materials'), 'abl') != expected_abl:
+            return False
+        effective_abl = expected_abl
     for name in ('abl_a', 'abl_b'):
-        if _verified_entry(writes, name, expected_abl):
+        if _verified_entry(writes, name, effective_abl):
             continue
         # A no-op slot is acceptable only when the twice-read original hash is
         # recorded as already equal to the pinned engineering ABL.
-        if receipt.get('abl_hashes', {}).get(name) == expected_abl and _twice_backup(receipt, name, expected_abl):
+        if receipt.get('abl_hashes', {}).get(name) == effective_abl and _twice_backup(receipt, name, effective_abl):
             continue
         return False
     # Legacy routes must remain bound to the operator-selected material.  D1

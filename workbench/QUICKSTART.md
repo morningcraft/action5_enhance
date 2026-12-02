@@ -10,7 +10,7 @@
 从启动菜单选择「连接相机 / Root 准备」，按提示填入目标相机的八位标识。普通 USB 可先进入设备准备面板，尚无 Root 时能力包状态可以暂时不可用。将本机材料放在启动参数或 A5_IMAGES_DIR 指定的目录，网页只读展示目录和校验结果。
 
 1. 在设备准备中显式选「自研工程路线」。默认仍是历史旧路线，确认页面当前路线后继续。
-2. 自研路线需要 `self-built-abl-2026-11-30.img` 和 `RedMagicCommon_8Gen2_devprg` 两个文件，文件大小与 SHA-256 必须匹配页面要求。[路线清单](../foundation/prep/manifests/self-built-engineering-2026-12-01.json)
+2. 自研路线只需要 `RedMagicCommon_8Gen2_devprg`（Firehose loader，大小与 SHA-256 必须匹配页面要求）。候选 ABL 不再需要用户准备：工作台在 EDL 备份后从本机 stock `abl_a`/`abl_b` 现场派生（两条指令补丁 + FV/FFS 校验和 + PH2 SHA-384；payload SHA-256 `70d12636…`）。[路线清单](../foundation/prep/manifests/self-built-engineering-2026-12-01.json)
 3. 普通 USB 时先确认相机身份。独立设备验收方按既有按钮式深刷线方法进入 9008，再由工作台做备份、D1 生成与准备。900e 会显示现场处理提示，按钮不允许当作 9008 使用。
 4. 写入后换回普通数据连接，页面等待 USB 和启动确认。请查看 macOS 配件授权弹窗，需要时点击允许。超时按提示重插、唤醒并重新检测，工具不会因此重复写入。
 5. 展开「本次准备与启动证据」核对 D1、候选摘要、Root、服务和 cmdline。自研路线固定保留 userdata。回滚先生成并核对会话来源、分区和摘要，确认后才执行。

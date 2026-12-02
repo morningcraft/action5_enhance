@@ -17,8 +17,8 @@
 
 - CP0–CP5A 已完成（CP4 EDL 写入/二次 Root、CP5A 原生 ADB Root 验收均已真机通过）；
   **CP5B 包导入/安装/回退已完成并真机通过**；Android 端已开放包管理（随包基础包 + 导入可选包）。
-- **公开构建已移除** Qualcomm Firehose loader 与本地候选 ABL（`Action5Workbench-2026-12-01-public.apk`）；
-  EDL 读取/写入需要用户后续自备并按 SHA-256 导入材料，或使用本地 PoC 构建（禁止公开分发）。
+- **公开构建**保留 Qualcomm Firehose loader（按用户决定本地打包，再分发许可风险由发布方承担），
+  但**不再打包候选 ABL**：EDL 备份后由 App 从本机 stock `abl_a`/`abl_b` 现场派生。
 - macOS DMG 与公开 APK 已使用同一份共享前端（`web_dist_sha256=8f629c78…`）；Android 仍为 debug 签名，
   macOS 仍为 ad-hoc/未公证，正式对外分发前需用户确认发布签名策略。
 - 公开前硬门禁：`workbench/verify-release.mjs` 退出码 0（双平台同 `web_dist_sha256`、
@@ -88,7 +88,7 @@ a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` �
 
 ## 设备准备（EDL）与零依赖便携
 
-原厂/未 Root 相机：Workbench「设备准备」页按 `identify → 9008 unlock → Root ADB → 安装` 运行，材料由用户自备并由 SHA-256 校验；仓库不附带镜像/loader。后端在 `foundation/prep/`，离线测试覆盖虚拟 Firehose/GPT 会话。
+原厂/未 Root 相机：Workbench「设备准备」页按 `identify → 9008 unlock → Root ADB → 安装` 运行，自研路线只需 loader（APK 本地打包），候选 ABL 由机内 stock 现场派生；仓库不附带镜像/ABL。后端在 `foundation/prep/`，离线测试覆盖虚拟 Firehose/GPT 会话。
 
 零依赖便携版内置 Node/Python/adb/libusb/pyusb/edlclient：
 

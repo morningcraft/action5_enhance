@@ -8,9 +8,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * CP4 Android EDL **write** session: minimal-unlock `devinfo`, candidate ABL in
- * the two boot slots, empty-write self-test, read-back verification, rollback
- * and a normal reset.
+ * CP4 Android EDL **write** session: minimal-unlock `devinfo`, the candidate
+ * ABL derived from this device's own stock slot, empty-write self-test,
+ * read-back verification, rollback and a normal reset.
  *
  * The ordering, guards and receipts are a Kotlin port of the hardware-tested
  * `foundation/prep/edl.py` `run_unlock` minimal-unlock route:
@@ -19,41 +19,45 @@ import java.util.TimeZone
  * 2. `boot_geometry` must place `devinfo` (1 sector), `abl_a` and `abl_b`
  *    (256 sectors) on LUN 4 — anything else aborts before a program command;
  * 3. every boot partition is read twice and compared, then persisted;
- * 4. D1 (`devinfo-minimal-unlocked.bin`) is generated from this device's own
+ * 4. the candidate ABL is derived **on this device** from the stock `abl_a`
+ *    (fallback `abl_b`) backup through [AblPatcher]; a slot that is not the
+ *    pinned stock image aborts before any program command;
+ * 5. D1 (`devinfo-minimal-unlocked.bin`) is generated from this device's own
  *    backup and must change exactly the two unlock bytes `0x10`/`0x18`;
  *    already-unlocked `(1,1)` is accepted without writing devinfo;
- * 5. an empty-write self-test programs `abl_b` with its **own current bytes**
+ * 6. an empty-write self-test programs `abl_b` with its **own current bytes**
  *    and verifies the read-back digest — this proves the program path before
  *    any real change;
- * 6. devinfo (only when generated) and every ABL slot whose bytes differ from
- *    the candidate are programmed and read back; matching slots are skipped;
- * 7. success ends with `<power value="reset"/>`; a failure restores every
+ * 7. devinfo (only when generated) and every ABL slot whose bytes differ from
+ *    the derived candidate are programmed and read back; matching slots are
+ *    skipped;
+ * 8. success ends with `<power value="reset"/>`; a failure restores every
  *    attempted slot in reverse order, then devinfo if it was attempted.
  *
  * Safety properties:
  *
  *  * commands and attribute names are code constants ([FirehoseWriteXml]);
  *    HTTP input cannot pick a Firehose command or a partition coordinate;
- *  * the candidate ABL must match the pinned size/SHA-256 of the verified
- *    local build, otherwise the session refuses to start (no device touched);
+ *  * the only packaged material is the Firehose loader; the candidate ABL is
+ *    derived from this device's own stock backup and structurally verified by
+ *    [AblPatcher] before any program command (no pre-built ABL in the APK);
  *  * no `erase`, `patch`, `write` or userdata operation exists in this flow;
  *  * a failed rollback keeps the loader running (`reset` is not sent) so the
  *    device can be recovered explicitly.
  *
  * Everything here is plain Kotlin/JVM; [AndroidEdlWriteRunner] supplies the USB
- * transport and the packaged candidate ABL, so `EdlWriteSessionTest` can
- * exercise the complete flow against a virtual programmable Firehose.
+ * transport and the packaged Firehose loader, and the [AblDeriver] is
+ * injectable so `EdlWriteSessionTest` can exercise the complete flow against a
+ * virtual programmable Firehose without the proprietary stock ABL fixture.
  */
 object EdlWriteMaterial {
-    /** Asset copied by `workbench/android/build.sh` (gitignored). */
-    const val CANDIDATE_ABL_ASSET = "edl/self-built-abl-2026-11-30.img"
-
-    /** Verified local candidate: 1,048,576 bytes (two 256-sector ABL slots). */
-    const val CANDIDATE_ABL_BYTES = 1024 * 1024
-    const val CANDIDATE_ABL_SHA256 =
-        "b5c0cebac4b685184f04387e462776d74bdabcc37e5d4793cf1f3ff1f1280734"
-
-    /** `devinfo` magic and the only two bytes the minimal unlock may change. */
+    /**
+     * `devinfo` magic and the only two bytes the minimal unlock may change.
+     *
+     * The candidate ABL is no longer a packaged asset: [EdlWriteSession]
+     * derives it from this device's own stock `abl_a`/`abl_b` backup through
+     * [AblPatcher] (see `release/ABL_SELF_DERIVE_2026-12-02.md`).
+     */
     const val DEVINFO_MAGIC = "ANDROID-BOOT!"
     const val DEVINFO_FLAG_UNLOCKED = 0x10
     const val DEVINFO_FLAG_CRITICAL = 0x18
@@ -160,10 +164,10 @@ object AblWritePlan {
     val SLOT_ORDER: List<String> = listOf("abl_a", "abl_b")
 
     fun plan(currentA: ByteArray, currentB: ByteArray, candidate: ByteArray): AblSlotPlan {
-        if (candidate.size != EdlWriteMaterial.CANDIDATE_ABL_BYTES) {
+        if (candidate.size != AblPatcher.PARTITION_SIZE) {
             throw EdlException(
-                "候选 ABL 大小异常: ${candidate.size} 字节（预期 ${EdlWriteMaterial.CANDIDATE_ABL_BYTES}）",
-                EdlException.CODE_MATERIAL_MISSING,
+                "派生 ABL 大小异常: ${candidate.size} 字节（预期 ${AblPatcher.PARTITION_SIZE}）",
+                EdlException.CODE_WRITE_FAILED,
             )
         }
         val toWrite = ArrayList<String>()
@@ -202,8 +206,22 @@ data class EdlWriteVerification(
     val seconds: Double,
 )
 
+/**
+ * The ABL half of one write result.
+ *
+ * [derived] is always true for CP4-after-self-derivation: the image written to
+ * both slots was derived at write time from this device's own stock backup.
+ * [sourceSha256] is the stock slot digest, [payloadSha256] the patched
+ * decompressed UEFI payload digest, [derivedSha256] the final 1 MiB image
+ * digest (also kept as [candidateSha256] for receipt/HTTP compatibility).
+ */
 data class EdlAblOutcome(
     val candidateSha256: String,
+    val derived: Boolean,
+    val sourceSha256: String,
+    val sourceSlot: String?,
+    val payloadSha256: String,
+    val derivedSha256: String,
     val slotsWritten: List<String>,
     val slotsUnchanged: List<String>,
 )
@@ -267,7 +285,6 @@ fun interface EdlWriteRunner {
 
 class EdlWriteSession(
     private val loader: ByteArray,
-    private val candidateAbl: ByteArray,
     private val transport: BulkTransport,
     private val firehoseTransport: () -> BulkTransport,
     private val writeRoot: File,
@@ -277,9 +294,8 @@ class EdlWriteSession(
     private val configureRetries: Int = 4,
     private val configureDelayMs: Long = 1500L,
     private val resetEnabled: Boolean = true,
-    private val expectedCandidateSha256: String = EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+    private val ablDeriver: AblDeriver = AblDeriver.DEFAULT,
 ) {
-    private val candidateSha256: String = sha256Hex(candidateAbl)
 
     fun execute(): EdlWriteResult {
         assertMaterials()
@@ -302,6 +318,7 @@ class EdlWriteSession(
         var rollback: EdlRollbackInfo? = null
         var reset = false
         var resetSkipped = false
+        var derivation: AblPatcher.Derivation? = null
         var firehose: FirehoseWriteSession? = null
         var activeTransport: BulkTransport = transport
         val stages = ArrayList<Map<String, Any?>>()
@@ -341,12 +358,25 @@ class EdlWriteSession(
                     "target" to linkedMapOf<String, Any?>(
                         "serial" to (sahara.serial.ifEmpty { expectedSerial.orEmpty() }),
                     ),
-                    "candidate_abl" to linkedMapOf<String, Any?>(
-                        "asset" to EdlWriteMaterial.CANDIDATE_ABL_ASSET,
-                        "bytes" to candidateAbl.size,
-                        "sha256" to candidateSha256,
-                        "expected_sha256" to expectedCandidateSha256,
-                    ),
+                    "candidate_abl" to derivation?.let { value ->
+                        linkedMapOf<String, Any?>(
+                            "derived" to true,
+                            "source_slot" to value.sourceSlot,
+                            "source_sha256" to value.sourceSha256,
+                            "payload_sha256" to value.payloadSha256,
+                            "derived_sha256" to value.derivedSha256,
+                            "sha256" to value.derivedSha256,
+                            "bytes" to value.bytes.size,
+                            "lzma_stream_size" to value.lzmaStreamSize,
+                            "fv_checksum" to value.fvChecksum,
+                            "ffs_header_checksum" to value.ffsHeaderChecksum,
+                            "sha384_ph1" to value.sha384Ph1,
+                            "ph2_hash_entry_offsets" to value.ph2HashEntryOffsets,
+                            "reference_image_sha256" to AblPatcher.REFERENCE_DERIVED_SHA256,
+                            "matches_reference_image" to value.matchesReferenceImage,
+                            "elapsed_ms" to value.elapsedMs,
+                        )
+                    },
                     "sahara" to linkedMapOf<String, Any?>(
                         "serial" to sahara.serial,
                         "version" to sahara.version,
@@ -379,6 +409,11 @@ class EdlWriteSession(
                     },
                     "abl" to abl?.let { value ->
                         linkedMapOf<String, Any?>(
+                            "derived" to value.derived,
+                            "source_slot" to value.sourceSlot,
+                            "source_sha256" to value.sourceSha256,
+                            "payload_sha256" to value.payloadSha256,
+                            "derived_sha256" to value.derivedSha256,
                             "candidate_sha256" to value.candidateSha256,
                             "slots_written" to value.slotsWritten,
                             "slots_unchanged" to value.slotsUnchanged,
@@ -470,7 +505,7 @@ class EdlWriteSession(
         }
 
         try {
-            stage("write-start", "candidate_sha256=$candidateSha256")
+            stage("write-start", "loader_bytes=${loader.size} candidate=derived-from-device")
             val identity = SaharaSession(BulkChannel(transport), loader, logger).run(expectedSerial)
             sahara = EdlSaharaInfo(
                 serial = identity.serial.ifEmpty { expectedSerial.orEmpty() },
@@ -529,7 +564,28 @@ class EdlWriteSession(
                 stage("backup-verified", "$name sha256=${backup.getValue(name).sha256}")
             }
 
-            // 4. D1 from this device's own devinfo, before any program command.
+            // 4. Derive the candidate ABL from this device's own stock boot
+            //    slot (abl_a preferred, then abl_b).  Fail-closed: a slot that
+            //    is not the verified stock image aborts here, after the backup
+            //    but before any program command.
+            stage(
+                "abl-derive-start",
+                origin.entries.joinToString(", ") { (name, bytes) ->
+                    "$name sha256=${sha256Hex(bytes)}"
+                },
+            )
+            val derivedAbl = ablDeriver.derive(origin)
+            derivation = derivedAbl
+            writeBytes(File(directory, "abl-derived.bin"), derivedAbl.bytes)
+            stage(
+                "abl-derived",
+                "source=${derivedAbl.sourceSlot} source_sha256=${derivedAbl.sourceSha256} " +
+                    "payload_sha256=${derivedAbl.payloadSha256} " +
+                    "derived_sha256=${derivedAbl.derivedSha256} " +
+                    "lzma=${derivedAbl.lzmaStreamSize}B ${derivedAbl.elapsedMs}ms",
+            )
+
+            // 5. D1 from this device's own devinfo, before any program command.
             val plan = MinimalUnlockDevinfo.plan(origin.getValue("devinfo"))
             devinfoPlan = plan
             if (plan.generated) {
@@ -537,7 +593,7 @@ class EdlWriteSession(
             }
             stage("devinfo-minimal-validated", plan.status)
 
-            // 5. Empty-write self-test: program abl_b with its current bytes.
+            // 6. Empty-write self-test: program abl_b with its current bytes.
             programAttempts.add("abl_b")
             stage("abl-self-test-attempt", "abl_b")
             val self = writeAndVerify(
@@ -551,7 +607,7 @@ class EdlWriteSession(
             )
             stage("program-self-test-verified", "abl_b sha256=${self.sha256}")
 
-            // 6. devinfo (only when the D1 plan generated a payload).
+            // 7. devinfo (only when the D1 plan generated a payload).
             if (plan.generated) {
                 devinfoAttempted = true
                 stage("devinfo-program-attempt", plan.afterSha256)
@@ -569,14 +625,19 @@ class EdlWriteSession(
                 stage("devinfo-already-unlocked", plan.beforeSha256)
             }
 
-            // 7. Only ABL slots whose bytes differ from the candidate.
+            // 8. Only ABL slots whose bytes differ from the derived candidate.
             val slotPlan = AblWritePlan.plan(
                 origin.getValue("abl_a"),
                 origin.getValue("abl_b"),
-                candidateAbl,
+                derivedAbl.bytes,
             )
             ablOutcome = EdlAblOutcome(
-                candidateSha256 = candidateSha256,
+                candidateSha256 = derivedAbl.derivedSha256,
+                derived = true,
+                sourceSha256 = derivedAbl.sourceSha256,
+                sourceSlot = derivedAbl.sourceSlot,
+                payloadSha256 = derivedAbl.payloadSha256,
+                derivedSha256 = derivedAbl.derivedSha256,
                 slotsWritten = slotPlan.slotsToWrite,
                 slotsUnchanged = slotPlan.slotsUnchanged,
             )
@@ -590,8 +651,8 @@ class EdlWriteSession(
                 val verification = writeAndVerify(
                     fh = fh,
                     extent = extents.getValue(slot),
-                    data = candidateAbl,
-                    expectedSha256 = candidateSha256,
+                    data = derivedAbl.bytes,
+                    expectedSha256 = derivedAbl.derivedSha256,
                     label = slot,
                     target = writes,
                     fileLabel = slot,
@@ -599,7 +660,7 @@ class EdlWriteSession(
                 stage("abl-written", "$slot sha256=${verification.sha256}")
             }
 
-            // 8. Normal reset only after every write verified.
+            // 9. Normal reset only after every write verified.
             if (resetEnabled) {
                 try {
                     reset = fh.reset()
@@ -748,7 +809,13 @@ class EdlWriteSession(
             }
             val message = "${failure.message}$detail"
             persist(ok = false, error = message, complete = false, resetValue = reset)
-            throw EdlException(message, EdlException.CODE_WRITE_FAILED)
+            val finalCode = when (failure.code) {
+                EdlException.CODE_MATERIAL_MISSING,
+                EdlException.CODE_STOCK_MISMATCH,
+                -> failure.code
+                else -> EdlException.CODE_WRITE_FAILED
+            }
+            throw EdlException(message, finalCode)
         } finally {
             runCatching { activeTransport.close() }
             if (activeTransport !== transport) runCatching { transport.close() }
@@ -757,25 +824,16 @@ class EdlWriteSession(
 
     // ------------------------------------------------------------- material
 
-    /** Verify the pinned local material before any USB access. */
+    /**
+     * Verify the only remaining packaged material (the Firehose loader) before
+     * any USB access.  The candidate ABL is derived at write time from the
+     * device's own backups and is validated by [AblPatcher] before any program
+     * command (see `execute`).
+     */
     private fun assertMaterials() {
         if (loader.isEmpty()) {
             throw EdlException(
                 "应用内没有 Firehose loader；写入需要 RedMagicCommon_8Gen2_devprg 打包进 assets/edl/。",
-                EdlException.CODE_MATERIAL_MISSING,
-            )
-        }
-        if (candidateAbl.size != EdlWriteMaterial.CANDIDATE_ABL_BYTES) {
-            throw EdlException(
-                "候选 ABL 大小异常: ${candidateAbl.size} 字节（预期 " +
-                    "${EdlWriteMaterial.CANDIDATE_ABL_BYTES}）；拒绝写入。",
-                EdlException.CODE_MATERIAL_MISSING,
-            )
-        }
-        if (candidateSha256 != expectedCandidateSha256) {
-            throw EdlException(
-                "候选 ABL SHA-256 与已验证值不一致: $candidateSha256" +
-                    "（预期 $expectedCandidateSha256）；拒绝写入未验证的 ABL。",
                 EdlException.CODE_MATERIAL_MISSING,
             )
         }

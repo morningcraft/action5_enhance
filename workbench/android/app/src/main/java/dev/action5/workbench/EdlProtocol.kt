@@ -84,6 +84,9 @@ class EdlException(
         // CP4 write session.
         const val CODE_WRITE_FAILED = "edl_write_failed"
         const val CODE_MATERIAL_MISSING = "edl_material_missing"
+
+        /** The device's own ABL is not the pinned stock baseline (fail-closed). */
+        const val CODE_STOCK_MISMATCH = "abl_stock_mismatch"
         const val CODE_CONFIRM_MISMATCH = "edl_confirm_mismatch"
         const val CODE_SERIAL_MISMATCH = "edl_serial_mismatch"
         const val CODE_BUSY = "operation_busy"

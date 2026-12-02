@@ -13,6 +13,7 @@ from unittest import mock
 import prep_support as support
 from prep_support import (PROFILE, SECTOR, bridge, edl, images, prepare, restore,
                           usb_devices)
+import abl_derive
 import routes
 
 EDL_RECORD = {'serial': support.DEVICE_SERIAL, 'cid': support.EDL_CID,
@@ -123,20 +124,44 @@ class IdentifyTests(BridgeCase):
 
 class UnlockTests(BridgeCase):
     def self_built_materials(self, devinfo):
-        """A pinned D1/ABL fixture for bridge post-processing regressions."""
+        """A pinned loader-only material set for bridge post-processing regressions."""
         folder = self.root / ('self-built-' + hashlib.sha256(devinfo).hexdigest()[:8])
         folder.mkdir(exist_ok=True)
-        abl = b'C' * (SECTOR * 256)
         loader = b'L' * 4096
-        (folder / 'self-built-abl-2026-11-30.img').write_bytes(abl)
         (folder / 'RedMagicCommon_8Gen2_devprg').write_bytes(loader)
         manifest = copy.deepcopy(routes.SELF_BUILT_MANIFEST)
-        manifest['materials']['abl'].update(sha256=hashlib.sha256(abl).hexdigest(), bytes=len(abl))
         manifest['materials']['loader'].update(sha256=hashlib.sha256(loader).hexdigest(), bytes=len(loader))
         state = prepare.load(self.path)
         state['route'] = routes.SELF_BUILT_ROUTE
         prepare.save(self.path, state)
         return folder, manifest
+
+    @staticmethod
+    def derived_abl_record(stock, candidate):
+        """Offline stand-in for edl.derive_abl in bridge-only regressions."""
+        return {
+            'image': candidate,
+            'source_slot': 'abl_a',
+            'source_sha256': support.sha(stock),
+            'stock_payload_sha256': '0' * 64,
+            'payload_sha256': abl_derive.DERIVED_PAYLOAD_SHA256,
+            'derived_sha256': support.sha(candidate),
+            'derived_bytes': len(candidate),
+            'payload_bytes': abl_derive.DERIVED_PAYLOAD_BYTES,
+            'compression': {'mode': 'offline-test', 'lzma_stream_size': 0, 'delta': 0},
+            'auth': {'mode': 'offline-test', 'hash_updated': True,
+                     'hash_entries_updated': [0], 'sha384_ph1': '0' * 96,
+                     'previous_sha384_ph1': None, 'signature_valid': False,
+                     'signature_note': 'offline test'},
+            'patches': [
+                {'index': 0, 'offset': 0, 'size': 4, 'locator': 'fixture',
+                 'old_hex': '00000000', 'new_hex': '01000000', 'comment': 'fixture'},
+                {'index': 1, 'offset': 4, 'size': 4, 'locator': 'fixture',
+                 'old_hex': '00000000', 'new_hex': '01000000', 'comment': 'fixture'},
+            ],
+            'checks': {'size_1mib': True}, 'matches_reference_candidate': False,
+            'spec': 'offline-test',
+        }
 
     def test_direct_9008_serial_binds_identity_without_normal_usb(self):
         receipt = {'ok': True, 'reset_ack': True, 'mode': 'engineering-preparation'}
@@ -246,7 +271,9 @@ class UnlockTests(BridgeCase):
         unlocked[:13] = b'ANDROID-BOOT!'
         unlocked[0x10] = unlocked[0x18] = 1
         folder, manifest = self.self_built_materials(bytes(unlocked))
-        device = support.VirtualDevice(devinfo=bytes(unlocked))
+        stock = b'S' * (SECTOR * 256)
+        candidate = b'C' * (SECTOR * 256)
+        device = support.VirtualDevice(devinfo=bytes(unlocked), abl_a=stock, abl_b=stock)
         real_unlock = edl.run_unlock
 
         def virtual_unlock(materials, output, target, profile=None, **options):
@@ -254,14 +281,22 @@ class UnlockTests(BridgeCase):
                                start=lambda _loader, selected: support.session_for(device, selected),
                                **options)
 
+        def virtual_derive(stock_bytes):
+            self.assertEqual(stock_bytes, stock)
+            return self.derived_abl_record(stock, candidate)
+
         with self.inventory(EDL_INVENTORY), \
                 mock.patch.object(routes, 'SELF_BUILT_MANIFEST', manifest), \
+                mock.patch.object(bridge.edl, 'derive_abl', side_effect=virtual_derive), \
                 mock.patch.object(bridge.edl, 'run_unlock', side_effect=virtual_unlock), \
                 mock.patch.object(bridge.prepare, 'status', side_effect=prepare.PrepError('status store unavailable')):
             payload = bridge.command_unlock(**self.common(images_dir_override=folder, manifest_path=None))
         self.assertTrue(payload['ok'])
         self.assertIn('writes verified, follow-up status failed', payload['warning'])
         self.assertNotIn('devinfo.bin', [row[0] for row in device.writes])
+        self.assertEqual(payload['receipt']['abl_sha256'], support.sha(candidate))
+        self.assertEqual(payload['receipt']['abl_derived']['payload_sha256'],
+                         abl_derive.DERIVED_PAYLOAD_SHA256)
         self.assertEqual(prepare.load(self.path)['steps']['prepare']['status'], 'ok')
 
     def test_userdata_post_write_fallback_requires_its_verified_receipt_entry(self):

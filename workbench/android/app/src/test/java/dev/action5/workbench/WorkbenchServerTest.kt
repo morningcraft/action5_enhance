@@ -934,7 +934,12 @@ class WorkbenchServerTest {
             payload = ByteArray(0),
         ),
         abl = EdlAblOutcome(
-            candidateSha256 = EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+            candidateSha256 = "f".repeat(64),
+            derived = true,
+            sourceSha256 = "b".repeat(64),
+            sourceSlot = "abl_a",
+            payloadSha256 = "9".repeat(64),
+            derivedSha256 = "f".repeat(64),
             slotsWritten = listOf("abl_a", "abl_b"),
             slotsUnchanged = emptyList(),
         ),
@@ -943,14 +948,14 @@ class WorkbenchServerTest {
             "abl_a" to EdlWriteVerification(
                 "abl_a",
                 1048576,
-                EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+                "f".repeat(64),
                 true,
                 1.1,
             ),
             "abl_b" to EdlWriteVerification(
                 "abl_b",
                 1048576,
-                EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+                "f".repeat(64),
                 true,
                 1.2,
             ),
@@ -1139,7 +1144,12 @@ class WorkbenchServerTest {
         assertEquals(1, devinfo.getAsJsonObject("flags_after").get("0x18").asInt)
         assertTrue(devinfo.get("generated").asBoolean)
         val abl = json.getAsJsonObject("abl")
-        assertEquals(EdlWriteMaterial.CANDIDATE_ABL_SHA256, abl.get("candidate_sha256").asString)
+        assertTrue(abl.get("derived").asBoolean)
+        assertEquals("abl_a", abl.get("source_slot").asString)
+        assertEquals("b".repeat(64), abl.get("source_sha256").asString)
+        assertEquals("9".repeat(64), abl.get("payload_sha256").asString)
+        assertEquals("f".repeat(64), abl.get("derived_sha256").asString)
+        assertEquals("f".repeat(64), abl.get("candidate_sha256").asString)
         assertEquals(2, abl.getAsJsonArray("slots_written").size())
         val writes = json.getAsJsonObject("writes")
         assertEquals(3, writes.size())

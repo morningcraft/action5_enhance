@@ -188,6 +188,25 @@ class PrivacyTests(unittest.TestCase):
                 self.assertFalse(contents[0].is_symlink())
                 self.assertIsInstance(json.loads(contents[0].read_text()), dict)
                 continue
+            if path.name == 'abl':
+                # Vendored offline ABL parser/patcher plus its identity spec.
+                # Source and JSON metadata only: no image, loader or backup.
+                self.assertTrue(path.is_dir())
+                self.assertFalse(path.is_symlink())
+                for item in sorted(path.rglob('*')):
+                    if '__pycache__' in item.parts:
+                        continue
+                    self.assertFalse(item.is_symlink(), str(item))
+                    if item.is_dir():
+                        continue
+                    self.assertIn(item.suffix, {'.py', '.json'},
+                                  'unexpected abl payload: ' + str(item))
+                    if item.suffix == '.json':
+                        self.assertIsInstance(json.loads(item.read_text()), dict)
+                self.assertEqual(
+                    sorted(item.name for item in (path / 'specs').iterdir()),
+                    ['cand_c_w22_minimal.json'])
+                continue
             self.assertIn(path.suffix, {'.py', '.md'}, 'unexpected prep payload: ' + path.name)
             self.assertFalse(path.is_symlink())
 

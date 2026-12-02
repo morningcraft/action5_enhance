@@ -19,7 +19,8 @@ import java.util.Locale
  *
  *  * find the single 9008 device / ask for USB permission;
  *  * verify the request serial against the USB descriptor serial (`SN:...`);
- *  * load the packaged Firehose loader and candidate ABL from APK assets;
+ *  * load the packaged Firehose loader from APK assets (the candidate ABL is
+ *    derived at write time by [AblPatcher] from the device's own stock slot);
  *  * open the first interface with bulk IN + OUT endpoints and claim it;
  *  * after the Sahara loader handoff, reuse the connection or poll
  *    `UsbManager` for up to 15 s for the new 9008 device;
@@ -37,7 +38,6 @@ class AndroidEdlWriteRunner(
     private val context: Context,
     private val usbMonitor: UsbMonitor,
     private val loaderProvider: () -> ByteArray?,
-    private val candidateAblProvider: () -> ByteArray?,
 ) : EdlWriteRunner {
 
     override fun run(request: EdlWriteRequest): EdlWriteOutcome = try {
@@ -114,17 +114,10 @@ class AndroidEdlWriteRunner(
                 "应用内没有 Firehose loader；写入需要在构建时把 " +
                     "RedMagicCommon_8Gen2_devprg 打包进 assets/edl/。",
             )
-        val candidateAbl = candidateAblProvider()
-            ?: return EdlWriteOutcome.failure(
-                EdlException.CODE_MATERIAL_MISSING,
-                "应用内没有候选 ABL；请在构建时把 " +
-                    "${EdlWriteMaterial.CANDIDATE_ABL_ASSET} 打包进 assets/edl/" +
-                    "（或设置 A5_ABL_CANDIDATE 后重新构建 APK）。",
-            )
         Log.i(
             TAG,
             "EDL 写入: 设备已授权 product=${productNameOrNull(device)} serial=$usbSerial " +
-                "loaderBytes=${loader.size} candidateAblBytes=${candidateAbl.size}",
+                "loaderBytes=${loader.size} candidate=derived-from-device",
         )
         val opened = openTransport(manager, device)
             ?: return EdlWriteOutcome.failure(
@@ -138,7 +131,6 @@ class AndroidEdlWriteRunner(
         val reconnector = FirehoseReconnector(manager, device, opened)
         val session = EdlWriteSession(
             loader = loader,
-            candidateAbl = candidateAbl,
             transport = opened.transport,
             firehoseTransport = { reconnector.connect() },
             writeRoot = writeRoot,

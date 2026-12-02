@@ -2,6 +2,11 @@
 
 Routes are identifiers, not file paths.  In particular, callers cannot supply
 an arbitrary manifest to turn the self-built route into different bytes.
+
+The self-built route no longer ships or asks for a candidate ABL file: after the
+EDL session has twice-read ``abl_a``, the candidate is derived on this machine
+from that verified stock baseline (see ``abl_derive.py``).  The only user
+material left on the self-built route is the Firehose loader.
 """
 from copy import deepcopy
 
@@ -16,9 +21,6 @@ SELF_BUILT_MANIFEST = {
     'devinfo': {'mode': 'minimal-unlock', 'bytes': 4096, 'sectors': 1,
                 'patch': {'0x10': 1, '0x18': 1}},
     'materials': {
-        'abl': {'file': 'self-built-abl-2026-11-30.img',
-                'sha256': 'b5c0cebac4b685184f04387e462776d74bdabcc37e5d4793cf1f3ff1f1280734',
-                'bytes': 1048576, 'partition': 'abl', 'sectors': 256},
         'loader': {'file': 'RedMagicCommon_8Gen2_devprg',
                    'sha256': 'b85fb0e651f88f12e3c9b7b56c0f7229449c410f87fc20c6bc35698516383297',
                    'bytes': 1768340, 'partition': None},

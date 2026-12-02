@@ -42,6 +42,11 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.all {
+            // AblPatcherTest exercises the real LZMA1 encoder with a 16 MiB
+            // dictionary and BT4 match finder (~190 MiB encoder memory).
+            it.maxHeapSize = "1g"
+        }
     }
 }
 
@@ -52,6 +57,12 @@ kotlin {
 }
 
 dependencies {
+    // Runtime: XZ for Java 1.10 (public domain) provides the LZMA1 encoder and
+    // decoder used by AblPatcher to derive the CP4 engineering ABL from the
+    // device's own stock ABL partition (APK asset-free).  Pinned as a local jar
+    // so the offline build is reproducible; see app/libs/NOTICE-xz-1.10.txt.
+    implementation(files("libs/xz-1.10.jar"))
+
     // Test-only: JUnit for the USB/server rules, Gson to parse the shared
     // workbench/contract.json and HTTP responses in JVM tests.  Neither
     // dependency is packaged into the APK.

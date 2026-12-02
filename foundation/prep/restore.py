@@ -127,6 +127,15 @@ def _known_engineering_abl_digests(receipt):
         item = candidates.get('abl-factory.img') if isinstance(candidates, dict) else None
         if isinstance(item, dict) and isinstance(item.get('sha256'), str) and SHA256.match(item['sha256']):
             known.add(item['sha256'])
+    if receipt.get('route') == routes.SELF_BUILT_ROUTE:
+        # The self-built route derives its engineering ABL in-session; that hash
+        # must never be accepted as a stock restore source.
+        derived = receipt.get('abl_derived')
+        candidates = ([derived.get('derived_sha256')] if isinstance(derived, dict) else [])
+        candidates.append(receipt.get('abl_sha256'))
+        for value in candidates:
+            if isinstance(value, str) and SHA256.match(value):
+                known.add(value)
     return known
 
 

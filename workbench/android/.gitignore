@@ -6,10 +6,13 @@ local.properties
 # Shared web frontend copied in by build.sh; never edit these by hand.
 app/src/main/assets/web/
 
-# Qualcomm-signed Firehose programmer (CP3 read and CP4 write PoC) and the
-# local self-built candidate ABL (CP4). Copied in by build.sh; never commit or
-# redistribute in a public build.
+# Qualcomm-signed Firehose programmer (CP3 read / CP4 write PoC). Copied in by
+# build.sh; never commit or redistribute in a public build.
+#
+# The pre-built candidate ABL is no longer packaged: CP4 derives it on the
+# device from the stock abl_a/abl_b read-back through AblPatcher.  The stock
+# fixture copied to app/build/test-fixtures/abl-stock.bin is covered by the
+# Gradle build/ rule and is never committed.
 app/src/main/assets/edl/
-app/src/main/assets/edl/self-built-abl-2026-11-30.img
 app/src/main/assets/a5-host/
 app/src/main/assets/a5-packages/

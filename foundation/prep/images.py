@@ -1,8 +1,11 @@
 """User-supplied engineering materials: locate, verify, and never bundle.
 
-A preparation session always needs a factory ABL and signed UFS Firehose
-loader.  ``userdata`` is opt-in, and ``devinfo_unlocked.bin`` is an optional
-user override while the device-specific devinfo-generation contract is pending.
+The legacy preparation session needs a factory ABL, a signed UFS Firehose
+loader and a pinned devinfo override; ``userdata`` is opt-in.  The self-built
+route needs only the Firehose loader: its ABL candidate is derived on the host
+from the twice-read stock ``abl_a`` backup (``abl_derive.py``), so no candidate
+image is shipped or requested as material.
+
 They stay on the user's disk (``A5_IMAGES_DIR``); every supplied file is pinned
 and verified before it can be selected.
 
@@ -122,15 +125,17 @@ def locate(directory, manifest=None):
 def _required_names(include_userdata=False, route=None, spec=None):
     """Return material names required for the selected safety mode.
 
-    The default unlock still needs a pinned devinfo override until DSH provides
-    the device-specific generation contract.  This is intentionally explicit:
-    optional-on-disk does not mean safe-to-invent.
+    The self-built route derives its ABL from the device's verified stock backup
+    and therefore requires only the Firehose loader.  The default unlock still
+    needs a pinned devinfo override until DSH provides the device-specific
+    generation contract.  This is intentionally explicit: optional-on-disk does
+    not mean safe-to-invent.
     """
     if route == routes.SELF_BUILT_ROUTE:
         if include_userdata:
             raise MaterialError('self-built route never permits userdata')
         return {name for name, item in (spec or {}).get('materials', {}).items()
-                if item.get('partition') in ('abl', None)}
+                if item.get('partition') is None}
     names = set(ALWAYS_REQUIRED)
     names.add(DEVINFO_OVERRIDE)
     if include_userdata:
@@ -193,7 +198,8 @@ def status(directory, manifest=None, profile=None, include_userdata=False, route
             payload['mismatched'].append(name)
     valid = set(names) - set(payload['missing']) - set(payload['mismatched'])
     # A skipped userdata image cannot block the default no-data-write flow.
-    # ABL, loader and the devinfo override retain their digest requirements.
+    # Every route's required materials (legacy ABL/devinfo, self-built loader)
+    # and every supplied material retain their digest requirements.
     default_mismatches = set(payload['mismatched']) - {USERDATA_IMAGE}
     payload['ready_for_default'] = (required_default.issubset(valid)
                                     and not default_mismatches)

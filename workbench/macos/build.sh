@@ -301,7 +301,9 @@ assemble_resources() {
     [[ -e "$RES/$required" ]] || die "App 资源缺少 $required"
   done
   # The DMG must not ship vendor images or writer-owned flash material.
-  if find "$RES" \( -name '*.img' -o -name '*.bin' -o -name 'abl*' -o -name 'devinfo*' -o -name 'userdata*' \) -print -quit | grep -q .; then
+  if find "$RES" \( -name '*.img' -o -name '*.bin' -o -name '*.elf' -o -name '*.mbn' \
+      -o -name 'abl-*.img' -o -name 'abl*.bin' -o -name 'abl-factory*' \
+      -o -name 'self-built-abl*' -o -name 'devinfo*' -o -name 'userdata*' \) -print -quit | grep -q .; then
     die "App 资源中出现不应随包发布的镜像/ABL/devinfo/userdata 文件"
   fi
   local web_hash
@@ -383,7 +385,9 @@ verify_dmg_contents() {
   [[ -d "$mountpoint/$APP_NAME.app" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 App"; }
   [[ -L "$mountpoint/Applications" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 Applications 链接"; }
   [[ -f "$mountpoint/开始使用.md" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 开始使用.md"; }
-  if find "$mountpoint" \( -name '*.img' -o -name '*.bin' -o -name 'abl*' -o -name 'devinfo*' -o -name 'userdata*' \) -print -quit | grep -q .; then
+  if find "$mountpoint" \( -name '*.img' -o -name '*.bin' -o -name '*.elf' -o -name '*.mbn' \
+      -o -name 'abl-*.img' -o -name 'abl*.bin' -o -name 'abl-factory*' \
+      -o -name 'self-built-abl*' -o -name 'devinfo*' -o -name 'userdata*' \) -print -quit | grep -q .; then
     hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1 || true
     die "DMG 中出现不应发布的镜像/ABL/devinfo/userdata 文件"
   fi

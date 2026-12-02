@@ -323,3 +323,8 @@ tests/workbench_prep_process.test.mjs,Prep process protocol and redaction tests,
 tests/workbench_prep_http.test.mjs,Offline prep HTTP diagnostics acceptance,GPL-3.0-or-later,local-review
 tests/workbench_session_browser.mjs,Workbench session and initialization browser tests,GPL-3.0-or-later,local-review
 tests/test_prep_bridge_output.py,Prep stdout and verified postwrite warning regressions,GPL-3.0-or-later,local-review
+foundation/prep/abl_derive.py,ABL self-derivation from stock partition,GPL-3.0-or-later,local-review
+foundation/prep/abl/__init__.py,ABL self-derivation package,GPL-3.0-or-later,local-review
+foundation/prep/abl/abl_common.py,Qualcomm ABL ELF/FV/FFS/LZMA/PH2 primitives,GPL-3.0-or-later,local-review
+foundation/prep/abl/abl_patch.py,Reviewed ABL patch application,GPL-3.0-or-later,local-review
+foundation/prep/abl/specs/cand_c_w22_minimal.json,Reviewed two-instruction ABL patch spec,GPL-3.0-or-later,local-review

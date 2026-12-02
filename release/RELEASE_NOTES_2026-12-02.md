@@ -208,3 +208,26 @@ APK（apksigner）与 DMG（codesign/spctl）签名状态；是否夹带 loader/
 Android 包生命周期已真机通过（安装 foundation/a5CLI、可选包安装、工程开关、回滚、卸载全部回空），
 终态 `installed={}`、`pending=false`、Root ADB/三服务 active；详见 `WORKBENCH_ANDROID_CP5B_2026-12-01.md`。
 公开 APK 已安装验证 `/api/state` 与 `/api/adb/verify`；EDL 材料需用户后续导入。
+
+---
+
+## ABL 自取改造后最终快照（2026-12-02 09:15，覆盖上一节）
+
+### 变化
+
+- **Android 端**：APK 不再包含候选 ABL；`/api/edl/write` 在备份后从本机 stock `abl_a`（非 stock 时 `abl_b`）现场派生候选，再写两槽。
+  结构解析/两条指令补丁/LZMA/FV/FFS/PH2 SHA-384 全部在手机端完成；loader 保留在 APK（按用户决定本地打包）。
+- **PC 端**：`self-built-engineering-2026-12-01` 路线材料只剩 loader；EDL 备份后由 `foundation/prep/abl_derive.py` 现场派生。
+- 两端共享同一契约：stock SHA `c7e1b5c3…`、patched payload SHA `70d12636…`、输出 1 MiB、两条补丁 RVA `0x4a5e4/0x4a5f4`。
+- 未做真机自取写入验收（需先把实验机两槽恢复 stock；当前两槽仍是旧候选）。
+
+### 发布产物（待真机验收）
+
+| 平台 | 文件 | 字节数 | SHA-256 | 内置 web_dist_sha256 |
+|---|---|---:|---|---|
+| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 105,892,795 | `b30673149a4658983d2758cf6a8e3ff6af17a5767b336c8e4566c686b09d78d3` | `b78fa255398ca633c5091fcbdced4a554ffea3e8c6fa34880353d840cb4b674a` |
+| Android | `dist/android/Action5Workbench-2026-12-01-public.apk` | 3,403,459 | `a27b3fcc6362216bc4d580e7d181e2914be3b49234595b7fe96377aca84b3612` | 同上 |
+
+- `workbench/verify-release.mjs`：**pass=20 / warn=4 / fail=0**（warn：Android debug、APK 内置 loader、macOS ad-hoc/未公证）。
+- APK 已确认：含 loader，**不含** `self-built-abl-*` / `assets/edl/*.img`；含 `AblPatcher` + XZ LZMA。
+- 真机验证前置：实验机两槽需恢复 stock `c7e1b5c3…`；否则按设计 `abl_stock_mismatch`，备份后中止、不写任何分区。

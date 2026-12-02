@@ -16,12 +16,46 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prep_support as support
+import abl_derive
 import bridge
 import boot
 import routes
 import usb_state
 
 SERIAL = 'A1B2C3D4'
+# The offline bridge never reads a real camera dump.  It therefore substitutes
+# synthetic stock/candidate bytes and an equally synthetic derivation result;
+# the physical session always uses abl_derive.derive_abl().
+DEMO_STOCK = b'S' * (support.SECTOR * 256)
+DEMO_CANDIDATE = b'C' * (support.SECTOR * 256)
+
+
+def demo_derive(stock):
+    """Offline stand-in for the self-built route's stock->candidate derivation."""
+    if stock != DEMO_STOCK:
+        raise abl_derive.AblDeriveError('ABL 不是本路线支持的 stock 基线')
+    return {
+        'image': DEMO_CANDIDATE,
+        'source_sha256': support.sha(stock),
+        'stock_payload_sha256': '0' * 64,
+        'payload_sha256': abl_derive.DERIVED_PAYLOAD_SHA256,
+        'derived_sha256': support.sha(DEMO_CANDIDATE),
+        'derived_bytes': len(DEMO_CANDIDATE),
+        'payload_bytes': abl_derive.DERIVED_PAYLOAD_BYTES,
+        'compression': {'mode': 'offline-fixture', 'lzma_stream_size': 0, 'delta': 0},
+        'auth': {'mode': 'offline-fixture', 'hash_updated': True,
+                 'hash_entries_updated': [0], 'sha384_ph1': '0' * 96,
+                 'previous_sha384_ph1': None, 'signature_valid': False,
+                 'signature_note': 'offline fixture: no vendor signature involved'},
+        'patches': [
+            {'index': 0, 'offset': 0, 'size': 4, 'locator': 'fixture',
+             'old_hex': '00000000', 'new_hex': '01000000', 'comment': 'fixture'},
+            {'index': 1, 'offset': 4, 'size': 4, 'locator': 'fixture',
+             'old_hex': '00000000', 'new_hex': '01000000', 'comment': 'fixture'},
+        ],
+        'checks': {'size_1mib': True}, 'matches_reference_candidate': False,
+        'spec': 'offline-fixture',
+    }
 
 
 def run(argv=None):
@@ -46,8 +80,10 @@ def run(argv=None):
     material = support.materials_fixture(state / 'materials')
     manifest = support.copy_manifest(material.manifest, state / 'manifest.json')
     # Synthetic replacements exist only inside this explicit offline bridge.
+    # Self-built route: only the loader is a material; the ABL candidate is
+    # derived from the session's own stock backup.
     route_manifest = deepcopy(routes.SELF_BUILT_MANIFEST)
-    for role, data in [('abl', b'C' * support.SECTOR * 256), ('loader', b'R' * 4096)]:
+    for role, data in [('loader', b'R' * 4096)]:
         entry = route_manifest['materials'][role]
         (material.directory / entry['file']).write_bytes(data)
         entry.update(sha256=support.sha(data), bytes=len(data))
@@ -58,8 +94,9 @@ def run(argv=None):
     original_devinfo = bytearray(b'V' * support.SECTOR)
     original_devinfo[:13] = b'ANDROID-BOOT!'
     original_devinfo[0x10] = original_devinfo[0x18] = 0
-    device = support.VirtualDevice(abl_a=raw['abl_a'] or material.contents['abl-factory.img'],
-                                   abl_b=raw['abl_b'], devinfo=raw['devinfo'] or bytes(original_devinfo),
+    device = support.VirtualDevice(abl_a=raw['abl_a'] or DEMO_STOCK,
+                                   abl_b=raw['abl_b'] or DEMO_STOCK,
+                                   devinfo=raw['devinfo'] or bytes(original_devinfo),
                                    userdata=raw['userdata'])
     target = support.make_target(serial=SERIAL)
 
@@ -159,7 +196,8 @@ def run(argv=None):
             mock.patch.object(bridge.usb, 'discover_with_location', side_effect=inventory), \
             mock.patch.object(bridge, 'adb_output', side_effect=adb_output), \
             mock.patch.object(bridge, 'adb_shell', side_effect=shell), \
-            mock.patch.object(bridge.edl, 'start_session', side_effect=start):
+            mock.patch.object(bridge.edl, 'start_session', side_effect=start), \
+            mock.patch.object(bridge.edl, 'derive_abl', side_effect=demo_derive):
         result = bridge.main(argv)
     if args.action == 'identify' and result == 0:
         simulation['phase'] = 'edl'

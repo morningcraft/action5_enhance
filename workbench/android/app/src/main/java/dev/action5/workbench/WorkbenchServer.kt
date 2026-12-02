@@ -606,6 +606,14 @@ class WorkbenchServer(
                 "status" to result.devinfo.status,
             ),
             "abl" to linkedMapOf<String, Any?>(
+                // CP4-after-self-derivation: the candidate was derived on this
+                // device from its own stock ABL backup, not loaded from an APK
+                // asset.  The web page ignores these extra fields.
+                "derived" to result.abl.derived,
+                "source_slot" to result.abl.sourceSlot,
+                "source_sha256" to result.abl.sourceSha256,
+                "payload_sha256" to result.abl.payloadSha256,
+                "derived_sha256" to result.abl.derivedSha256,
                 "candidate_sha256" to result.abl.candidateSha256,
                 "slots_written" to result.abl.slotsWritten,
                 "slots_unchanged" to result.abl.slotsUnchanged,

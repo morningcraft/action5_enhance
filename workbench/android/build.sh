@@ -44,6 +44,24 @@ fail() {
 [[ -d "$ANDROID_HOME/platforms/android-36" ]] || fail "找不到 android-36 SDK：$ANDROID_HOME"
 [[ -d "$ANDROID_HOME/build-tools/35.0.0" ]] || fail "找不到 build-tools/35.0.0：$ANDROID_HOME"
 
+# XZ for Java 1.10 (public domain) is a pinned local jar used by AblPatcher to
+# LZMA-compress the rebuilt ABL firmware volume.  It is committed under
+# app/libs/ so the offline build is reproducible; fail early with the download
+# URL when it is missing or replaced.
+XZ_JAR="$SCRIPT_DIR/app/libs/xz-1.10.jar"
+XZ_JAR_URL="https://repo1.maven.org/maven2/org/tukaani/xz/1.10/xz-1.10.jar"
+XZ_JAR_SHA="95c63c1a55b22dd6453890a419cc1a640f790bbf7d8ae82db1e30aefefb08888"
+[[ -f "$XZ_JAR" ]] || fail "缺少 xz for Java 1.10：$XZ_JAR（下载：curl -fL -o \"$XZ_JAR\" $XZ_JAR_URL）"
+if command -v shasum >/dev/null 2>&1; then
+  XZ_JAR_ACTUAL="$(shasum -a 256 "$XZ_JAR" | awk '{print $1}')"
+else
+  XZ_JAR_ACTUAL="$(sha256sum "$XZ_JAR" | awk '{print $1}')"
+fi
+[[ "$XZ_JAR_ACTUAL" == "$XZ_JAR_SHA" ]] \
+  || fail "xz-1.10.jar SHA-256 不一致：$XZ_JAR_ACTUAL（预期 $XZ_JAR_SHA）"
+echo "xz for Java 1.10: $XZ_JAR"
+echo "  jar sha256     : $XZ_JAR_SHA"
+
 echo "== Action 5 Workbench · Android build =="
 echo "JAVA_HOME        : $JAVA_HOME"
 echo "ANDROID_HOME     : $ANDROID_HOME"
@@ -105,62 +123,59 @@ else
   echo "警告：可用 A5_EDL_LOADER=/path/to/RedMagicCommon_8Gen2_devprg 指定本地文件。" >&2
 fi
 
-# 1c. Copy the local self-built candidate ABL for the CP4 write PoC.
-#
-#     This image is local PoC material from the experiment, NOT a vendor image
-#     and not part of any public release.  It is gitignored and must never be
-#     redistributed; CP6 has to move it to an explicit user-supplied import.
-#     build.sh only warns when it is missing: the APK still installs and
-#     /api/edl/write returns the readable "candidate ABL missing" error.
-ABL_ASSET="$LOADER_ASSET_DIR/self-built-abl-2026-11-30.img"
-ABL_DEFAULT="/Users/raven/Library/Application Support/Action5 Workbench/Images/self-built-abl-2026-11-30.img"
-ABL_EXPECTED_SHA="b5c0cebac4b685184f04387e462776d74bdabcc37e5d4793cf1f3ff1f1280734"
-ABL_EXPECTED_BYTES="1048576"
-ABL_SOURCE="${A5_ABL_CANDIDATE:-$ABL_DEFAULT}"
-ABL_PRESENT=0
-ABL_SHA=""
-if [[ -f "$ABL_SOURCE" ]]; then
-  cp "$ABL_SOURCE" "$ABL_ASSET"
-  ABL_PRESENT=1
-  ABL_BYTES="$(wc -c < "$ABL_ASSET" | tr -d ' ')"
+# 1c. No candidate ABL is packaged any more: CP4 derives it on the device from
+#     the stock `abl_a`/`abl_b` read-back through AblPatcher (XZ for Java).  The
+#     only build input an offline JVM test needs is the stock partition itself.
+#     The proprietary stock ABL is gitignored and copied to the test-fixtures
+#     directory only; it is never packaged into the APK.
+STOCK_FIXTURE_DEFAULT="$ROOT_DIR/dist/android/cp3-edl-read-20261201-172430/abl_a.bin"
+STOCK_FIXTURE_SOURCE="${A5_STOCK_ABL_FIXTURE:-$STOCK_FIXTURE_DEFAULT}"
+STOCK_FIXTURE_SHA="c7e1b5c33a4ef860e5f8085cba5340694c93f1a56b79b25a667a5a1a296cb469"
+STOCK_FIXTURE_DST="$SCRIPT_DIR/app/build/test-fixtures/abl-stock.bin"
+mkdir -p "$(dirname "$STOCK_FIXTURE_DST")"
+if [[ -f "$STOCK_FIXTURE_SOURCE" ]]; then
+  cp "$STOCK_FIXTURE_SOURCE" "$STOCK_FIXTURE_DST"
   if command -v shasum >/dev/null 2>&1; then
-    ABL_SHA="$(shasum -a 256 "$ABL_ASSET" | awk '{print $1}')"
+    STOCK_FIXTURE_ACTUAL="$(shasum -a 256 "$STOCK_FIXTURE_DST" | awk '{print $1}')"
   else
-    ABL_SHA="$(sha256sum "$ABL_ASSET" | awk '{print $1}')"
+    STOCK_FIXTURE_ACTUAL="$(sha256sum "$STOCK_FIXTURE_DST" | awk '{print $1}')"
   fi
-  echo "候选 ABL 来源   : $ABL_SOURCE"
-  echo "候选 ABL 大小   : $ABL_BYTES bytes"
-  echo "候选 ABL SHA256 : $ABL_SHA"
-  if [[ "$ABL_BYTES" != "$ABL_EXPECTED_BYTES" ]]; then
-    echo "警告：候选 ABL 大小不是 ${ABL_EXPECTED_BYTES} 字节；APK 运行时将拒绝写入。" >&2
-  fi
-  if [[ "$ABL_SHA" != "$ABL_EXPECTED_SHA" ]]; then
-    echo "警告：候选 ABL SHA-256 与已验证值不一致。" >&2
-    echo "警告：APK 运行时将拒绝写入未经本次验证的 ABL（edl_material_missing）。" >&2
-    echo "警告：如确需更换候选，请先在实验机离线验证并同步 EdlWriteMaterial.CANDIDATE_ABL_SHA256。" >&2
-  fi
+  echo "stock ABL fixture: $STOCK_FIXTURE_SOURCE"
+  echo "  fixture sha256 : $STOCK_FIXTURE_ACTUAL"
+  [[ "$STOCK_FIXTURE_ACTUAL" == "$STOCK_FIXTURE_SHA" ]] \
+    || fail "stock ABL fixture SHA-256 不是已验证的 stock 基线：$STOCK_FIXTURE_ACTUAL"
 else
-  echo "警告：找不到候选 ABL（${ABL_SOURCE}）。" >&2
-  echo "警告：APK 将不包含候选 ABL；/api/edl/write 会返回可读的“候选 ABL 缺失”错误。" >&2
-  echo "警告：可用 A5_ABL_CANDIDATE=/path/to/self-built-abl-2026-11-30.img 指定本地文件。" >&2
+  rm -f "$STOCK_FIXTURE_DST"
+  echo "警告：找不到 stock ABL fixture（${STOCK_FIXTURE_SOURCE}）。" >&2
+  echo "警告：AblPatcherTest 将跳过（JUnit assumption）；APK 构建不受影响。" >&2
+  echo "警告：可用 A5_STOCK_ABL_FIXTURE=/path/to/abl_a.bin（1 MiB stock read-back）指定。" >&2
 fi
 
-# 1d. In-APK notice for the two local, non-redistributable PoC materials.
+# 1d. In-APK notice for the one remaining local, non-redistributable material.
+#
+#     The pre-built candidate ABL asset is gone: /api/edl/write derives the
+#     candidate from this device's own stock abl_a/abl_b backup at write time
+#     (AblPatcher).  Only the Qualcomm-signed loader is still packaged, by the
+#     user's explicit local-packaging authorization; it must never be
+#     redistributed in a public build.
 NOTICE_ASSET="$LOADER_ASSET_DIR/NOTICE-cp4.txt"
 cat > "$NOTICE_ASSET" <<'NOTICE'
-Action 5 Workbench CP4 local PoC materials - NOT for redistribution
-===================================================================
+Action 5 Workbench CP4 material notice - NOT for redistribution
+===============================================================
 assets/edl/RedMagicCommon_8Gen2_devprg
-  Qualcomm/device-vendor signed Firehose programmer. Local research PoC only;
-  must not be redistributed or included in any public release build.
+  Qualcomm/device-vendor signed Firehose programmer. Local research PoC only,
+  packaged locally with the user's explicit authorization; must not be
+  redistributed or included in any public release build.
 
-assets/edl/self-built-abl-2026-11-30.img
-  Locally built engineering ABL for the CP4 minimal-unlock write PoC. Not a
-  vendor image. Local research PoC only; must not be redistributed or included
-  in any public release build. The app verifies its size and SHA-256 before
-  writing anything.
+Candidate engineering ABL: NOT PACKAGED
+  The APK no longer contains self-built-abl-2026-11-30.img or any other
+  pre-built ABL.  /api/edl/write derives the candidate ABL on the phone at
+  write time from the camera's own stock abl_a/abl_b read-back (AblPatcher,
+  XZ for Java LZMA), and fails closed with abl_stock_mismatch when neither slot
+  is the pinned stock baseline.  Nothing derived is redistributed either; the
+  derivation is temporary local PoC material for this one device.
 
-CP6 must replace both with explicit user-supplied/imported files.
+CP6 must replace the loader with an explicit user-supplied/imported file.
 NOTICE
 echo "APK 材料声明     : assets/edl/NOTICE-cp4.txt"
 
@@ -206,10 +221,10 @@ assets/a5-host/release-public.pem
   only; the private signing key is never in the APK.
 
 assets/edl/RedMagicCommon_8Gen2_devprg
-assets/edl/self-built-abl-2026-11-30.img
-  Local CP3/CP4 PoC materials only; MUST NOT be redistributed or included in a
-  public release build (see assets/edl/NOTICE-cp4.txt).  CP6 replaces them with
-  explicit user-supplied imports.
+  Local CP3 PoC material only; MUST NOT be redistributed or included in a
+  public release build (see assets/edl/NOTICE-cp4.txt).  The candidate ABL is
+  no longer packaged; it is derived on-device from the stock partition.
+  CP6 replaces the loader with an explicit user-supplied import.
 
 assets/a5-packages/**
   Capability archives from this project's local-review channel, copied from
@@ -322,7 +337,7 @@ APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
-OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-cp5b.apk"
+OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-ablderive.apk"
 cp "$APK" "$OUT"
 
 if command -v shasum >/dev/null 2>&1; then
@@ -383,22 +398,14 @@ else
   fi
 fi
 
-ABL_LISTING="$(unzip -l "$OUT" | grep -E 'assets/edl/self-built-abl-2026-11-30\.img' || true)"
+ABL_LISTING="$(unzip -l "$OUT" | grep -E 'assets/edl/.*(self-built-abl|\.img)' || true)"
 echo
-echo "== 候选 ABL 检查 =="
+echo "== 候选 ABL 资产检查（应不存在） =="
 if [[ -n "$ABL_LISTING" ]]; then
   printf '%s\n' "$ABL_LISTING"
-  APK_ABL_SHA="$(unzip -p "$OUT" assets/edl/self-built-abl-2026-11-30.img | shasum -a 256 | awk '{print $1}')"
-  echo "APK 内候选 ABL sha256 : $APK_ABL_SHA"
-  echo "APK 内含候选 ABL：是（仅限本地 CP4 PoC，不可随公开发行包分发）"
-  if [[ "$APK_ABL_SHA" != "$ABL_EXPECTED_SHA" ]]; then
-    echo "警告：APK 内候选 ABL SHA 与已验证值不一致。" >&2
-  fi
+  fail "APK 仍包含候选 ABL 资产；CP4 自取改造不允许打包预生成 ABL（应由 AblPatcher 在写入时派生）"
 else
-  echo "APK 内含候选 ABL：否（构建警告，未失败；/api/edl/write 会返回候选 ABL 缺失错误）"
-  if [[ "$ABL_PRESENT" == "1" ]]; then
-    echo "警告：候选 ABL 已复制到 assets 但未出现在 APK 中，请检查打包流程。" >&2
-  fi
+  echo "APK 内候选 ABL 资产：无（写入时从设备 stock 备份派生）"
 fi
 
 NOTICE_LISTING="$(unzip -l "$OUT" | grep -E 'assets/edl/NOTICE-cp4.txt' || true)"
@@ -464,6 +471,19 @@ if [[ -n "$DEX_CP5B" ]]; then
   echo "APK 内含 CP5B sync/导入/计划/执行类：是"
 else
   fail "APK dex 中缺少 CP5B 包生命周期类"
+fi
+
+DEX_ABL="$(unzip -p "$OUT" 'classes*.dex' 2>/dev/null \
+  | LC_ALL=C tr -c '[:print:]' '\n' \
+  | grep -oE 'Ldev/action5/workbench/AblPatcher;|Lorg/tukaani/xz/LZMA(OutputStream|InputStream);' \
+  | sort -u || true)"
+echo
+echo "== ABL 自取派生类检查 =="
+if [[ -n "$DEX_ABL" ]]; then
+  printf '%s\n' "$DEX_ABL"
+  echo "APK 内含 AblPatcher 与 XZ for Java LZMA 类：是"
+else
+  fail "APK dex 中缺少 AblPatcher / XZ LZMA 类"
 fi
 
 echo

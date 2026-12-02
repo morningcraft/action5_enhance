@@ -372,10 +372,13 @@ function renderPrepare() {
     expected.abl || expected["self-built-abl-2026-11-30.img"];
   const loaderHash = hashes.loader || hashes.loader_sha256 || hashes.RedMagicCommon_8Gen2_devprg ||
     expected.loader || expected.RedMagicCommon_8Gen2_devprg;
+  const derivedRoute = route.id === "self-built-engineering-2026-12-01";
   const materialRows = [
     `路线：${route.label || route.id || "未选择"}`,
     `devinfo：${route.devinfo_mode || materials.devinfo_generation || "未说明"}`,
-    ablHash ? `候选 ABL SHA-256：${ablHash}` : "候选 ABL：等待材料状态",
+    derivedRoute
+      ? "候选 ABL：EDL 备份后从本机 stock 现场派生（payload SHA-256 70d12636…）"
+      : (ablHash ? `候选 ABL SHA-256：${ablHash}` : "候选 ABL：等待材料状态"),
     loaderHash ? `Firehose loader SHA-256：${loaderHash}` : "Firehose loader：等待材料状态",
   ];
   $("prepare-materials").textContent = materialRows.join(" · ");

@@ -91,21 +91,6 @@ class MainActivity : Activity() {
                 null
             }
         }
-        // CP4 only: the self-built engineering ABL is local PoC material.  When
-        // build.sh could not find it the APK still installs and the write route
-        // returns a readable "candidate ABL missing" error.
-        val candidateAblProvider: () -> ByteArray? = {
-            try {
-                assets.open(EdlWriteMaterial.CANDIDATE_ABL_ASSET).use { it.readBytes() }
-            } catch (error: Exception) {
-                Log.w(
-                    TAG,
-                    "APK 内缺少候选 ABL: ${EdlWriteMaterial.CANDIDATE_ABL_ASSET}",
-                    error,
-                )
-                null
-            }
-        }
         val workbench = WorkbenchServer(
             assets = WorkbenchServer.Assets { path -> assets.open(path).use { it.readBytes() } },
             usbDevices = usbMonitor,
@@ -115,7 +100,6 @@ class MainActivity : Activity() {
                 this,
                 usbMonitor,
                 loaderProvider,
-                candidateAblProvider,
             ),
             // CP5A: Root acceptance over the camera's engineering adbd.  The
             // runner only runs the fixed read-only commands in AdbRootVerification.

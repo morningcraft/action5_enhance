@@ -81,7 +81,9 @@ try {
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     assert.equal(await page.locator("#prepare-route").inputValue(), "legacy-engineering", "legacy route remains the default");
     await page.locator("#prepare-route").selectOption(SELF);
-    await page.locator("#prepare-materials").filter({ hasText: "候选 ABL SHA-256" }).waitFor();
+    // The self-built route no longer takes a candidate ABL file: it derives the
+    // candidate after the EDL backup, so only the loader hash is shown.
+    await page.locator("#prepare-materials").filter({ hasText: "Firehose loader SHA-256" }).waitFor();
     assert.equal(await page.locator("#prepare-include-userdata").isDisabled(), true, "self-built route must preserve userdata");
     await page.locator("#prepare-identify").click();
     await page.getByText("序列号 A1B2C3D4").waitFor();

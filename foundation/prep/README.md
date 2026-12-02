@@ -8,20 +8,24 @@
 | `edl.py` | Sahara 身份、GPT、两遍备份、自检、逐项写入回读和复位 |
 | `boot.py` | 120 秒启动确认、同机 USB/ADB 绑定、缺失扩展的原厂启动修复 |
 | `restore.py` | 带来源与摘要的恢复计划、会话回滚和显式原厂备份恢复 |
+| `abl_derive.py` | 从本机 stock ABL 现场派生候选：stock 摘要 fail-closed、两条补丁、重压缩、FV/FFS 校验和、PH2 SHA-384 |
+| `abl/` | 自包含的离线 ABL 解析/重建原语与固定 patch spec（只有源码和 JSON，无镜像） |
 | `prepare.py` / `bridge.py` | 本地状态、排他操作锁、CLI 和 JSON 回执 |
-| `fixture_bridge.py` | 仅用于明确选择的离线测试，使用生成材料与虚拟 Firehose |
+| `fixture_bridge.py` | 仅用于明确选择的离线测试，使用生成材料与虚拟 Firehose（派生函数也被离线替换） |
 
 ABL 处理采用两槽备份和失败时恢复所有已尝试槽的策略，活动槽没有被假定为 B。未能完整回滚时保留 loader。目标机的两段 Python 脚本通过 stdin 传送，命令行只含固定解释器参数。
 
 ## 自研路线 · 2026-12-01
 
-`legacy-engineering` 保持默认。显式选择 `self-built-engineering-2026-12-01` 使用固定候选和 loader，拒绝外部 manifest 覆盖和 userdata。D1 从本机原始备份生成，只允许两个标志由 0 同时变为 1，保留其他字节，已解锁则跳过，异常拒绝。失败同时恢复 devinfo 和所有尝试的 ABL。旧路线继续使用原有 devinfo 文件，历史 pending-contract 描述仅适用于旧路线。
+`legacy-engineering` 保持默认。显式选择 `self-built-engineering-2026-12-01` 只需要一个本地材料：Firehose loader；候选 ABL 不再由用户准备。EDL 会话先两遍读取并核对 `abl_a`／`abl_b`，随后用 `abl_derive.py` 从本机 stock `abl_a`（非 stock 时回退 `abl_b`）现场派生候选（只认固定 stock SHA-256 `c7e1…`），派生镜像写入会话目录 `abl-derived.img`，之后才允许任何 program 命令（含空写自检）。派生失败在写入前中止，已尝试槽的恢复语义不变。
+
+派生契约：patched payload SHA-256 固定为 `70d126…`（528584 字节）；1 MiB 输出摘要受本机 liblzma 影响，按会话记录但不要求与历史参考候选逐字节相同。回执新增 `abl_derived`（`source_sha256`／`payload_sha256`／`derived_sha256`／补丁与压缩信息）。D1 仍从本机原始 devinfo 备份生成，只允许两个标志由 0 同时变为 1，保留其他字节，已解锁则跳过，异常拒绝。失败同时恢复 devinfo 和所有尝试的 ABL。旧路线继续使用原有 devinfo／ABL 文件，历史 pending-contract 描述仅适用于旧路线。
 
 新路线启动验证严格核对 cmdline，接口 `route` 仅选择注册 ID，`usb-state` 只读分类 USB、ADB、fastboot 和授权提示。 [路线清单](manifests/self-built-engineering-2026-12-01.json) · [实施记录](../../release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
 
 ## 材料与数据保护
 
-ABL 和 Firehose loader 继续由用户提供，始终验证大小与固定摘要。devinfo 自生成的设备字段合同尚缺，当前默认路径需要校验过的 `devinfo_unlocked.bin` 覆盖文件。就绪状态明确返回 `devinfo_generation=pending-contract`，不得据此声称自生成已验。
+旧路线的 ABL 和 Firehose loader 继续由用户提供；自研路线只要求 Firehose loader，ABL 候选从本机 stock 备份派生。所有提供的材料始终验证大小与固定摘要。旧路线 devinfo 自生成的设备字段合同尚缺，当前默认路径需要校验过的 `devinfo_unlocked.bin` 覆盖文件。就绪状态明确返回 `devinfo_generation=pending-contract`，不得据此声称自生成已验。
 
 默认不读取、备份、自检或写入 userdata。只有 `--include-userdata` 配合 `--confirm-userdata 相机序列号` 才进入完整路径，届时 userdata 材料必须完整匹配。当前路径需要的材料以及 devinfo 覆盖文件继续严格校验。跳过的 userdata 文件不会阻止默认流程，完整路径会校验它。Root ADB 可用时，普通 USB 的身份确认会保存已安装扩展、固定 drop-in 与启动文件的观察结果。无法读取时按未知状态保护数据。
 
@@ -61,6 +65,8 @@ ABL 和 Firehose loader 继续由用户提供，始终验证大小与固定摘�
 离线测试从项目根目录运行。浏览器模拟必须显式使用 `--fixture` 与 `--prep-fixture`，不枚举真实 USB、不调用 adb。 [工作台实施说明](../../release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)
 
 ```sh
-PYTHONPATH=tests python3 -B -m unittest tests.test_prep_edl tests.test_prep_bridge tests.test_prep_restore tests.test_prep_images tests.test_prep_boot
-A5_PLAYWRIGHT=/本机/playwright-core/index.mjs node tests/workbench_edl_browser.mjs
+PYTHONPATH=tests python3 -B -m unittest discover -s tests -p 'test_prep*.py'
+A5_PLAYWRIGHT=/本机/playwright-core/index.mjs node tests/workbench_root_browser.mjs
 ```
+
+派生实现与真机验收边界见 [PC 端 ABL 自取改造记录](../../release/ABL_SELF_DERIVE_PC_2026-12-02.md)。

@@ -52,6 +52,23 @@ class EdlWriteSessionTest {
 
     private fun candidateAbl(): ByteArray = fakePartitionBytes(1_048_576, seed = 99)
 
+    /**
+     * Deterministic fake derivation for the orchestration tests: returns
+     * [candidate] without needing the proprietary stock ABL fixture.  The real
+     * [AblPatcher] derivation is covered by `AblPatcherTest`.
+     */
+    private fun fakeDeriver(
+        candidate: ByteArray = candidateAbl(),
+        sourceSlot: String = "abl_a",
+    ): AblDeriver = AblDeriver { slots ->
+        AblPatcher.Derivation(
+            bytes = candidate,
+            sourceSlot = sourceSlot,
+            sourceSha256 = sha256Hex(slots[sourceSlot] ?: candidate),
+            payloadSha256 = "7".repeat(64),
+        )
+    }
+
     private fun devinfo(flags: Pair<Int, Int>): ByteArray {
         val data = fakePartitionBytes(4096, seed = 11)
         "ANDROID-BOOT!".toByteArray(StandardCharsets.US_ASCII).copyInto(data, 0)
@@ -73,14 +90,13 @@ class EdlWriteSessionTest {
     private fun session(
         firehose: VirtualFirehoseTransport,
         sahara: VirtualSaharaTransport = VirtualSaharaTransport(loader()),
-        candidate: ByteArray = candidateAbl(),
-        expectedCandidateSha: String = sha256Hex(candidate),
+        deriver: AblDeriver = fakeDeriver(),
+        loader: ByteArray = loader(),
         expectedSerial: String? = "0799FF23",
         resetEnabled: Boolean = true,
         logs: MutableList<String>? = null,
     ): EdlWriteSession = EdlWriteSession(
-        loader = loader(),
-        candidateAbl = candidate,
+        loader = loader,
         transport = sahara,
         firehoseTransport = { firehose },
         writeRoot = root,
@@ -88,7 +104,7 @@ class EdlWriteSessionTest {
         logger = { line -> logs?.add(line) },
         now = ::fixedClock,
         resetEnabled = resetEnabled,
-        expectedCandidateSha256 = expectedCandidateSha,
+        ablDeriver = deriver,
     )
 
     private fun receiptOf(directory: String): JsonObject =
@@ -143,6 +159,11 @@ class EdlWriteSessionTest {
 
         // The slot identical to the candidate is skipped.
         assertEquals(sha256Hex(candidate), result.abl.candidateSha256)
+        assertTrue(result.abl.derived)
+        assertEquals("abl_a", result.abl.sourceSlot)
+        assertEquals(sha256Hex(parts.getValue("abl_a")), result.abl.sourceSha256)
+        assertEquals("7".repeat(64), result.abl.payloadSha256)
+        assertEquals(sha256Hex(candidate), result.abl.derivedSha256)
         assertEquals(listOf("abl_b"), result.abl.slotsWritten)
         assertEquals(listOf("abl_a"), result.abl.slotsUnchanged)
 
@@ -188,7 +209,15 @@ class EdlWriteSessionTest {
         val receipt = receiptOf(result.directory)
         assertTrue(receipt.get("ok").asBoolean)
         assertEquals("edl-write", receipt.get("mode").asString)
-        assertEquals(sha256Hex(candidate), receipt.getAsJsonObject("candidate_abl").get("sha256").asString)
+        val derivationReceipt = receipt.getAsJsonObject("candidate_abl")
+        assertTrue(derivationReceipt.get("derived").asBoolean)
+        assertEquals("abl_a", derivationReceipt.get("source_slot").asString)
+        assertEquals(sha256Hex(parts.getValue("abl_a")), derivationReceipt.get("source_sha256").asString)
+        assertEquals("7".repeat(64), derivationReceipt.get("payload_sha256").asString)
+        assertEquals(sha256Hex(candidate), derivationReceipt.get("sha256").asString)
+        assertEquals(sha256Hex(candidate), derivationReceipt.get("derived_sha256").asString)
+        assertTrue(File(result.directory, "abl-derived.bin").isFile)
+        assertArrayEquals(candidate, File(result.directory, "abl-derived.bin").readBytes())
         assertEquals(3, receipt.getAsJsonObject("backup").size())
         assertEquals(2, receipt.getAsJsonObject("writes").size())
         assertEquals(1, receipt.getAsJsonObject("self_test").size())
@@ -401,24 +430,52 @@ class EdlWriteSessionTest {
     }
 
     @Test
-    fun `material mismatch aborts before opening the device`() {
+    fun `empty loader aborts before opening the device`() {
         val engine = session(
             firehose = VirtualFirehoseTransport(GptFixtures.buildPrimaryGpts(), partitions()),
-            candidate = ByteArray(1024),
+            loader = ByteArray(0),
         )
         val error = assertThrows(EdlException::class.java) { engine.execute() }
         assertEquals(EdlException.CODE_MATERIAL_MISSING, error.code)
-        assertTrue(error.message!!.contains("候选 ABL 大小异常"))
+        assertTrue(error.message!!.contains("Firehose loader"))
         assertFalse(root.listFiles().orEmpty().any { file -> file.isDirectory })
+    }
 
-        // Same size, but not the pinned verified candidate digest.
-        val wrongDigest = session(
-            firehose = VirtualFirehoseTransport(GptFixtures.buildPrimaryGpts(), partitions()),
-            expectedCandidateSha = EdlWriteMaterial.CANDIDATE_ABL_SHA256,
+    @Test
+    fun `non-stock ABL fails closed after backup without programming`() {
+        // The real AblPatcher only accepts the pinned stock slot digest; the
+        // synthetic partitions are not that image, so the session must abort
+        // after the backup (read-only) and before any program command.
+        val parts = partitions()
+        val firehose = VirtualFirehoseTransport(
+            GptFixtures.buildPrimaryGpts(),
+            parts,
+            programmable = true,
         )
-        val digestError = assertThrows(EdlException::class.java) { wrongDigest.execute() }
-        assertEquals(EdlException.CODE_MATERIAL_MISSING, digestError.code)
-        assertTrue(digestError.message!!.contains("SHA-256"))
+
+        val error = assertThrows(EdlException::class.java) {
+            session(
+                firehose = firehose,
+                deriver = AblDeriver { slots -> AblPatcher.deriveFromBootSlots(slots) },
+            ).execute()
+        }
+        assertEquals(EdlException.CODE_STOCK_MISMATCH, error.code)
+        assertTrue(error.message!!.contains("不是已知 stock 基线"))
+        assertTrue(error.message!!.contains("尚未执行任何 program 写入"))
+        assertEquals(0, firehose.programCommands)
+        assertEquals(0, firehose.commands.count { it.contains("<program ") })
+        // Backups were persisted before the derivation was attempted.
+        val directory = sessionDirectory()
+        for (name in listOf("devinfo", "abl_a", "abl_b")) {
+            assertArrayEquals(parts.getValue(name), File(directory, "$name.bin").readBytes())
+        }
+        assertFalse(File(directory, "abl-derived.bin").exists())
+        val receipt = receiptOf(directory.absolutePath)
+        assertFalse(receipt.get("ok").asBoolean)
+        assertTrue(receipt.get("error").asString.contains("stock 基线"))
+        assertTrue(receipt.get("candidate_abl").isJsonNull)
+        // Nothing was programmed, so the loader is released best-effort.
+        assertEquals(1, firehose.commands.count { it.contains("<power value=\"reset\"") })
     }
 
     @Test

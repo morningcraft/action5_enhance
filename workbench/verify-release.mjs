@@ -48,14 +48,15 @@ const DEFAULTS = {
   ].filter(Boolean),
 };
 
-// 不可随公开包分发的本地 PoC 材料（CP3/CP4 loader、候选 ABL、厂商镜像）。
+// 不可随公开包分发的本地 PoC 材料。 Firehose loader 由用户明确同意本地打包，
+// 单独记录为 bundled-loader 风险项；候选/厂商 ABL 与镜像仍然禁止进入公开包。
 const PRIVATE_MATERIAL_PATTERNS = [
-  { name: "Qualcomm Firehose loader", re: /RedMagicCommon|redmagic.*devprg/i },
   { name: "候选/厂商 ABL 镜像", re: /(^|\/)abl[^/]*\.(img|bin)$/i },
   { name: "候选 ABL 裸文件名", re: /self-built-abl/i },
   { name: "分区镜像", re: /\.(img|bin)$/i },
   { name: "devinfo/userdata 转储", re: /(^|\/)(devinfo|userdata)[^/]*$/i },
 ];
+const BUNDLED_LOADER_PATTERN = /RedMagicCommon|redmagic.*devprg/i;
 
 const HELP = `Action 5 Workbench · CP6 发布产物校验（只读）
 
@@ -445,7 +446,12 @@ async function inspectApk(apkPath, { role, contract, contractRoutes, buildToolsD
 
   // --- 公开分发材料边界 ---
   const materialEntries = [];
+  const loaderEntries = [];
   for (const entry of entryNames) {
+    if (BUNDLED_LOADER_PATTERN.test(entry)) {
+      loaderEntries.push(entry);
+      continue;
+    }
     for (const pattern of PRIVATE_MATERIAL_PATTERNS) {
       if (pattern.re.test(entry)) {
         materialEntries.push({ entry, kind: pattern.name });
@@ -455,8 +461,16 @@ async function inspectApk(apkPath, { role, contract, contractRoutes, buildToolsD
   }
   artifact.materials = {
     private: materialEntries,
+    bundledLoader: loaderEntries,
     notice: entryNames.filter((entry) => /NOTICE/i.test(entry)),
   };
+  if (loaderEntries.length > 0) {
+    artifactChecks.push(check(
+      "warn",
+      "apk.bundled_loader",
+      `APK 内置 Firehose loader（${loaderEntries.join("、")}）：按用户决定本地打包；Qualcomm 签名材料，公开再分发许可风险由发布方承担。`,
+    ));
+  }
   if (materialEntries.length > 0) {
     const detail = materialEntries.map((item) => `${item.entry}（${item.kind}）`).join("；");
     const isRelease = role === "release";
