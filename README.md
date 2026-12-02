@@ -15,6 +15,17 @@ development.
 > Unofficial project, not affiliated with or endorsed by DJI. Unlocking and
 > installing packages carry risk; read [SECURITY.md](SECURITY.md) first.
 
+## The short version
+
+The Action 5 only accepts DJI's built-in LUTs. This project lets you:
+
+1. unlock and root the camera once from a phone;
+2. install a capability package called `photo-enhance`;
+3. import your own `.cube` and use it for photos and live view.
+
+> **What is a capability package?** A small feature pack for the camera. Install
+> it to add a feature; uninstall or roll back when you no longer want it.
+
 ## What works today
 
 ### 1. Unlock and root from a phone
