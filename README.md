@@ -2,76 +2,111 @@
 
 # Action 5 Workbench
 
-Cross-platform local maintenance tooling for the **DJI Osmo Action 5 Pro**:
-capability packages, photo/video enhancements, device preparation and recovery.
+**A workbench that adds capabilities to the DJI Osmo Action 5 Pro.**
 
-> This is an independent, unofficial project. It is not affiliated with,
-> endorsed by, or supported by DJI. Use at your own risk.
+No Linux shell, no firmware build. Connect the camera in deep-flash mode to an
+Android phone or a Mac, tap through unlock and root, then install capability
+packages that add LUTs, 2x crop, JPEG+RAW and more. If you want to build your own
+feature, the repository includes examples and an SDK path for AI-assisted
+development.
 
-## What it is
+> Unofficial project, not affiliated with or endorsed by DJI. Unlocking and
+> installing packages carry risk; read [SECURITY.md](SECURITY.md) first.
 
-This repository contains the source for:
+## What works today
 
-| Component | Purpose |
+### 1. Unlock and root from a phone
+
+The Android app talks to the camera's 9008 deep-flash mode over USB Host:
+
+- reads the camera's own stock ABL and derives the engineering image on-device;
+- no user-supplied ABL file and no computer required;
+- verifies every write by reading it back, with rollback on failure;
+- keeps stock backups for recovery.
+
+On the test camera, the write completes in a few seconds after 9008 is connected;
+switch to a normal USB 3 cable afterwards to verify root.
+
+### 2. LUTs and photo capabilities on the camera
+
+Install the `photo-enhance` package to get:
+
+- **Photo LUTs**: import `.cube` files, apply them to photos, adjust strength;
+- **Live-view LUTs**: see the look on the camera screen;
+- **2x center crop**: output a 2x composition from the center of the full frame
+  (not optical zoom);
+- **JPEG+RAW**: keep the JPEG and save a full-frame DNG;
+- LUT catalog management, photo metadata and failure recovery.
+
+> Video LUTs are still research, not a stable feature. Photo and live-view LUTs
+> are the supported paths today.
+
+### 3. Capability packages and a CLI
+
+Features are split into installable packages:
+
+| Package | Purpose |
 |---|---|
-| `workbench/` | Shared responsive web UI + `/api` contract, macOS host and Android app |
-| `foundation/` | Camera-side runtime, EDL preparation/restore and package lifecycle |
-| `capabilities/` | Capability packages: Foundation, a5CLI, photo-enhance, devtools-ui |
-| `knowledge/` | Architecture, safety and pipeline reference notes |
-| `examples/` | Small capability package examples |
+| `Foundation` | camera-side runtime, install/rollback/recovery |
+| `a5CLI` | command-line diagnostics for screen, touch, power and more |
+| `photo-enhance` | LUTs, 2x crop, JPEG+RAW |
+| `devtools-ui` | engineering UI and debug entry points |
 
-The same web frontend and contract are used by the macOS and Android hosts.
-The macOS build uses Node.js + Python; the Android build uses Kotlin, a WebView
-and Android USB Host. Capability packages are installed on the camera and run
-as root, so install only packages you trust.
+Workbench can install, uninstall, roll back and recover packages.
 
-## Supported range
+### 4. Build your own capability with AI
 
-- Camera: DJI Osmo Action 5 Pro, profile `qcs8550_ac204`,
-  firmware baseline `ac204-b4deabe-5.15.123-ab602`.
-- macOS: Apple Silicon, macOS 13 or newer.
-- Android: Android 8.0 (API 26) or newer, with USB Host/OTG.
+The repository contains example packages and SDK notes. You can use an AI
+assistant to write a small Python/C feature, package it in the project format,
+and install it through Workbench.
 
-Other firmware, models or regions are not supported by this snapshot. The
-EDL/unlock path is optional and requires a locally supplied Firehose loader and
-deep-flash cable; see `BUILDING.md` and `SECURITY.md`.
+Custom packages currently still go through the project's package format and
+verification flow; a frictionless "import any unsigned package" flow is still
+being simplified. Start with `examples/` and [BUILDING.md](BUILDING.md).
 
-## Build and test
+## Who it is for
 
-See [BUILDING.md](BUILDING.md). Quick checks:
+- photographers who want their own LUTs on an Action 5;
+- tinkerers who want a more open camera;
+- developers who want to build small capabilities with AI assistance.
 
-```sh
-PYTHONPATH=tests python3 -m unittest discover -s tests -p 'test_prep*.py'
-node --test tests/workbench_prep_http.test.mjs tests/workbench_prep_process.test.mjs
-node workbench/build-web-dist.mjs
-node tests/test_contract.mjs
-node tests/test_web_dist.mjs
-```
+You do not need to write code, but you should be comfortable with "connect a
+deep-flash cable, enter 9008, tap install". Unlocking and writing partitions are
+not risk-free.
+
+## Getting started
+
+1. Download the Android APK or macOS DMG from Releases.
+2. Use a deep-flash cable to enter 9008 and follow the on-screen unlock/root flow.
+3. Switch to a normal USB 3 data cable and install capability packages.
+4. Open the camera LUT menu, import a `.cube` and use it.
+
+See [BUILDING.md](BUILDING.md) and [SUPPORT.md](SUPPORT.md) for details.
+
+## Current limits
+
+- Action 5 Pro only: profile `qcs8550_ac204`, firmware baseline
+  `ac204-b4deabe-5.15.123-ab602`;
+- macOS: Apple Silicon, macOS 13+;
+- Android: Android 8.0+, USB Host/OTG;
+- video LUTs, more models and other firmware are still research;
+- capability packages run as root on the camera; install only what you trust.
+
+## Download and source
+
+- Releases: https://github.com/morningcraft/action5_enhance/releases
+- Source: https://github.com/morningcraft/action5_enhance
+- License: code GPL-3.0-or-later; documentation CC BY-SA 4.0
 
 ## Repository layout
 
 ```text
-workbench/       UI, contract, macOS/Android host implementations
-foundation/      camera-side runtime and preparation/restore logic
-capabilities/    capability package sources
-knowledge/       architecture, safety, pipelines
-examples/        example capability packages
-tests/           unit, browser and integration tests
+workbench/      Workbench UI, macOS/Android hosts
+foundation/     camera-side runtime, EDL preparation and recovery
+capabilities/   capability package sources
+knowledge/      architecture, safety and pipeline notes
+examples/       example capability packages
+tests/          tests
 ```
 
-## Safety
-
-- Capability packages execute as root on the camera.
-- EDL/unlock/recovery can leave the camera unbootable if interrupted.
-- Keep stock backups; do not use this on a camera you cannot recover.
-- Do not commit vendor firmware, Firehose loaders, ABL images, user data or
-  signing private keys.
-
-Read [SECURITY.md](SECURITY.md) and [knowledge/SAFETY.md](knowledge/SAFETY.md)
-before installing packages or using EDL.
-
-## License
-
-Project code is licensed under **GPL-3.0-or-later**; documentation and diagrams
-are **CC BY-SA 4.0**. See `LICENSE`, `LICENSES/`, `NOTICE.md` and
-`THIRD_PARTY.md`.
+See [SECURITY.md](SECURITY.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
