@@ -11,17 +11,20 @@
 
 ## 当前交付物（先看这里）
 
-- macOS DMG：`action5_enhance/Action5-Workbench-2026-12-01-macOS.dmg`
-  - 实际文件：`action5_enhance/dist/macos/Action5-Workbench-2026-12-01-macOS.dmg`
-  - SHA-256 `0954e874b12f5d11b8c2eb138a9f0c186b189081ea3d5b06be5385dc6985a3a6`
-- Android APK：`action5_enhance/Action5Workbench-2026-12-01.apk`
-  - 实际文件：`action5_enhance/dist/android/Action5Workbench-2026-12-01-public.apk`
-  - SHA-256 `a3b90b8b9b101ab8fb9b6ba8683471b8dd21dc871c3ed5f543a9dc4f371dbe91`
+- 当前版本：Workbench **0.4.0**，外发日期 **2026-12-01**
+- GitHub Release：https://github.com/morningcraft/action5_enhance/releases/tag/v0.4.0
+- macOS DMG：`action5_enhance/Action5-Workbench-0.4.0-2026-12-01-macOS.dmg`
+  - 实际文件：`action5_enhance/dist/macos/Action5-Workbench-0.4.0-2026-12-01-macOS.dmg`
+  - SHA-256 `5193475ebda9619be794f6f38f8522b0a34f0eea9c045d65b987f56ccff29755`
+- Android APK：`action5_enhance/Action5Workbench-0.4.0-2026-12-01.apk`
+  - 实际文件：`action5_enhance/dist/android/Action5Workbench-0.4.0-2026-12-01-public.apk`
+  - SHA-256 `d79628aedfcf7cf71ef6743513123a174df238a66bcd35737d6dc60975156203`
 - 发布说明/校验：`action5_enhance/dist/release-notes/2026-12-02/`
 - 交付物说明：`action5_enhance/artifacts/README.md`
+- 开源发布与测试群交接：`action5_enhance/release/OPEN_SOURCE_RELEASE_0.4.0_2026-12-02.md`
 
 ```sh
-open ~/dev/action5_enhance/Action5-Workbench-2026-12-01-macOS.dmg
+open ~/dev/action5_enhance/Action5-Workbench-0.4.0-2026-12-01-macOS.dmg
 ```
 
 ## 构建目录约定

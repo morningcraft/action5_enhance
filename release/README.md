@@ -1,7 +1,14 @@
-# Action 5 Workbench 1.1.0-rc.1 离线候选
+# 发布文档索引
 
-配套四包0.5.1与example-preview-marker。该候选完成离线适配/模型/安装/回退验证，项目包/清单使用长期Ed25519身份；未公开发布。日常实验机未升级。
+## 当前公开版本
 
-默认打开离线预览，不枚举/操作真实USB/ADB。真实相机启动入口和native适配启用策略均关闭，目标Linux/界面/时延/影像尚待验收。macOS Developer ID签名/公证未做，不能与包签名混称。
+- **Workbench 0.4.0**（外发日期 2026-12-01）
+- GitHub：https://github.com/morningcraft/action5_enhance
+- Release：https://github.com/morningcraft/action5_enhance/releases/tag/v0.4.0
+- 交接与测试群状态：[OPEN_SOURCE_RELEASE_0.4.0_2026-12-02.md](OPEN_SOURCE_RELEASE_0.4.0_2026-12-02.md)
 
-完整开发与复建指引位于源码包的README、REPRODUCE、foundation/sdk/SD4_OFFLINE.md及release/SIGNING.md。回滚ZIP保留原M6四包及旧签名，并由新候选签名绑定；回滚计划不刷机、不恢复出厂、保留Root/LUT/设置/媒体。先独立验签再使用，不把离线结果视为真机已验。
+当前产物、SHA-256 和分发方式以交接文档与 `artifacts/README.md` 为准。
+
+## 历史文档
+
+`RELEASE_NOTES_2026-12-02.md`、CP0–CP6 说明和 target/SD 文档保留为历史记录，不再代表当前发布状态。

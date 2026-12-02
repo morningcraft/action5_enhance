@@ -1,3 +1,5 @@
+> **2026-12-02 后续更新**：本文件保留 CP6 阶段历史；当前公开版本为 **Workbench 0.4.0**（外发日期 2026-12-01），见 [OPEN_SOURCE_RELEASE_0.4.0_2026-12-02.md](OPEN_SOURCE_RELEASE_0.4.0_2026-12-02.md) 和 GitHub `v0.4.0` Release。下文 CP5/CP6 路径与哈希属于当时阶段，不再是当前交付物。
+
 # Action 5 Workbench · CP6 双平台发布说明（2026-12-02）
 
 状态：**收口草稿（未公开发布、未上传网络）。** 本说明对应仓库 `action5_enhance`
