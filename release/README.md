@@ -9,6 +9,8 @@
 
 当前产物、SHA-256 和分发方式以交接文档与 `artifacts/README.md` 为准。
 
+下一阶段未完成/未验证事项与优先级：[NEXT_PLAN_2026-12-02.md](NEXT_PLAN_2026-12-02.md)。
+
 ## 历史文档
 
 `RELEASE_NOTES_2026-12-02.md`、CP0–CP6 说明和 target/SD 文档保留为历史记录，不再代表当前发布状态。
