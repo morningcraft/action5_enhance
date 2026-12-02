@@ -45,7 +45,8 @@ CLI = {
     f'{BASE}/a5CLI/{name}': mode for name, mode in {
         'a5CLI': 0o755, 'c5_status.sh': 0o755,
         'c5_diagnostics.py': 0o644, 'c5_ui_scene.py': 0o644, 'c5_touch.py': 0o644,
-        'c5_camera_control.py': 0o644, 'c5_power.py': 0o644, 'c5_screen_capture': 0o755,
+        'c5_camera_control.py': 0o644, 'c5_power.py': 0o644, 'c5_ui_control.py': 0o644,
+        'c5_screen_capture': 0o755,
     }.items()
 }
 CLI.update({f'{BASE}/{name}': 0o755 for name in ('c5', 'bin/a5cli', 'bin/c5')})
