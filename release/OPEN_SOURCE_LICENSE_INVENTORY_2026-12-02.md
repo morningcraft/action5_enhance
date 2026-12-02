@@ -13,12 +13,14 @@
    Apache-2.0/MIT；建议保持现状（原因见 §1）。是否改成宽松许可属于用户决策，且需要全部贡献者同意。
 2. **第三方组件**：DMG 内置 Node 22 / Python 3.12 / adb / libusb / PyUSB；APK 运行时只有 Kotlin
    stdlib（Apache-2.0，**当前未随包附许可文本**）。其余为构建/测试工具，不随包。
-3. **不可再分发材料**：`RedMagicCommon_8Gen2_devprg`（Qualcomm 签名 Firehose loader）、
-   `self-built-abl-2026-11-30.img`（本地自建候选 ABL）、DJI 固件/原厂 ABL/分区镜像、
-   devinfo/userdata 转储，**一律不得进入公开源码或公开发布包**。仓库本身未跟踪这些文件。
-4. **当前本地 APK 不合格**：CP4/CP5（以及 CP5B 构建脚本默认）仍把 loader + 候选 ABL 打进
-   `assets/edl/`。这两个文件是专有/实验材料，**当前本地 APK 只能作内部验证，禁止公开分发**；
-   公开构建必须移除，或改为“用户自备文件 + 运行时校验”的导入流程。
+3. **材料分发决定**：`RedMagicCommon_8Gen2_devprg`（Qualcomm 签名 Firehose loader）
+   按用户明确决定**随 APK/本地包打包**；其再分发许可风险由发布方承担，NOTICE 已声明。
+   `self-built-abl-2026-11-30.img` 等预生成候选 ABL **不再打包**：公开构建在 EDL 备份后
+   从本机 stock ABL 现场派生。DJI 固件/原厂 ABL/分区镜像、devinfo/userdata 转储仍不得进入
+   公开源码或发布包。
+4. **公开 APK 当前状态**：`Action5Workbench-2026-12-01-public.apk` 保留 loader、移除候选 ABL，
+   自研路线从机内 stock 派生；`verify-release.mjs` 将 loader 记为 warn（许可风险），候选 ABL
+   仍会 fail。公开前仍需补随包许可文本、发布签名与组合许可复核。
 5. **随包许可文本仍有缺口**：DMG 缺 Android Platform-Tools NOTICE 与项目自身
    GPL/CC 声明/第三方总清单；APK 缺 Kotlin stdlib 许可文本；DMG 内置的能力包二进制
    **未附对应源码**（GPL 义务）。见 §6 P0 清单。
@@ -86,7 +88,7 @@
 | JUnit | 4.13.2 | JVM 单元测试 | EPL-1.0 | 不打包（`testImplementation`） | 无需随包 |
 | Gson | 2.11.0 | JVM 测试解析合约/HTTP | Apache-2.0 | 不打包（`testImplementation`） | 无需随包 |
 | 构建工具 | AGP 8.13.2 / Gradle 8.13 / Kotlin 2.2.21 / JDK 21 / build-tools 35.0.0 | 构建期 | Apache-2.0 等 | 不打包 | 保持 |
-| EDL 本地材料 | loader/候选 ABL | CP3/CP4 PoC | **专有/实验材料，不可再分发** | `assets/edl/NOTICE-cp4.txt` 已声明 | **P0**：公开构建移除或改用户导入，见 §3 |
+| EDL 本地材料 | Firehose loader | CP3/CP4 PoC | Qualcomm 签名材料；按用户决定本地打包，再分发许可风险由发布方承担 | `assets/edl/NOTICE-cp4.txt` 已声明；公开 APK 保留 loader | 候选 ABL 已改为机内派生，不再打包；发布页注明许可风险 |
 
 ### 2.3 相机侧能力包（DMG 内置归档；不在 APK 内）
 
@@ -164,7 +166,7 @@ Python/Node 宿主解释器（开发机）、`edl_env` 内第三方 Python 包�
 
 | # | 问题 | 证据 | 建议动作 |
 | --- | --- | --- | --- |
-| P0-1 | 本地 CP4/CP5 APK 内嵌 Qualcomm loader + 候选 ABL | `unzip -l` 命中 `assets/edl/RedMagicCommon_8Gen2_devprg`、`assets/edl/self-built-abl-2026-11-30.img`；`verify-release.mjs` 报告 fail | 公开构建移除或改用户导入；CP6 只在“无材料 APK”上宣布发布 |
+| P0-1 | Qualcomm loader 随 APK 分发的许可风险（用户已决定本地打包） | 公开 APK 仍含 `assets/edl/RedMagicCommon_8Gen2_devprg`；`verify-release.mjs` 记为 `apk.bundled_loader` warn | 保留 loader 但 NOTICE/发布页明确 Qualcomm 材料与风险；候选 ABL 已移除并改为机内派生；如法务要求再改用户导入 |
 | P0-2 | DMG/APK 缺项目自身许可文本与 `NOTICE`/`THIRD_PARTY` | DMG 内未找到根 `LICENSE`/`NOTICE`；APK 无 META-INF 许可 | v2/v3 脚本把 `LICENSE`、`LICENSES/`、`NOTICE.md`、`THIRD_PARTY.md`、本清单打进 DMG/App 资源、APK `assets/licenses/` |
 | P0-3 | DMG 缺 adb Platform-Tools NOTICE；APK 缺 Kotlin stdlib 许可 | 运行时目录仅 adb/fastboot 二进制；APK 无 Kotlin 许可文本 | 补 `third_party/portable/ANDROID-PLATFORM-TOOLS-NOTICE.txt`；APK 附 Kotlin `LICENSE`（Apache-2.0） |
 | P0-4 | DMG 内置四包二进制但未附源码/包内许可文本 | DMG 仅含 `dist/workbench-acceptance/*.tar.gz`；归档内无 LICENSE | 公开发布同时提供源码归档（仓库 + `REPRODUCE.md`），包内/随包补许可全文 |
@@ -189,7 +191,7 @@ Python/Node 宿主解释器（开发机）、`edl_env` 内第三方 Python 包�
 | U2 | Android 发布签名 | 继续 debug（仅内部）/ 新建 release keystore（正式公开） | 公开前新建 release keystore，用户离线保管 |
 | U3 | macOS 发布签名 | 继续 ad-hoc（技术预览）/ Apple Developer ID + notarization | 公开前至少完成 Developer ID + 公证；否则下载页必须写清“右键打开” |
 | U4 | 内置能力包与签名 | 随 DMG 内置（需同时给源码）/ 改为单独下载 / 保持本地 review 通道 | 随 DMG 内置 + 同页提供源码归档；release/review 密钥分开 |
-| U5 | APK 的 loader/ABL 处理 | 完全移除 / 用户自备文件导入（需文件选择+SHA 校验） | **移除**，需要时再做导入（避免误发布） |
+| U5 | APK 的 loader/ABL 处理 | loader 本地打包 + ABL 机内派生 / 完全移除 | **loader 本地打包 + ABL 机内派生**（用户已决定；loader 许可风险由发布方承担） |
 | U6 | 公开范围 | 仅源码（不含 DMG/APK）/ 源码 + DMG/APK 技术预览 / 完整公开 | 先源码 + 明确标注的技术预览，签名/许可齐备后再正式发布 |
 
 ---
@@ -204,6 +206,6 @@ node workbench/verify-release.mjs --emit-manifest dist/release-notes/2026-12-02/
 node workbench/verify-release.mjs --check-manifest dist/release-notes/2026-12-02/release-manifest.json
 ```
 
-- 脚本会对“APK 夹带 loader/ABL”“双平台 web hash 不一致”“DMG 合约漂移”“签名缺失”等直接 fail；
+- 脚本会对“APK 夹带候选 ABL/镜像”“双平台 web hash 不一致”“DMG 合约漂移”“签名缺失”等直接 fail；loader 记为可审计 warn；
   对“Android Debug 签名”“macOS ad-hoc 未公证”等已知限制给 warn，`--strict` 时也视为失败。
 - 本清单的 P0 项修完后，公开构建应达到 `fail=0`；warn 剩余项应在发布说明中逐条标注。
