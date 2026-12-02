@@ -13,6 +13,8 @@
 
 B 站视频工具调研：[BILIBILI_VIDEO_RESEARCH_2026-12-02.md](BILIBILI_VIDEO_RESEARCH_2026-12-02.md)。
 
+macOS 同类问题审计：[MACOS_AUDIT_0.4.1_2026-12-02.md](MACOS_AUDIT_0.4.1_2026-12-02.md)。
+
 ## 历史文档
 
 `RELEASE_NOTES_2026-12-02.md`、CP0–CP6 说明和 target/SD 文档保留为历史记录，不再代表当前发布状态。

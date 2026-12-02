@@ -131,6 +131,7 @@ if (values.public && !signedDefaults) console.warn("Public preview is using unsi
 
 const token = randomBytes(24).toString("hex");
 const scripts = join(root, "workbench");
+await bootstrapBundledOptional();
 const assets = new Map(await Promise.all([
   ["/", "index.html", "text/html"],
   ["/app.js", "app.js", "text/javascript"],
@@ -386,6 +387,63 @@ async function applyPlan(values) {
     }
   }
   return bridge("apply", values);
+}
+
+function versionParts(value) {
+  return String(value || "0").split(".").map(part => Number.parseInt(part, 10) || 0);
+}
+function compareVersions(left, right) {
+  const a = versionParts(left), b = versionParts(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] || 0) - (b[index] || 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+/**
+ * Make the optional packages shipped inside the DMG directly usable without
+ * the old "import bundled" detour. The APK has the same behavior in
+ * PackageService.available(); macOS keeps the package lifecycle in Python, so
+ * bootstrap the signed bundle into the local imports directory when it is
+ * newer than what the user already has.
+ */
+async function bootstrapBundledOptional() {
+  // Fixture acceptance deliberately starts with an empty import set; real
+  // camera sessions get the DMG-shipped optional packages directly.
+  if (targetTest || values.fixture) return;
+  const directory = join(bundles, "optional");
+  let names = [];
+  try { names = await readdir(directory); } catch { return; }
+  for (const id of ["photo-enhance", "devtools-ui"]) {
+    const prefix = `a5-${id}-`;
+    const candidates = names
+      .filter(name => name.startsWith(prefix) && name.endsWith(".tar.gz"))
+      .sort();
+    if (!candidates.length) continue;
+    const name = candidates.at(-1);
+    const match = name.match(new RegExp(`^a5-${id}-([0-9.]+)-`));
+    if (!match) continue;
+    const bundledVersion = match[1];
+    let importedVersion = "0.0.0";
+    try {
+      importedVersion = JSON.parse(await readFile(join(imports, `${id}.json`), "utf8")).version || "0.0.0";
+    } catch { /* not imported yet */ }
+    if (compareVersions(bundledVersion, importedVersion) <= 0) continue;
+    const file = join(directory, name);
+    const [contents, signature] = await Promise.all([readFile(file), readFile(file + ".sig")]);
+    if (!keys.some(key => verify(null, contents, key, signature))) {
+      console.warn(`Not bootstrapping ${id}: bundled signature is not trusted`);
+      continue;
+    }
+    const sha256 = createHash("sha256").update(contents).digest("hex");
+    try {
+      await bridge("import", { file, sha256, signature: signature.toString("base64") });
+      console.error(`Bootstrapped bundled optional package ${id} ${bundledVersion}`);
+    } catch (error) {
+      console.warn(`Could not bootstrap ${id}: ${error.message}`);
+    }
+  }
 }
 
 let authority, writing = false;
