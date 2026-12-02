@@ -112,6 +112,7 @@ Workbench 支持安装、卸载、回退和恢复；能力包出问题可以回�
 ## 下载与源码
 
 - Release：https://github.com/morningcraft/action5_enhance/releases
+- 当前版本：**0.4.0**（2026-12-01）
 - 源码：https://github.com/morningcraft/action5_enhance
 - 许可证：代码 GPL-3.0-or-later；文档 CC BY-SA 4.0
 

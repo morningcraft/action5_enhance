@@ -130,6 +130,7 @@ See [BUILDING.md](BUILDING.md) and [SUPPORT.md](SUPPORT.md) for details.
 ## Download and source
 
 - Releases: https://github.com/morningcraft/action5_enhance/releases
+- Current version: **0.4.0** (2026-12-01)
 - Source: https://github.com/morningcraft/action5_enhance
 - License: code GPL-3.0-or-later; documentation CC BY-SA 4.0
 
