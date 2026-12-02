@@ -694,28 +694,48 @@ dialog[open] { animation: dialog-in 180ms var(--ease-out); }
 /* 2026-12-01 interaction refactor: two modes, status-first, details on demand */
 .mode-tabs {
   display: inline-flex;
-  gap: 3px;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 22px;
-  padding: 4px;
-  border: 1px solid var(--line);
+  padding: 5px 6px;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface) 74%, var(--canvas));
+}
+.mode-tabs-label {
+  padding: 0 6px 0 4px;
+  color: var(--faint);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
 }
 .mode-tabs button {
   min-height: 38px;
   padding: 7px 16px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: transparent;
+  background: var(--surface-2);
   box-shadow: none;
-  color: var(--muted);
+  color: var(--ink-soft);
+  font-weight: 650;
 }
 .mode-tabs button[data-active="true"] {
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
   box-shadow: var(--shadow-filter);
 }
-.mode-tabs button:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
+.mode-tabs button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+}
+.mode-tabs button[data-active="true"]:hover:not(:disabled) {
+  color: var(--surface);
+  background: var(--ink);
+  border-color: var(--ink);
+}
 .prepare-status-card {
   display: grid;
   gap: 12px;
@@ -1123,15 +1143,16 @@ body[data-mode="extensions"] .mode-tabs { margin-top: 0; }
 
 @media (max-width: 560px) {
   .topbar { position: sticky; }
+  .mode-tabs { width: 100%; overflow: visible; }
+  .mode-tabs-label { padding-left: 2px; letter-spacing: 0.06em; }
+  .mode-tabs button { flex: 1 1 0; padding-inline: 10px; }
   .status-readout { gap: 4px; }
   .sticky-summary { font-size: 0.82rem; }
   .hero { padding: 18px 0 10px; }
   .hero h1 { font-size: 1.55rem; }
   .hero-lede { font-size: 0.86rem; }
   .flow { display: none; }
-  .mode-tabs { overflow-x: auto; scrollbar-width: none; }
-  .mode-tabs::-webkit-scrollbar { display: none; }
-  .mode-tabs button { flex: none; }
+  .mode-tabs { overflow: visible; }
   .dashboard { grid-template-columns: minmax(0, 1fr); }
   .dashboard-side { order: 2; }
   .panel { border-radius: 12px; }

@@ -497,11 +497,23 @@ async function refreshUsbState() {
     if (generation !== usbPollGeneration || snapshot !== prepare) return;
     if (prepare) {
       const previous = prepare.usb_state || {};
+      const nextState = result.usb_state?.state || "";
+      const changed = Boolean(nextState && nextState !== previous.state);
       prepare.usb_state = result.usb_state || result;
       // The lightweight USB poll must not erase the authoritative 9008 target
       // serial supplied by /prepare. Keep it until a new value replaces it.
       if (!prepare.usb_state.target_serial && previous.target_serial) {
         prepare.usb_state.target_serial = previous.target_serial;
+      }
+      if (changed) {
+        // /prepare/usb-state is intentionally a small poll. A Root ADB
+        // transition also changes state.phase, prepare.adb and the package
+        // catalog, so refresh the full preparation/state instead of leaving
+        // the extension gate on a stale "not rooted" snapshot.
+        try { await refresh(); } catch { state = undefined; }
+        await refreshPrepare(false);
+        render();
+        return;
       }
     }
     renderPrepare();
@@ -517,11 +529,11 @@ async function verifyBootWithUsbPolling() {
   finally { stopUsbPolling(); }
 }
 
-async function refreshPrepare() {
+async function refreshPrepare(pollUsb = true) {
   try { prepare = await request("prepare"); }
   catch (error) { prepare = { error: error.message }; }
   renderPrepare();
-  if (!prepare.error) await refreshUsbState();
+  if (pollUsb && !prepare.error) await refreshUsbState();
 }
 
 async function prepareOperation(action, values, notice) {
@@ -905,7 +917,10 @@ $("diagnostics").addEventListener("click", () => {
   void (async () => {
     try {
       const result = await post("diagnostics", report);
-      message("诊断文件已保存" + (result.path ? "：" + result.path : result.name ? "：" + result.name : "") + "。");
+      const folder = String(result.path || "").replace(/[\\/][^\\/]+$/, "");
+      message(folder ? `诊断文件已保存到 ${folder}。` : "诊断文件已保存。");
+      const node = $("message");
+      if (node && result.path) node.title = result.path;
     } catch (error) {
       message(friendlyError(error), true);
     }
