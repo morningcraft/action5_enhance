@@ -1178,3 +1178,18 @@ body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }
   border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
   background: color-mix(in srgb, var(--danger) 6%, var(--surface));
 }
+
+.post-write-guide {
+  margin: 12px 24px 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ok) 8%, var(--surface));
+  color: var(--ink);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.post-write-guide strong { display: block; margin-bottom: 6px; }
+.post-write-guide ol { margin: 0; padding-left: 1.25em; }
+.post-write-guide li + li { margin-top: 3px; }
+.post-write-guide .post-write-hint { margin: 8px 0 0; color: var(--muted); font-size: 0.78rem; }

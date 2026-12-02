@@ -340,3 +340,10 @@ rm -f release/ABL_SELF_DERIVE_PC_2026-12-02.md
   `action5/work/2026-11-30_abl_reverse/tools/{abl_common.py,abl_patch.py}` 与
   `specs/cand_c_w22_minimal.json`、`out/candidates/cand_c_w22_minimal.meta.json`
 - Android 端记录：[ABL_SELF_DERIVE_2026-12-02.md](ABL_SELF_DERIVE_2026-12-02.md)
+
+
+---
+
+## Android 真机回执（供 PC 对照）
+
+2026-12-02 11:32，Android 端在实验机 `0799FF23` 上用本机 stock 备份（`c7e1…`）现场派生 `0c1f0f68…`，写两槽并回读；reset 后 Root 验收通过（uid=0、cmdline 符合、三个服务 active）。这证明同一套派生语义（payload `70d126…`、两条补丁、FV/FFS/PH2）在该固件上可被 XBL 接受。PC 端真机写入仍待相机接 Mac 深刷线后执行；Python 派生与本机 fixture 已离线通过。

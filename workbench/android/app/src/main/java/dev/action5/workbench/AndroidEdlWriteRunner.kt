@@ -129,6 +129,7 @@ class AndroidEdlWriteRunner(
             WRITE_DIRECTORY,
         )
         val reconnector = FirehoseReconnector(manager, device, opened)
+        StockBackupFallback.load(context, usbSerial)
         val session = EdlWriteSession(
             loader = loader,
             transport = opened.transport,

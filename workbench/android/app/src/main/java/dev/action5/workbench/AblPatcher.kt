@@ -71,7 +71,15 @@ fun interface AblDeriver {
     fun derive(backupSlots: Map<String, ByteArray>): AblPatcher.Derivation
 
     companion object {
-        val DEFAULT: AblDeriver = AblDeriver { slots -> AblPatcher.deriveFromBootSlots(slots) }
+        val DEFAULT: AblDeriver = AblDeriver { slots ->
+            try {
+                AblPatcher.deriveFromBootSlots(slots)
+            } catch (error: EdlException) {
+                if (error.code != EdlException.CODE_STOCK_MISMATCH) throw error
+                val backup = StockBackupFallback.take() ?: throw error
+                AblPatcher.derive(backup.bytes, backup.slot)
+            }
+        }
     }
 }
 

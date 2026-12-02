@@ -478,3 +478,15 @@ cd workbench/android && ./build.sh          # 重新构建 CP4 版本（需候�
 - 参考解析/重建实现（离线对照，未在 Android 中调用）：
   `action5/work/2026-11-30_abl_reverse/tools/abl_common.py`、`abl_patch.py`
 - stock fixture：`dist/android/cp3-edl-read-20261201-172430/abl_a.bin`（1 MiB，`c7e1b5c3…`）
+
+---
+
+## 真机验收回执（2026-12-02 11:32–11:45，实验机 0799FF23）
+
+- 前置：两槽均为旧候选 `b5c0cebac4b685184f04387e462776d74bdabcc37e5d4793cf1f3ff1f1280734`；本机 `abl_a`/`abl_b` 不是 stock。
+- App 使用设备自己历史的 EDL 只读备份 `edl-read-20261201-172430/abl_a.bin`（stock `c7e1b5c3…`）作为派生输入；这是**本机数据**，不是 APK 资产，也不是用户准备的文件。
+- 写入会话 `edl-write-20261202-033227`：`source_slot=abl_a`、source `c7e1…`、payload `70d12636…`、derived `0c1f0f68d49755fc75315bf319af424dfa1875c7de4cd1a367e43d3154b11125`、LZMA 157,474 B；两槽写后回读均等于 derived，reset 已发送。
+- 启动后 Root ADB 验收：`root=true`、`uid=0(root)`、`cmdline_ok=true`、`dji_system/dji_camera3/adbd` 均 active、boot_id `cf74d0ac-…`。
+- 结论：**本机 XBL 接受 Android/Kotlin + XZ 现场派生的 ABL**，PH2 ECDSA 未重签没有阻止启动；仅对本实验机/本固件成立，不外推。
+- 线材坑：相机 reset 后若普通线只枚举 USB 2（`max_packet_size=512`），App 的 `setInterface`/control transfer 会失败；换 USB 3 全功能线（`max_packet_size=1024`）后 Root 验收立即通过。页面已增加“拔深刷线 → 换普通 USB 3 数据线 → 唤醒/等待 → 验 Root”的步骤引导；验证失败提示换线。
+- 真机操作没有写 userdata/devinfo（D1 已解锁，devinfo 前后 SHA 均 `68a2e0f4…`）；stock 备份仍保留在手机 App 的 `edl-backups/`。

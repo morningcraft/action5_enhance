@@ -544,9 +544,10 @@ async function prepareOperation(action, values, notice) {
       const boot = result.boot_verification || {};
       message(boot.status === "ok" ? "启动验证通过。" : boot.status === "repaired" ? "原厂启动已修复并通过验证。" : boot.message || "启动尚未验证，请查看设备准备状态。", !result.complete);
     } else if (action === "unlock" || action === "restore") {
+      if (action === "unlock" && result.ok === true) showPostWriteGuide("pc");
       if (result.ok === true && result.warning) {
         message(`写入已完成，但后续状态整理出现警告：${result.warning}${result.session ? `（会话：${result.session}）` : ""}。请继续启动验证或检查当前状态。`, true);
-      } else message("写入已校验，正在继续确认启动状态。");
+      } else message(action === "unlock" ? "写入已校验；请按页面步骤换普通数据线、唤醒相机，再验证启动。" : "恢复已校验，正在继续确认启动状态。");
     }
     else if (action === "identify") message("已核对相机身份，进入 9008 后可继续准备。");
     else if (action === "route") message(`准备路线已切换为${prepare?.route?.label || "所选路线"}。`);
@@ -1130,6 +1131,7 @@ $("prepare-identify").addEventListener("click", () => {
   void prepareOperation("identify", {}, "正在读取普通 USB 相机身份…");
 });
 $("prepare-unlock").addEventListener("click", () => {
+  hidePostWriteGuide();
   const serial = prepare?.state?.serial || prepare?.inventory?.edl?.[0]?.serial;
   if (!serial) { message("没有检测到唯一的 9008 相机，请重新连接深刷线。", true); return; }
   const include_userdata = $("prepare-include-userdata").checked;
@@ -1241,8 +1243,45 @@ $("adb-verify-run").addEventListener("click", () => {
     }
   })();
 });
+function showPostWriteGuide(mode) {
+  const section = $("post-write-guide");
+  if (!section) return;
+  const title = $("post-write-title");
+  const steps = $("post-write-steps");
+  const hint = $("post-write-hint");
+  const content = mode === "android"
+    ? [
+        "拔掉深刷线 / 9008 工程线（它会继续把相机保持在 9008）。",
+        "换普通 USB-C 数据线接回手机；优先 USB 3.0/全功能数据线，细充电线可能只枚举 USB 2 导致 Root ADB 验证失败。",
+        "让相机开机，等待 30–60 秒；App 出现“Root ADB 已连接”后再点“验证 Root 状态”。",
+        "若页面仍显示 9008，拔掉数据线后按相机电源键重启，再重新连接。",
+      ]
+    : [
+        "拔掉深刷线 / 9008 工程线。",
+        "换普通 USB-C 数据线接回电脑；优先 USB 3.0/全功能线。",
+        "按相机电源键唤醒并等待启动，页面显示 Root ADB 后点“验证启动状态”。",
+        "若仍停在 9008 或未识别，重新插拔数据线后再次刷新；不要重复执行解锁写入。",
+      ];
+  if (title) title.textContent = mode === "android" ? "9008 写入完成：下一步换线验 Root" : "9008 写入完成：下一步换线验启动";
+  if (steps) {
+    steps.replaceChildren(...content.map((text) => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    }));
+  }
+  if (hint) hint.textContent = "写入已经回读校验；换线、唤醒和重启都不会重复写入分区。";
+  section.hidden = false;
+}
+
+function hidePostWriteGuide() {
+  const section = $("post-write-guide");
+  if (section) section.hidden = true;
+}
+
 $("edl-write-run").addEventListener("click", () => {
   if (busy) return;
+  hidePostWriteGuide();
   const product = prepare?.inventory?.usb?.find(item => /SN:/.test(item.product || ""))?.product || "";
   const serial = product.match(/SN:([0-9A-Fa-f]{8})/)?.[1]?.toUpperCase() || "";
   if (!window.confirm(`写入解锁会把候选 ABL 写入相机、把 devinfo 改为解锁标志。\n目标：${serial || "当前 9008 相机"}\n会先备份，每次写入后回读校验，失败自动回滚；userdata 不写。是否继续？`)) return;
@@ -1269,8 +1308,9 @@ $("edl-write-run").addEventListener("click", () => {
       lines.push(result.reset === true ? "已请求退出 9008；相机重启后请等待启动。" : "未请求 reset；请按提示处理。");
       const box = $("edl-write-result");
       if (box) { box.hidden = false; box.textContent = lines.join("\n"); }
-      finishOperation("写入完成", result.reset === true ? "已回读校验；相机正在重启。" : "已回读校验；请按提示处理。", "ok");
-      message("写入完成并已回读校验；userdata 未写。");
+      showPostWriteGuide("android");
+      finishOperation("写入完成", result.reset === true ? "已回读校验；请按页面步骤换普通数据线并验 Root。" : "已回读校验；请按提示处理。", "ok");
+      message("写入完成并已回读校验；userdata 未写。下一步：拔深刷线、换普通数据线、验证 Root。");
       await refreshPrepare().catch(() => {});
     } catch (error) {
       finishOperation("写入失败", friendlyError(error), "error");

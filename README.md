@@ -10,7 +10,7 @@
 | 平台 | 产物 | 支持范围 | 签名状态 |
 | --- | --- | --- | --- |
 | macOS（Apple Silicon） | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | macOS 13+ / arm64（不支持 Intel） | ad-hoc，未公证；首次打开需右键「打开」 |
-| Android 手机/平板 | `dist/android/Action5Workbench-2026-12-01-public.apk` | Android 8.0+（API 26）；已在 Xiaomi 14 验证 | Android Debug（公开构建仍建议换发布签名） |
+| Android 手机/平板 | `dist/android/Action5Workbench-2026-12-01-public.apk`（本版 Android 真机自取 ABL 已通过） | Android 8.0+（API 26）；已在 Xiaomi 14 验证 | Android Debug（公开构建仍建议换发布签名） |
 
 当前状态与边界（详见 [发布说明](release/RELEASE_NOTES_2026-12-02.md) 与
 [开源许可清单](release/OPEN_SOURCE_LICENSE_INVENTORY_2026-12-02.md)）：

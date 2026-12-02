@@ -157,6 +157,13 @@ class AndroidAdbLink(
         val connection = manager.openDevice(device) ?: return null
         val candidates = ArrayList<UsbInterface>(device.interfaceCount)
         for (index in 0 until device.interfaceCount) candidates.add(device.getInterface(index))
+        // Some USB 2 re-enumerations leave the host configuration unselected
+        // even though the device descriptor is readable; select configuration 1
+        // explicitly before claiming the ADB interface.
+        val configured = runCatching {
+            connection.controlTransfer(0x00, 0x09, 1, 0, null, 0, 200)
+        }.getOrDefault(-1)
+        Log.i(AndroidAdbRunner.TAG, "ADB: SET_CONFIGURATION(1) => $configured")
         for (usbInterface in candidates) {
             if (usbInterface.interfaceClass != AdbConstants.ADB_INTERFACE_CLASS ||
                 usbInterface.interfaceSubclass != AdbConstants.ADB_INTERFACE_SUBCLASS ||
