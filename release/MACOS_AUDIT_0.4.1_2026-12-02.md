@@ -35,18 +35,26 @@ local-server.mjs 默认 label 还是 1.1.0-rc.1
 
 ## 本轮已做
 
-- `package_bridge` 同源问题：`local-server.mjs` 启动时自动导入 DMG 内 `optional` 的签名包（仅当 DMG 版本高于已导入版本），让复选框直接可用；失败只警告，不阻塞启动。
+- `local-server.mjs` 启动时自动导入 DMG 内 `optional` 的签名包（仅当 DMG 版本高于已导入版本），让复选框直接可用；失败只警告，不阻塞启动。
+- Mac App 启动参数补上**两把公钥**：默认包清单 `workbench/release-public.pem` + 可选能力包 `workbench/capability-release-public.pem`；否则可选包签名永远不通过。
 - 0.4.3 photo-enhance 包已放入 `dist/workbench-acceptance/optional`。
-- 共享 web 修复已在工作树；重建 DMG 后才会进入 App。
+- 共享 web 修复已进入测试 DMG。
+
+实测（源码 local-server，真机 ADB）：
+
+```text
+Bootstrapped bundled optional package photo-enhance 0.4.3
+Bootstrapped bundled optional package devtools-ui 0.4.0
+/tmp/a5-mac-imports/photo-enhance.json version=0.4.3 sha256=23f4fd77...
+```
+
+测试 DMG：`dist/macos/Action5-Workbench-0.4.1-test-2026-12-02-macOS.dmg`，SHA-256 `569a7f37…`；macOS smoke PASS。
 
 ## 仍需做
 
-1. 用当前源码重建 DMG（包含 0.4.3 + 新 web）。
-2. macOS 真机验证：
-   - 首次打开、Gatekeeper；
-   - 扩展包直接勾选/安装；
-   - 9008 写入 serial；
-   - 安装后状态刷新。
+1. 用测试 DMG 在 Mac 真机走一遍：首次打开、扩展包直接勾选/安装、安装后状态刷新。
+2. macOS 9008 写入 serial 仍需真机（源码共享修复已覆盖，但 Mac Python prep 路径未在本轮实测）。
+3. 当前 DMG 是测试版 ad-hoc 签名，不能当公开发布件。
 3. 决定 macOS 签名/公证策略。
 
 ## 在线能力包目录建议
