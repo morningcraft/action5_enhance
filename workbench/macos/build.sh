@@ -310,6 +310,9 @@ assemble_resources() {
   for required in \
     "workbench/local-server.mjs" "contract.json" "dist/web-dist/index.html" \
     "dist/web-dist/manifest.json" "dist/workbench-acceptance/build.json" \
+    "dist/workbench-acceptance/build.json.sig" \
+    "dist/workbench-acceptance/a5-foundation-0.4.2-ac204-b4deabe-5.15.123-ab602.tar.gz.sig" \
+    "dist/workbench-acceptance/a5CLI-0.4.0-ac204-b4deabe-5.15.123-ab602.tar.gz.sig" \
     "runtime/node/bin/node" "runtime/python/bin/python3" "runtime/platform-tools/adb" \
     "tools/lifecycle.py" "foundation/prep/bridge.py"; do
     [[ -e "$RES/$required" ]] || die "App 资源缺少 $required"
@@ -369,6 +372,28 @@ build_dmg() {
   ditto "$APP" "$stage/$APP_NAME.app"
   ln -s /Applications "$stage/Applications"
   cp "$REPO/workbench/macos/开始使用.md" "$stage/开始使用.md"
+  # Optional capability packages are kept outside the .app so they are visible
+  # in Finder/DMG and can be selected directly by the import panel.
+  mkdir -p "$stage/能力包/optional"
+  cp "$REPO/dist/workbench-acceptance/optional/"*.tar.gz \
+     "$REPO/dist/workbench-acceptance/optional/"*.sig \
+     "$REPO/dist/workbench-acceptance/optional/release-public.pem" \
+     "$REPO/dist/workbench-acceptance/optional/review-public.pem" \
+     "$stage/能力包/optional/"
+  cat > "$stage/能力包/README.md" <<'PKGREADME'
+# 能力包（可选）
+
+默认能力包（Foundation / a5CLI）随 App 自动安装，不需要在这里选择。
+
+可选的「照片强化」「工程界面」在这里：
+
+1. 先在 App 里进入「导入可选能力」。
+2. 点「能力包」选择 `optional/a5-photo-enhance-*.tar.gz` 或 `optional/a5-devtools-ui-*.tar.gz`。
+3. 点「签名」选择同名 `.sig` 文件。
+4. 点「验证并导入」，回到左侧勾选后安装。
+
+App 会同时校验包内容、签名和随包公钥 `release-public.pem`。
+PKGREADME
   rm -f "$DMG"
   hdiutil create -volname "$APP_NAME" -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$DMG" \
     >>"$OUT/build.log" 2>&1 || die "hdiutil 创建 DMG 失败"
@@ -399,6 +424,7 @@ verify_dmg_contents() {
   [[ -d "$mountpoint/$APP_NAME.app" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 App"; }
   [[ -L "$mountpoint/Applications" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 Applications 链接"; }
   [[ -f "$mountpoint/开始使用.md" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 开始使用.md"; }
+  [[ -d "$mountpoint/能力包/optional" ]] || { hdiutil detach "$mountpoint" >>"$OUT/build.log" 2>&1; die "DMG 内缺少 能力包/optional"; }
   if find "$mountpoint" \( -name '*.img' -o -name '*.bin' -o -name '*.elf' -o -name '*.mbn' \
       -o -name 'abl-*.img' -o -name 'abl*.bin' -o -name 'abl-factory*' \
       -o -name 'self-built-abl*' -o -name 'devinfo*' -o -name 'userdata*' \) -print -quit | grep -q .; then

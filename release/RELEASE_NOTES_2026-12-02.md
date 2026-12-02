@@ -227,7 +227,7 @@ Android 包生命周期已真机通过（安装 foundation/a5CLI、可选包安�
 
 | 平台 | 文件 | 字节数 | SHA-256 | 内置 web_dist_sha256 |
 |---|---|---:|---|---|
-| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 106,750,673 | `b3b5aab228cd984e5facdfe2739978c960976d0e4121cd4c33171fe65a49d78c` | `f66783bf45e8c3757d15e654817c94d803de524eda6b9f4b6f66df385523fecb` |
+| macOS | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | 106,543,990 | `0954e874b12f5d11b8c2eb138a9f0c186b189081ea3d5b06be5385dc6985a3a6` | `f66783bf45e8c3757d15e654817c94d803de524eda6b9f4b6f66df385523fecb` |
 | Android | `dist/android/Action5Workbench-2026-12-01-public.apk` | 3,403,459 | `a3b90b8b9b101ab8fb9b6ba8683471b8dd21dc871c3ed5f543a9dc4f371dbe91` | 同上 |
 
 - `workbench/verify-release.mjs`：**pass=20 / warn=4 / fail=0**（warn：Android debug、APK 内置 loader、macOS ad-hoc/未公证）。

@@ -13,7 +13,7 @@
 
 - macOS DMG：`action5_enhance/Action5-Workbench-2026-12-01-macOS.dmg`
   - 实际文件：`action5_enhance/dist/macos/Action5-Workbench-2026-12-01-macOS.dmg`
-  - SHA-256 `b3b5aab228cd984e5facdfe2739978c960976d0e4121cd4c33171fe65a49d78c`
+  - SHA-256 `0954e874b12f5d11b8c2eb138a9f0c186b189081ea3d5b06be5385dc6985a3a6`
 - Android APK：`action5_enhance/Action5Workbench-2026-12-01.apk`
   - 实际文件：`action5_enhance/dist/android/Action5Workbench-2026-12-01-public.apk`
   - SHA-256 `a3b90b8b9b101ab8fb9b6ba8683471b8dd21dc871c3ed5f543a9dc4f371dbe91`

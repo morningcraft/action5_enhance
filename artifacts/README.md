@@ -6,7 +6,7 @@
 
 - macOS DMG：`Action5-Workbench-2026-12-01-macOS.dmg`
   - `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg`
-  - SHA-256 `b3b5aab228cd984e5facdfe2739978c960976d0e4121cd4c33171fe65a49d78c`
+  - SHA-256 `0954e874b12f5d11b8c2eb138a9f0c186b189081ea3d5b06be5385dc6985a3a6`
   - 内置 Python `edlclient 3.62` / `colorama 0.4.6`，无需外装 Python 依赖
 - Android APK：`Action5Workbench-2026-12-01-public.apk`
   - `dist/android/Action5Workbench-2026-12-01-public.apk`
