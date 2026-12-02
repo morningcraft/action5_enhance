@@ -19,7 +19,7 @@
 ```text
 https://packages.morningcraft.cc/action5/v1/catalog.json
 https://packages.morningcraft.cc/action5/v1/catalog.json.sig
-https://packages.morningcraft.cc/action5/v1/packages/a5-photo-enhance-0.4.3-....tar.gz
+https://packages.morningcraft.cc/action5/v1/packages/a5-photo-enhance-0.4.4-....tar.gz
 https://packages.morningcraft.cc/action5/v1/packages/....tar.gz.sig
 ```
 
@@ -35,10 +35,10 @@ https://packages.morningcraft.cc/action5/v1/packages/....tar.gz.sig
   "packages": [
     {
       "id": "photo-enhance",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "requires": {"foundation": ">=0.4.1,<0.5.0"},
-      "url": "packages/a5-photo-enhance-0.4.3-....tar.gz",
-      "sha256": "23f4fd77...",
+      "url": "packages/a5-photo-enhance-0.4.4-....tar.gz",
+      "sha256": "94de0113...",
       "signature": "packages/....tar.gz.sig",
       "size": 200299,
       "notes": "LUT 菜单空 last-style 默认开启修复"

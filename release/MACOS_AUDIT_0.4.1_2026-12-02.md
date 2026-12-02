@@ -6,7 +6,7 @@
 
 | 问题 | Android 状态 | macOS 状态 | 处理 |
 |---|---|---|---|
-| 照片 LUT 默认 Off | APK 带 0.4.1；0.4.2 修复不彻底；0.4.3 已真机通过 | DMG 内仍带 **photo-enhance 0.4.1** | 已准备 0.4.3 包，DMG 需重建 |
+| 照片 LUT 默认 Off | APK 带 0.4.1；0.4.2 修复不彻底；0.4.4 已真机通过 | DMG 内仍带 **photo-enhance 0.4.1** | 已准备 0.4.4 包，DMG 已重建 |
 | 随包能力要手动“导入”才能勾选 | 已改为直接 available | `package_bridge.available()` 仍只读 imports；同样要手动导入 | 已在 `local-server.mjs` 加启动时自动导入随包 optional |
 | 设备状态/扩展包模式切换不明显 | 已改 | DMG 内 web 还是旧版 | 重建 DMG 后生效 |
 | Root/扩展包状态不自动刷新 | 已改 | DMG 内 web 还是旧版 | 重建 DMG 后生效 |
@@ -37,18 +37,18 @@ local-server.mjs 默认 label 还是 1.1.0-rc.1
 
 - `local-server.mjs` 启动时自动导入 DMG 内 `optional` 的签名包（仅当 DMG 版本高于已导入版本），让复选框直接可用；失败只警告，不阻塞启动。
 - Mac App 启动参数补上**两把公钥**：默认包清单 `workbench/release-public.pem` + 可选能力包 `workbench/capability-release-public.pem`；否则可选包签名永远不通过。
-- 0.4.3 photo-enhance 包已放入 `dist/workbench-acceptance/optional`。
+- 0.4.4 photo-enhance 包已放入 `dist/workbench-acceptance/optional`。
 - 共享 web 修复已进入测试 DMG。
 
 实测（源码 local-server，真机 ADB）：
 
 ```text
-Bootstrapped bundled optional package photo-enhance 0.4.3
+Bootstrapped bundled optional package photo-enhance 0.4.4
 Bootstrapped bundled optional package devtools-ui 0.4.0
-/tmp/a5-mac-imports/photo-enhance.json version=0.4.3 sha256=23f4fd77...
+/tmp/a5-mac-imports/photo-enhance.json version=0.4.4 sha256=94de0113...
 ```
 
-测试 DMG：`dist/macos/Action5-Workbench-0.4.1-test-2026-12-02-macOS.dmg`，SHA-256 `b897497a…`；macOS smoke PASS。
+测试 DMG：`dist/macos/Action5-Workbench-0.4.1-test-2026-12-02-macOS.dmg`，SHA-256 `2a9584c9…`；macOS smoke PASS。
 
 ## 仍需做
 
