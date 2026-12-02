@@ -495,7 +495,15 @@ async function refreshUsbState() {
   try {
     const result = await request("prepare/usb-state");
     if (generation !== usbPollGeneration || snapshot !== prepare) return;
-    if (prepare) prepare.usb_state = result.usb_state || result;
+    if (prepare) {
+      const previous = prepare.usb_state || {};
+      prepare.usb_state = result.usb_state || result;
+      // The lightweight USB poll must not erase the authoritative 9008 target
+      // serial supplied by /prepare. Keep it until a new value replaces it.
+      if (!prepare.usb_state.target_serial && previous.target_serial) {
+        prepare.usb_state.target_serial = previous.target_serial;
+      }
+    }
     renderPrepare();
   } catch { /* Read-only polling is advisory; the boot receipt remains authoritative. */ }
   finally { usbPollInFlight = false; }

@@ -246,14 +246,20 @@ class WorkbenchServer(
             "/api/capabilities" -> jsonReply(capabilitiesPayload())
             "/api/state" -> packageReply { statePayload() }
             "/api/prepare" -> jsonReply(preparePayload(usbDevices.refresh()))
-            "/api/prepare/usb-state" -> jsonReply(
-                jsonObject(
-                    linkedMapOf(
-                        "contract_version" to WorkbenchContract.VERSION,
-                        "usb_state" to usbStatePayload(usbDevices.refresh().status, null),
+            "/api/prepare/usb-state" -> {
+                val snapshot = usbDevices.refresh()
+                jsonReply(
+                    jsonObject(
+                        linkedMapOf(
+                            "contract_version" to WorkbenchContract.VERSION,
+                            "usb_state" to usbStatePayload(
+                                snapshot.status,
+                                writeTargetSerial(snapshot),
+                            ),
+                        ),
                     ),
-                ),
-            )
+                )
+            }
             "/api/edl/read" -> edlReadReply(request)
             "/api/edl/write" -> edlWriteReply(request)
             "/api/adb/verify" -> adbVerifyReply(request)
