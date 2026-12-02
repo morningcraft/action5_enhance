@@ -1,0 +1,10 @@
+{
+  "id": "sdk-example-geometry",
+  "version": "0.1.0",
+  "kind": "native-capability",
+  "api": "a5-capability-sdk/v1",
+  "abi": 1,
+  "slots": ["photo-geometry"],
+  "library": "liba5_cap_example.so",
+  "entry": "src/example_slot.c"
+}

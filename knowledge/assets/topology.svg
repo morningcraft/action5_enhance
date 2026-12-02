@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1110" height="452" viewBox="0 0 1110 452" role="img" aria-labelledby="title desc">
+<title id="title">Action 5 Pro 包与运行路径</title><desc id="desc">Workbench 事务连接 Foundation，照片、工程与命令行能力独立。a5ext 使用独立工具目录。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path fill="#426071" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+<rect width="1110" height="452" fill="#f2f5f6"/>
+<g font-family="system-ui, PingFang SC, sans-serif">
+<text x="30" y="45" fill="#1d2b33" font-size="29" font-weight="700">Action 5 Pro 运行与开发</text>
+<text x="30" y="76" fill="#435861" font-size="15" font-weight="400">受支持 profile · 已具备 Root ADB · 协议 2</text>
+<rect x="32" y="123" width="220" height="76" rx="12" fill="#fdfefe" stroke="#bbcdd4"/>
+<text x="50" y="153" fill="#1d2b33" font-size="20" font-weight="650">Workbench</text>
+<text x="50" y="178" fill="#435861" font-size="14" font-weight="400">签名、依赖和持久事务</text>
+<rect x="315" y="123" width="234" height="76" rx="12" fill="#d9eaf1" stroke="#bbcdd4"/>
+<text x="333" y="153" fill="#1d2b33" font-size="20" font-weight="650">Foundation  0.4.2</text>
+<text x="333" y="178" fill="#435861" font-size="14" font-weight="400">启动校验、服务与共用 GUI</text>
+<rect x="650" y="104" width="295" height="76" rx="12" fill="#fdfefe" stroke="#bbcdd4"/>
+<text x="668" y="134" fill="#1d2b33" font-size="20" font-weight="650">photo-enhance  0.4.1</text>
+<text x="668" y="159" fill="#435861" font-size="14" font-weight="400">照片 LUT、预览、2x、裁切与 RAW</text>
+<rect x="650" y="201" width="295" height="76" rx="12" fill="#fdfefe" stroke="#bbcdd4"/>
+<text x="668" y="231" fill="#1d2b33" font-size="20" font-weight="650">devtools-ui  0.4.0</text>
+<text x="668" y="256" fill="#435861" font-size="14" font-weight="400">双屏 FactoryMode 与调试页</text>
+<rect x="650" y="298" width="295" height="76" rx="12" fill="#fdfefe" stroke="#bbcdd4"/>
+<text x="668" y="328" fill="#1d2b33" font-size="20" font-weight="650">a5CLI  0.4.0</text>
+<text x="668" y="353" fill="#435861" font-size="14" font-weight="400">诊断、双屏现场和已验操作</text>
+<rect x="32" y="300" width="220" height="76" rx="12" fill="#fdfefe" stroke="#bbcdd4"/>
+<text x="50" y="330" fill="#1d2b33" font-size="20" font-weight="650">a5ext</text>
+<text x="50" y="355" fill="#435861" font-size="14" font-weight="400">用户显式调用 SDK 工具</text>
+<rect x="315" y="300" width="234" height="76" rx="12" fill="#e7f1ed" stroke="#bbcdd4"/>
+<text x="333" y="330" fill="#1d2b33" font-size="20" font-weight="650">独立工具目录</text>
+<text x="333" y="355" fill="#435861" font-size="14" font-weight="400">读取 Foundation 已发布状态</text>
+<path d="M252 161 H315" fill="none" stroke="#426071" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M597 142 H650" fill="none" stroke="#426071" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M597 239 H650" fill="none" stroke="#426071" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M597 336 H650" fill="none" stroke="#426071" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M549 161 H597 M597 142 V336" fill="none" stroke="#426071" stroke-width="2"/>
+<path d="M252 338 H315" fill="none" stroke="#426071" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M433 199 V300" fill="none" stroke="#426071" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="30" y="423" fill="#435861" font-size="15" font-weight="400">SDK 工具以文件事务安装，运行由用户明确触发。</text>
+</g></svg>

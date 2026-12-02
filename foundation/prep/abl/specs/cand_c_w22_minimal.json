@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "cand_c_w22_minimal",
+  "description": "Candidate C (minimal code patch, recommended): reproduce the runtime state of the known-good author/factory ABL by forcing w22=1 and forcing the engineering sub-branch. Two 4-byte instruction edits only. Rationale (cross-confirmed with the offline ABL static analysis): the author ABL is an OLDER official signed build whose boot-info blob limit is 0x120 vs stock 0x144; with the current XBL's blob length the author build's size check fails -> w22=1 -> mp_state=engineering + secure_debug=1. Forcing w22=1 therefore reproduces the author's exact downstream state (including the androidboot.active=00010000 digit path at 0x4a7a8), and leaves secure-debug string/flag deterministic: bics w8,w8,w22 = 0 -> Z=1 -> csel picks ' secure_debug=1'; eor w23,w8,#1 = 1. The second edit (cbz -> NOP) removes the dependency on the runtime value of [x19+0x438] (author sees 3 -> engineering) so engineering is guaranteed.",
+  "expected": {
+    "stock_abl_sha256": "c7e1b5c33a4ef860e5f8085cba5340694c93f1a56b79b25a667a5a1a296cb469",
+    "stock_abl_bytes": 1048576,
+    "stock_payload_sha256": "19e7e3c2f9ff464a3896d0747cc188d5b82171c8e8e171e12adf289d558a1f70",
+    "patched_payload_sha256": "70d1263682c7c2c3bc0792132b1375c0e4c609fb058e4e867d3544044cb940ec",
+    "patched_payload_size": 528584,
+    "reference_candidate_sha256": "b5c0cebac4b685184f04387e462776d74bdabcc37e5d4793cf1f3ff1f1280734",
+    "reference_candidate_note": "Optional debug reference only. The LZMA recompression depends on the host liblzma build, so a byte-identical 1 MiB image is not required; the patched payload SHA-256 above is the pinned contract."
+  },
+  "patches": [
+    {
+      "pe_rva": "0x4a5e4",
+      "old_hex": "3601082a",
+      "hex": "36008052",
+      "comment": "orr w22, w9, w8 -> mov w22, #1 : force the author-ABL runtime state (w22=1); b.ne production at 0x4a5ec is then not taken"
+    },
+    {
+      "pe_rva": "0x4a5f4",
+      "old_hex": "a8010034",
+      "hex": "1f2003d5",
+      "comment": "cbz w8, #0x4a628 (factory) -> NOP : always take the engineering branch regardless of [x19+0x438]"
+    }
+  ]
+}

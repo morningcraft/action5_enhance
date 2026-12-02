@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="a5-session" content="WORKBENCH_SESSION">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#111315">
+  <title>Action 5 工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="Action 5 工作台首页">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-copy"><strong>Action 5</strong><small>Workbench</small></span>
+      </a>
+      <div class="bar-meta">
+        <span class="build-label">WORKBENCH_BUILD_LABEL</span>
+      </div>
+    </div>
+    <div class="statusbar wrap">
+      <div class="status-readout">
+        <span id="connection" class="connection" role="status" aria-live="polite" title="设备连接状态">正在读取设备</span>
+        <span id="prepare-summary" class="sticky-summary" title="当前准备状态">正在读取设备准备状态…</span>
+        <p id="message" role="status" aria-live="polite" hidden></p>
+      </div>
+      <div class="sticky-actions">
+        <button id="status-details-toggle" type="button" aria-expanded="false" aria-controls="status-details">详情</button>
+        <button id="diagnostics" type="button">导出诊断</button>
+        <button id="refresh" type="button">刷新状态</button>
+      </div>
+    </div>
+    <div id="operation-progress" class="operation-progress wrap" role="status" aria-live="polite" hidden>
+      <span class="operation-spinner" aria-hidden="true"></span>
+      <div class="operation-copy">
+        <strong id="operation-title">正在处理能力包…</strong>
+        <p id="operation-detail">请不要拔线或关机。</p>
+      </div>
+      <span id="operation-elapsed" class="operation-elapsed mono">0s</span>
+    </div>
+    <div id="status-details" class="status-details wrap" hidden>
+      <p><span>USB</span><strong id="status-detail-usb">—</strong></p>
+      <p><span>准备阶段</span><strong id="status-detail-phase">—</strong></p>
+      <pre id="status-detail-raw" hidden></pre>
+    </div>
+  </header>
+
+  <main id="main-content" class="wrap">
+    <p id="target-test-banner" role="alert" hidden></p>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="hero-kicker">DJI Action 5 Pro · 本地工作台</p>
+        <h1 id="page-title">相机工作台</h1>
+        <p class="hero-lede">刷机、解锁、扩展包安装。先看当前状态，再做下一步。</p>
+      </div>
+      <ol class="flow" aria-label="操作流程">
+        <li><span class="flow-num">01</span><span><strong>连接相机</strong><small>普通 USB 或 9008</small></span></li>
+        <li><span class="flow-num">02</span><span><strong>备份并解锁</strong><small>保留数据</small></span></li>
+        <li><span class="flow-num">03</span><span><strong>启动验收</strong><small>Root ADB</small></span></li>
+      </ol>
+    </section>
+
+    <nav class="mode-tabs" aria-label="工作模式" role="tablist">
+      <button id="mode-flash" type="button" role="tab" aria-selected="true" aria-controls="flash-mode">刷机与解锁</button>
+      <button id="mode-extensions" type="button" role="tab" aria-selected="false" aria-controls="extensions-mode">扩展包</button>
+    </nav>
+
+    <div class="notice-stack">
+      <section id="public-preview-note" class="public-preview-note" role="note" aria-label="公开发布边界">
+        <strong>0.4 技术预览</strong>
+        <span>面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。操作前请阅读支持范围和恢复说明。</span>
+      </section>
+      <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="相机重启后未连接提示">
+        <strong>刷新后没有连接？</strong>
+        <span>重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电”，再点“刷新状态”；不要据此判断系统未启动。</span>
+      </section>
+    </div>
+
+    <p id="capability-note" class="capability-note" role="note" hidden></p>
+
+    <section id="flash-mode" class="mode-view" role="tabpanel" aria-labelledby="mode-flash">
+      <div class="dashboard">
+        <section id="prepare-panel" class="panel prepare-panel" aria-labelledby="prepare-title">
+          <header class="panel-head prepare-head">
+            <div>
+              <p class="panel-kicker">刷机与解锁</p>
+              <h2 id="prepare-title">设备准备</h2>
+              <p>默认保留 /data 与扩展配置。写入成功后还需要启动验收。</p>
+            </div>
+            <button id="prepare-refresh" class="quiet" type="button">刷新</button>
+          </header>
+          <div class="prepare-body">
+            <div class="prepare-status-card">
+              <p id="prepare-guidance" class="prepare-guidance"></p>
+              <div class="status-stack">
+                <p id="prepare-usb" class="status-line prepare-usb" role="status" aria-live="polite"></p>
+                <p id="prepare-guard" class="status-line prepare-guard"></p>
+                <p id="prepare-boot" class="status-line prepare-boot" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <section id="post-write-guide" class="post-write-guide" role="note" aria-label="9008 写入后的操作步骤" hidden>
+              <strong id="post-write-title">写入完成后的操作</strong>
+              <ol id="post-write-steps"></ol>
+              <p id="post-write-hint" class="post-write-hint"></p>
+            </section>
+
+            <div class="primary-actions">
+              <button id="prepare-unlock" class="primary" type="button" disabled>备份并解锁相机</button>
+              <button id="prepare-verify-boot" type="button" disabled>重新检测启动状态</button>
+            </div>
+
+            <div id="edl-read" class="edl-read" hidden>
+              <p class="edl-read-help">只读：读取 GPT 并备份 ABL/devinfo，用于核对分区几何与当前镜像；不会写入任何分区。</p>
+              <div class="actions">
+                <button id="edl-read-run" class="primary" type="button">读取并备份（只读）</button>
+              </div>
+              <pre id="edl-read-result" class="edl-read-result" hidden></pre>
+            </div>
+
+            <div id="adb-verify" class="edl-read" hidden>
+              <p class="edl-read-help">验证 Root：通过 USB ADB 执行只读命令（id / cmdline / 服务状态），不会改动相机。</p>
+              <div class="actions">
+                <button id="adb-verify-run" class="primary" type="button">验证 Root 状态</button>
+              </div>
+              <pre id="adb-verify-result" class="edl-read-result" hidden></pre>
+            </div>
+
+            <div id="edl-write" class="edl-read edl-write" hidden>
+              <p class="edl-read-help">写入：先备份 ABL/devinfo，生成解锁 devinfo，并把候选工程 ABL 写入需要更新的槽；每次写入都回读校验，失败自动回滚。不会写 userdata。</p>
+              <div class="actions">
+                <button id="edl-write-run" class="danger" type="button">写入解锁并重启（CP4）</button>
+              </div>
+              <pre id="edl-write-result" class="edl-read-result" hidden></pre>
+            </div>
+
+            <details id="prepare-diagnostics" class="diagnostics">
+              <summary>诊断信息 <span>路径、版本、SHA-256 与操作回执</span></summary>
+              <div class="diagnostics-body">
+                <p id="prepare-detail" class="prepare-detail"></p>
+                <div class="diagnostics-grid">
+                  <label class="prepare-route" for="prepare-route">准备路线
+                    <select id="prepare-route" aria-label="准备路线"></select>
+                  </label>
+                  <p>仅用于开发/恢复；普通用户保持默认即可。</p>
+                </div>
+                <p id="prepare-materials" class="prepare-materials"></p>
+                <details id="prepare-result" class="prepare-result"><summary>本次准备与启动证据</summary><pre id="prepare-result-detail">尚无写入回执。</pre></details>
+                <pre id="prepare-raw-error" class="raw-error" hidden></pre>
+                <div class="diagnostics-actions">
+                  <button id="prepare-identify" type="button">在普通 USB 下重新绑定相机（可选）</button>
+                  <button id="copy-diagnostics" type="button" class="quiet">复制诊断信息</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="advanced-actions">
+              <summary>更多操作</summary>
+              <div class="advanced-body">
+                <section class="restore-flow" aria-labelledby="restore-title">
+                  <header class="restore-head">
+                    <div><p class="panel-kicker">恢复</p><h3 id="restore-title">恢复原厂或回滚本次准备</h3></div>
+                    <p>“回滚本次准备”只恢复本次准备前的 ABL/devinfo，不会清除相机设置或 /data；只有需要恢复原始分区时才用“原厂恢复”。如果恢复后仍看到 FactoryMode/调试菜单，需要在相机上执行恢复出厂设置。</p>
+                  </header>
+                  <div class="restore-controls">
+                    <label for="prepare-restore-mode">恢复类型
+                      <select id="prepare-restore-mode"><option value="session">回滚本次准备（推荐）</option><option value="stock">用原始材料恢复</option></select>
+                    </label>
+                    <label id="prepare-original-manifest-label" hidden for="prepare-original-manifest">原始材料清单路径 <input id="prepare-original-manifest" type="text" autocomplete="off" spellcheck="false" placeholder="/本机/原始材料/manifest.json"></label>
+                    <label class="prepare-option" for="prepare-restore-userdata"><input id="prepare-restore-userdata" type="checkbox"> 恢复 userdata 备份</label>
+                    <label id="prepare-restore-userdata-confirm-label" class="prepare-option" hidden for="prepare-restore-userdata-confirm">再次输入本机序列号才允许恢复 userdata <input id="prepare-restore-userdata-confirm" autocomplete="off" spellcheck="false"></label>
+                  </div>
+                  <div class="actions">
+                    <button id="prepare-restore" type="button" disabled>预览恢复内容（不会写入）</button>
+                    <button id="prepare-restore-confirm" class="danger" type="button" hidden>写入并恢复这 3 个分区</button>
+                  </div>
+                  <div id="prepare-restore-plan" class="restore-plan" hidden aria-live="polite"></div>
+                  <p class="restore-help">“预览恢复内容”只读取并列出将恢复的 ABL/devinfo 和校验值，不会写入；确认预览后才执行写入。此恢复不会清理 /data 中的调试设置，也不会自动恢复出厂。</p>
+                </section>
+                <div class="advanced-row">
+                  <button id="prepare-repair" type="button" disabled>修复原厂启动</button>
+                  <button id="prepare-reset" class="quiet" type="button" disabled>忘记本机准备进度</button>
+                </div>
+                <div class="danger-zone">
+                  <label class="prepare-option" for="prepare-include-userdata"><input id="prepare-include-userdata" type="checkbox"> 同时写入工程 userdata（高风险，会覆盖当前 <code>/data</code>）</label>
+                  <label id="prepare-userdata-confirm-label" class="prepare-option" hidden for="prepare-userdata-confirm">再次输入本机序列号才允许写入 userdata <input id="prepare-userdata-confirm" autocomplete="off" spellcheck="false"></label>
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <aside class="dashboard-side" aria-label="支持与边界">
+          <section id="support-panel" class="panel support-panel" aria-labelledby="support-title">
+            <header class="panel-head">
+              <div><p class="panel-kicker">边界</p><h2 id="support-title">支持范围</h2></div>
+            </header>
+            <p>Action 5 Pro / QCS8550 / 已记录固件 profile。非官方工具，不承诺跨机型、跨固件或全部拍摄模式。</p>
+            <details class="support-details">
+              <summary>恢复与数据安全</summary>
+              <p>工程准备默认保留 userdata；诊断文件只在本机生成，不自动上传。异常时先保留回执，不要重复提交。</p>
+            </details>
+          </section>
+          <section class="panel safety-panel" aria-labelledby="safety-title">
+            <header class="panel-head"><div><p class="panel-kicker">操作原则</p><h2 id="safety-title">先备份，再写入</h2></div></header>
+            <ol class="safety-list">
+              <li>确认目标是这台 Action 5 Pro。</li>
+              <li>写入前自动备份，失败不会留下半写状态。</li>
+              <li>写入后必须完成启动验收。</li>
+            </ol>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="extensions-mode" class="mode-view" role="tabpanel" aria-labelledby="mode-extensions" hidden>
+      <div id="extensions-gate" class="extensions-gate" hidden>
+        <p class="panel-kicker">需要先完成解锁</p>
+        <h2>这台相机还没有 Root ADB</h2>
+        <p>扩展包安装要求相机已经完成刷机、解锁并通过启动验收。先回到“刷机与解锁”。</p>
+        <button id="switch-flash" class="primary" type="button">去刷机与解锁</button>
+      </div>
+      <div id="extensions-content">
+        <p class="extension-wait-note">安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒。若相机已进入系统但仍未连接，请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”。不要重复点击操作。</p>
+        <section class="workspace-section" aria-labelledby="workspace-title">
+          <header class="section-head">
+            <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先显示方案，再等待你确认。</p></div>
+          </header>
+          <div class="workspace">
+            <section class="panel packages-panel" aria-labelledby="packages-title">
+              <header class="panel-head"><div><h2 id="packages-title">选择安装内容</h2></div></header>
+              <div id="packages"></div>
+              <div id="native-section" hidden>
+                <header class="subhead"><h3>Native 能力包（离线 SDK）</h3><p>仅显示本机导入、验证和运行时状态；不代表真实相机管线能力。</p></header>
+                <div id="native-packages"></div>
+              </div>
+              <p id="selection-hint" class="selection-hint" hidden></p>
+              <footer class="panel-foot actions">
+                <button id="install" class="primary" type="button" disabled title="安装左侧勾选的能力包">安装所选项</button>
+                <button id="uninstall" type="button" disabled title="卸载左侧勾选的已安装能力包">卸载所选项</button>
+                <button id="rollback" type="button" disabled title="回退到所选能力包上一次已安装版本；卸载后不能回退">回退到上次版本</button>
+                <button id="uninstall-all" type="button" disabled title="一次生成卸载全部已安装扩展的方案">清理全部扩展</button>
+                <button id="recover" type="button" hidden>恢复中断操作</button>
+              </footer>
+              <p class="package-action-help">这些按钮只作用于左侧勾选的能力包。回退是恢复到该包上一次安装的版本；只要历史上存在安装/卸载记录就可以尝试。没有历史时会给出明确提示，不是静默无反应。</p>
+              <p id="package-feedback" class="package-feedback" role="status" aria-live="polite" hidden></p>
+            </section>
+            <aside class="sidebar">
+              <form id="import" class="panel import-panel" aria-labelledby="import-title">
+                <header class="panel-head"><div><p class="panel-kicker">本地文件</p><h2 id="import-title">导入可选能力</h2></div></header>
+                <p class="import-help">用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入左侧列表，勾选后再点“安装所选项”，不会立即安装。</p>
+                <label for="archive">能力包（.tar.gz）</label>
+                <input id="archive" type="file" accept=".gz,.tar.gz" required>
+                <label for="signature">签名（.sig）</label>
+                <input id="signature" type="file" accept=".sig" required>
+                <button id="import-submit" class="primary" type="submit">验证并导入</button>
+              </form>
+              <div class="bundled-optional panel compact-actions">
+                <span>随包可选能力</span>
+                <button id="import-photo" type="button">导入照片强化</button>
+                <button id="import-devtools" type="button">导入工程界面</button>
+              </div>
+              <section id="engineering" class="panel engineering-panel" hidden>
+                <header class="panel-head"><div><p class="panel-kicker">运行时设置</p><h2>工程界面开关</h2></div></header>
+                <p class="import-help">这是安装后的运行时显示开关，不是安装包。安装/卸载请在左侧选择“工程界面能力包”。</p>
+                <label class="switch"><input id="engineering-toggle" type="checkbox"> 显示 FactoryMode 和工程调试页</label>
+              </section>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>本机运行 · 不上传设备数据</span>
+      <span class="page-footer-actions"><span>Action 5 Pro · 本地工作台</span><button id="shutdown" class="quiet" type="button">退出工作台</button></span>
+    </footer>
+
+    <dialog id="review" aria-labelledby="review-title">
+      <h2 id="review-title">确认操作</h2>
+      <ul id="plan"></ul>
+      <div class="actions">
+        <button type="button" id="dismiss" class="quiet">取消</button>
+        <button type="button" class="primary" id="confirm">确认</button>
+      </div>
+    </dialog>
+  </main>
+</body>
+</html>

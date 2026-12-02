@@ -1,0 +1,51 @@
+{
+  "id": "ac204-b4deabe-5.15.123-ab602",
+  "model": "qcs8550_ac204",
+  "architecture": "aarch64",
+  "kernel": "5.15.123-ab602",
+  "os": "b4deabe",
+  "usb": {
+    "vendorId": 11427,
+    "productId": 37
+  },
+  "abi": {
+    "/usr/bin/dji_camera3": "9b281c06779c347d223f393e5b932c0f7da5f193c656a3a792ac3aa05df7d167",
+    "/usr/bin/qmmf-server": "a7013aa084e8228eb4b8d0e61dbbdedb5c28034daba6303f779f5a93f8a5dbd4",
+    "/usr/bin/dji_gui_on_disp0": "30eb933b1c2315984e150885124d277c13c1cef3194ba6c08cb3d4d1f6656db1",
+    "/usr/bin/dji_gui_on_disp1": "e965fbc8588445f5fa922fd1df38ed7051198fe28a50c33e51c94246c00fdb27",
+    "/usr/lib/hw/com.qti.chi.override.so": "2f57a20c89b79f3e9d88921f8536facd5d1621119f2645918cacf226501231f9",
+    "/usr/lib/libdcam_frwk_gst_eng.so": "47446eafb62c854b64473e9c7666fe364964153e189ea666d8366e35521586f0",
+    "/usr/lib/libgst_frwk_base.so": "3e4c81ecde3b9fed05066fa683e468a8e3ba4134e1a0e3ffab0b463598e94ea6",
+    "/usr/lib/libbinder.so.0.0.0": "6ffd453fa5c3e11159ceb7df15db9fa591578f5d634dae2afb7abd37165381f6",
+    "/usr/lib/libutils.so.0.0.0": "f5589f55ef64411f156a2ec5f1c995ecd0d459eb8b7818a3cafbfacc70ba88e5",
+    "/usr/lib/hw/camera.qcom.so": "0439c2b5cc867ec914bc16d8ce85a49f6b849822abae780fae149133b3bb5953",
+    "/usr/lib/gstreamer-1.0/libgstwaylandsink.so": "44050aafa3cc1d8f8f3d8ee8c8bc351887911375741a01ef65ff358fabfee61c",
+    "/usr/lib/libwayland-client.so.0.20.0": "f0ba082ca54ebc4d6d09b760fca1cb587d551befa91eeecf8992604bf5713c0b",
+    "/usr/lib/libdcam_jpeg_file_writer.so": "7bc9ad36e63b7571c5a935d76d5d7363f0871a086bc0a00eb36379782a78a0a8",
+    "/usr/lib/libdcam_dng_file_writer.so": "3c8fb885facfc6bbab8eb4c52874d2150003b458a86509e59c1fa5d456caa9e4",
+    "/usr/lib/libdcam_muxer.so": "5de6a7ac3ebaa22f4449ad815c1046ce43f0bd5c8c4ff967e73e186c30bdc3e3",
+    "/usr/lib/libdcam_image_file_writer_base.so": "d852b57a6b692b7d93417d9ae32c9c88fb81e55ea708bf1511641f6d59a5317d",
+    "/usr/lib/libdcam_fnm_ent2.so": "0c563816644441057a9fa0a63f0b1611541cbca7531e18c6779dd1066d43ccb5"
+  },
+  "aliases": {
+    "/usr/lib/libbinder.so.0": "libbinder.so.0.0.0",
+    "/usr/lib/libutils.so.0": "libutils.so.0.0.0"
+  },
+  "boot_md5": {
+    "/usr/bin/dji_camera3": "1844e2058f689e8a63a7778f153c90a4",
+    "/usr/bin/qmmf-server": "0b75242c3c32b5fb819f6a3a126464e8",
+    "/usr/bin/dji_gui_on_disp0": "e4b00fbbb5fb9d71e1b5bfb1dc887647",
+    "/usr/bin/dji_gui_on_disp1": "0cbdb94f9e22b57a959181a0d9bd4050",
+    "/usr/lib/hw/com.qti.chi.override.so": "31937f16d63e2f91d79a85a38b270fb2",
+    "/usr/lib/libdcam_frwk_gst_eng.so": "0373c8f5dee96b00a5a7854978ac7ba4",
+    "/usr/lib/libgst_frwk_base.so": "9af53e56bf228ff013341961caebd2e7",
+    "/usr/lib/libbinder.so.0.0.0": "877a553397509947aa09f9609eb56386",
+    "/usr/lib/libutils.so.0.0.0": "2990cb8e483c0fd38c55c9dc4fa82dbf",
+    "/usr/lib/hw/camera.qcom.so": "ea26dab444c03b73d8ccc6e41aee4c2f",
+    "/usr/lib/gstreamer-1.0/libgstwaylandsink.so": "c7069208dbf8a607d388bdc876d4a63c",
+    "/usr/lib/libwayland-client.so.0.20.0": "2dc73e07cdc2723a4f930fa86ed3d912",
+    "/usr/lib/libdcam_jpeg_file_writer.so": "78ee813a856eb2e93cc5974d91a6ea64",
+    "/usr/lib/libdcam_image_file_writer_base.so": "eacd9d081e638bc41f90f6e1146de67e",
+    "/usr/lib/libdcam_fnm_ent2.so": "3208adc04558ec510eefee84a69130c0"
+  }
+}

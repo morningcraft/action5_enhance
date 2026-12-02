@@ -1,0 +1,10 @@
+{
+  "id": "sdk-example-preview-marker",
+  "version": "0.1.0",
+  "kind": "native-capability",
+  "api": "a5-capability-sdk/v1",
+  "abi": 1,
+  "slots": ["preview-frame"],
+  "library": "liba5_cap_preview_marker.so",
+  "entry": "src/preview_marker.c"
+}

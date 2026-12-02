@@ -1,0 +1,275 @@
+{
+  "contract_version": 1,
+  "platforms": {
+    "macos": {
+      "flash": true,
+      "edl": true,
+      "edlRead": false,
+      "edlWrite": false,
+      "adb": true,
+      "packageImport": true,
+      "packageInstall": true,
+      "nativeExtension": true,
+      "shutdown": true,
+      "fileImport": true,
+      "diagnosticsExport": true,
+      "download": true,
+      "clipboard": true,
+      "screenAlwaysOn": false,
+      "usbPermissionPrompt": false
+    },
+    "linux": {
+      "flash": true,
+      "edl": true,
+      "edlRead": false,
+      "edlWrite": false,
+      "adb": true,
+      "packageImport": true,
+      "packageInstall": true,
+      "nativeExtension": true,
+      "shutdown": true,
+      "fileImport": true,
+      "diagnosticsExport": true,
+      "download": true,
+      "clipboard": true,
+      "screenAlwaysOn": false,
+      "usbPermissionPrompt": false
+    },
+    "android": {
+      "flash": false,
+      "edl": false,
+      "edlRead": true,
+      "edlWrite": true,
+      "adb": true,
+      "packageImport": true,
+      "packageInstall": true,
+      "nativeExtension": false,
+      "shutdown": true,
+      "fileImport": true,
+      "diagnosticsExport": true,
+      "download": false,
+      "clipboard": false,
+      "screenAlwaysOn": true,
+      "usbPermissionPrompt": true
+    }
+  },
+  "capabilities": [
+    "flash",
+    "edl",
+    "edlRead",
+    "edlWrite",
+    "adb",
+    "packageImport",
+    "packageInstall",
+    "nativeExtension",
+    "shutdown",
+    "fileImport",
+    "diagnosticsExport",
+    "download",
+    "clipboard",
+    "screenAlwaysOn",
+    "usbPermissionPrompt"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/capabilities",
+      "mutating": false,
+      "requires": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/state",
+      "mutating": false,
+      "requires": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/prepare",
+      "mutating": false,
+      "requires": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/prepare/usb-state",
+      "mutating": false,
+      "requires": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/identify",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/unlock",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/verify-boot",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/repair",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/restore",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/reset",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/prepare/route",
+      "mutating": true,
+      "requires": [
+        "edl"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/edl/read",
+      "mutating": false,
+      "requires": [
+        "edlRead"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/edl/write",
+      "mutating": true,
+      "requires": [
+        "edlWrite"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/adb/verify",
+      "mutating": false,
+      "requires": [
+        "adb"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/display/wake",
+      "mutating": true,
+      "requires": [
+        "packageInstall"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/plan",
+      "mutating": false,
+      "requires": [
+        "packageInstall"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/apply",
+      "mutating": true,
+      "requires": [
+        "packageInstall"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/import",
+      "mutating": true,
+      "requires": [
+        "packageImport"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/import-bundled",
+      "mutating": true,
+      "requires": [
+        "packageImport"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/engineering",
+      "mutating": true,
+      "requires": [
+        "packageInstall"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/recover",
+      "mutating": true,
+      "requires": [
+        "packageInstall"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/native-log",
+      "mutating": false,
+      "requires": [
+        "nativeExtension"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/diagnostics",
+      "mutating": false,
+      "requires": [
+        "diagnosticsExport"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/shutdown",
+      "mutating": false,
+      "requires": [
+        "shutdown"
+      ]
+    }
+  ],
+  "error": {
+    "fields": [
+      "error",
+      "code",
+      "contract_version"
+    ],
+    "codes": {
+      "invalid_loopback": "The request did not come from the Workbench loopback page.",
+      "invalid_session": "The Workbench session token is missing or stale.",
+      "invalid_path": "The request path is not a Workbench route.",
+      "route_unavailable": "The route is unknown or not available on this platform.",
+      "capability_unavailable": "The installed platform backend does not provide this capability yet.",
+      "operation_busy": "Another write operation is still running.",
+      "operation_failed": "The operation failed; the message is safe to display."
+    }
+  }
+}

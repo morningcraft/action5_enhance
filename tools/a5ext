@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Build, verify, and install operator-invoked Action 5 SDK tool packages."""
+from contextlib import contextmanager
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parents[1]
+for folder in ("tools","workbench","foundation/host","foundation/sdk","foundation/runtime"):
+    sys.path.insert(0,str(ROOT/folder))
+from adb_transport import adb, shell
+from device_host import DeviceHost
+from lifecycle import FixtureDevice
+from manifest import load, namespace, pack
+from sdk_device import SDKDevice
+import capability_manifest as native
+import native_project
+from native_device import NativeDevice
+
+def load_any(path,host_fixture=False):
+    try:return load(path)
+    except (ValueError,KeyError,TypeError):
+        data=Path(path).read_bytes()
+        return native.archive_bytes(data,host_fixture)
+
+
+STAGING="/data/local/a5-sdk-stage"
+
+
+def verify(archive,public,signature):
+    result=subprocess.run(["node",str(ROOT/"tools/verify-capability.mjs"),
+                           str(archive),str(public),str(signature)],capture_output=True,timeout=6)
+    if result.returncode:
+        raise ValueError("SDK archive Ed25519 verification failed")
+
+
+@contextmanager
+def verified(args):
+    with tempfile.TemporaryDirectory(prefix="a5ext-verified-") as work:
+        package=Path(work)/"package.tar.gz"
+        if args.archive.stat().st_size > native.MAX_ARCHIVE:
+            raise ValueError("SDK archive too large")
+        package.write_bytes(args.archive.read_bytes())
+        verify(package,args.public_key,args.signature)
+        manifest,_=load_any(package,getattr(args,"host_fixture",False))
+        yield package,manifest
+
+
+def fixture(folder):
+    target=FixtureDevice(folder)
+    return SDKDevice(target.root,target.root/".sdk-journal")
+
+
+def camera(identifier, action, tool, package=None):
+    host=DeviceHost(identifier)
+    host.state()
+    t=host.transport()
+    stage=f"{STAGING}/run-{secrets.token_hex(8)}"
+    make=("import os,sys; from pathlib import Path; p=Path(sys.argv[1]); "
+          "p.mkdir(mode=0o700,exist_ok=True); assert p.resolve()==p and p.stat().st_uid==os.geteuid() "
+          "and (p.stat().st_mode&0o777)==0o700; Path(sys.argv[2]).mkdir(mode=0o700)")
+    shell(t,"/usr/bin/python3","-B","-c",make,STAGING,stage)
+    with tempfile.TemporaryDirectory(prefix="a5ext-request-") as folder:
+        request=Path(folder)/"request.json"
+        request.write_text(json.dumps({"id":tool,"action":action}))
+        files={name:ROOT/"foundation/sdk"/name for name in
+               ("on_camera.py","a5_sdk.py","manifest.py","sdk_device.py")}
+        files.update({name:ROOT/"foundation/host"/name for name in
+                      ("camera_lifecycle.py","file_transaction.py","lifecycle.py","packages.py")})
+        files.update({"request.json":request,"target-profile.json":ROOT/"foundation/runtime/profile.json"})
+        if package is not None: files["package.tar.gz"]=package
+        for name, local in files.items():
+            dest=f"{stage}/{name}"
+            adb(t,"push",str(local),dest)
+            if shell(t,"sha256sum",dest).split()[0]!=hashlib.sha256(local.read_bytes()).hexdigest():
+                raise RuntimeError("SDK staging checksum mismatch")
+    result=json.loads(shell(t,"/usr/bin/python3","-B",stage+"/on_camera.py",timeout=25))
+    if not result["ok"]:
+        raise RuntimeError(result["error"])
+    return {"stage":stage,**result["result"]}
+
+
+def parse():
+    parser=argparse.ArgumentParser(description=__doc__)
+    verbs=parser.add_subparsers(dest="action",required=True)
+    new=verbs.add_parser("new");new.add_argument("id");new.add_argument("--slot",choices=list(native.SLOTS),required=True);new.add_argument("--output",type=Path,required=True)
+    builder=verbs.add_parser("build");builder.add_argument("source",type=Path);builder.add_argument("--zig",default="zig");builder.add_argument("--host-fixture",action="store_true")
+    source=verbs.add_parser("pack")
+    source.add_argument("source",type=Path); source.add_argument("--output",type=Path,required=True)
+    bare=verbs.add_parser("validate"); bare.add_argument("archive",type=Path)
+    signer=verbs.add_parser("sign"); signer.add_argument("archive",type=Path)
+    signer.add_argument("--private-key",type=Path,required=True)
+    signer.add_argument("--output",type=Path,required=True)
+
+    def target(verb):
+        choices=verb.add_mutually_exclusive_group(required=True)
+        choices.add_argument("--fixture",type=Path)
+        choices.add_argument("--camera")
+
+    for action in ("verify","plan","import-test","install"):
+        verb=verbs.add_parser(action)
+        verb.add_argument("archive",type=Path)
+        verb.add_argument("--public-key",type=Path,required=True)
+        verb.add_argument("--signature",type=Path,required=True)
+        if action=="install":target(verb)
+        if action=="plan":verb.add_argument("--fixture",type=Path)
+        if action=="import-test":verb.add_argument("--fixture",type=Path,required=True)
+    for action in ("status","run","uninstall","recover","rollback"):
+        verb=verbs.add_parser(action)
+        verb.add_argument("id"); target(verb)
+        verb.add_argument("--native",action="store_true")
+        verb.add_argument("--host-fixture",action="store_true")
+        verb.add_argument("--host-policy",type=Path)
+    for verb in (source,bare,signer):verb.add_argument("--host-fixture",action="store_true",help="host harness archive; never accepted on a real camera")
+    # Native verification/planning is available before SD3 installation support.
+    for action in ("verify","plan","import-test","install"):
+        verbs.choices[action].add_argument("--host-fixture",action="store_true")
+    for action in ("install","import-test","plan"):
+        verbs.choices[action].add_argument("--host-policy",type=Path)
+    for action in ("native-state","native-stop","native-trust-remove"):
+        verb=verbs.add_parser(action);verb.add_argument("--fixture",type=Path,required=True)
+        verb.add_argument("--host-fixture",action="store_true")
+        if action=="native-trust-remove":verb.add_argument("fingerprint")
+    return parser.parse_args()
+
+
+def main():
+    args=parse()
+    action=args.action
+    if action in ("native-state","native-stop","native-trust-remove"):
+        host=NativeDevice(args.fixture,host_fixture=args.host_fixture)
+        if action=="native-stop":host.controller.shutdown();return {"stopped":True}
+        if action=="native-trust-remove":return host.remove_trust(args.fingerprint)
+        return host.status()
+    if action=="new":return native_project.create(args.id,args.slot,args.output)
+    if action=="build":return native_project.build(args.source,args.zig,args.host_fixture)
+    if action=="pack":
+        spec=json.loads((args.source/"capability.json").read_bytes())
+        if spec.get("api")==native.API:return native.pack(args.source,args.output,args.host_fixture)
+        if args.host_fixture:raise ValueError("host-fixture applies only to native SDK archives")
+        return pack(args.source,args.output)
+    if action=="validate":return load_any(args.archive,args.host_fixture)[0]
+    if action=="sign":
+        load_any(args.archive,args.host_fixture)
+        subprocess.run(["node",str(ROOT/"tools/sign-capability.mjs"),
+                        str(args.archive),str(args.private_key),str(args.output)],check=True,timeout=6)
+        return {"signed":str(args.output)}
+    if action in ("verify","plan","import-test","install"):
+        with verified(args) as (archive,meta):
+            tool=meta["id"]
+            if action=="verify":return {"verified":True,"manifest":meta}
+            is_native="sdk" in meta
+            if is_native:
+                if action=='plan' and not args.fixture:
+                    return {'id':tool,'manifest':meta,'requires':meta['requires'],'native_installation_enabled':True,
+                            'activation':'offline fixture only; pass --fixture to validate target and trust plan'}
+                if not getattr(args,'fixture',None):raise ValueError('SD3 native transport is offline only; real camera acceptance remains gated')
+                host=NativeDevice(args.fixture,host_fixture=args.host_fixture,host_policy=args.host_policy,
+                                  crypto_library=os.environ.get('A5_CRYPTO_LIBRARY'))
+                if action=='plan':return host.plan('install',tool,archive,args.signature,args.public_key)[0]
+                if action=='import-test':
+                    baseline=host.baseline();installed=host.change('install',tool,archive,args.signature,args.public_key)
+                    try:status=host.status()
+                    finally:removed=host.change('uninstall',tool)
+                    return {'install':installed,'runtime':status,'uninstall':removed,'baseline_unchanged':host.baseline()==baseline}
+                return host.change('install',tool,archive,args.signature,args.public_key)
+            if action=="plan":
+                return {"id":tool,"version":meta["version"],"requires":meta["requires"],"manifest":meta,
+                        "service_restart":False,"entry_runs_during_install":False}
+            if action=="import-test":
+                host=fixture(args.fixture)
+                before=host.baseline()
+                install=host.change(tool,archive)
+                try:
+                    health=host.run(tool)
+                finally:
+                    removal=host.change(tool)
+                return {"install":install,"health":health,"uninstall":removal,
+                        "baseline_unchanged":host.baseline()==before}
+            return fixture(args.fixture).change(tool,archive) if args.fixture else camera(args.camera,action,tool,archive)
+    if args.native or action=='rollback':
+        if not args.fixture:raise ValueError('SD3 native transport is offline only')
+        host=NativeDevice(args.fixture,host_fixture=args.host_fixture,host_policy=args.host_policy,
+                          crypto_library=os.environ.get('A5_CRYPTO_LIBRARY'))
+        if action=='status':return host.status()
+        if action=='recover':return host.recover()
+        if action in ('uninstall','rollback'):return host.change(action,args.id)
+        raise ValueError('native slots run through Foundation; no arbitrary native entry invocation')
+    namespace(args.id)
+    if not args.fixture:return camera(args.camera,action,args.id)
+    host=fixture(args.fixture)
+    if action=="uninstall":return host.change(args.id)
+    return getattr(host,action)(args.id)
+
+
+if __name__=="__main__":
+    try:
+        print(json.dumps(main(),indent=2,ensure_ascii=False,sort_keys=True))
+    except (OSError,ValueError,RuntimeError,KeyError,subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))
