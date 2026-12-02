@@ -17,8 +17,9 @@ android {
         applicationId = "dev.action5.workbench"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20261201
-        versionName = "2026-12-01"
+        // Monotonic internal build code; the user-visible version is semantic.
+        versionCode = 202612010
+        versionName = "0.4.0"
     }
 
     buildTypes {

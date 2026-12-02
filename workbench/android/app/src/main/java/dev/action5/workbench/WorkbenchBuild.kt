@@ -7,6 +7,6 @@ package dev.action5.workbench
  * The shared API contract version lives in [WorkbenchContract.VERSION].
  */
 object WorkbenchBuild {
-    const val VERSION = "2026-12-01"
-    const val LABEL = "2026-12-01 · Android"
+    const val VERSION = "0.4.0"
+    const val LABEL = "0.4.0 · Android · 2026-12-01"
 }
