@@ -261,6 +261,9 @@ function friendlyError(error) {
   if (/identify the camera/i.test(raw)) {
     return "还没有完成设备确认。请确认 9008 相机后重试。";
   }
+  if (/edl_serial_mismatch|写入目标序列号无效|无法从 USB 描述符确认相机序列号|请求序列号.*不一致/i.test(raw)) {
+    return "无法确认 9008 相机的 8 位序列号，写入尚未开始。请重新插拔深刷线，等页面重新显示“9008/EDL 已连接”后再试。";
+  }
   if (/no completed change to roll back|rollback.*history|history.*rollback/i.test(raw)) {
     return "所选能力包没有可回退的历史版本。回退不是撤销卸载；只有在之前有安装/卸载记录时才能恢复上一版本。";
   }
