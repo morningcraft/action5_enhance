@@ -3,11 +3,6 @@
   "generated": "2026-12-02",
   "assets": [
     {
-      "path": ".DS_Store",
-      "bytes": 6148,
-      "sha256": "316581d45d4f6a41687b7051f84ce43a5750dbd20eed0a7ab43a2fc2c54c079f"
-    },
-    {
       "path": "README.md",
       "bytes": 836,
       "sha256": "9e9393a235e80c74d2af99b3dae4d2e23d9b39dcbd1b87e485d8b12021e0dc59"
@@ -46,11 +41,6 @@
       "path": "action5-workbench.icns",
       "bytes": 242481,
       "sha256": "d7798198793dfd61f410f9525249f855c8cc895ab4e5d7d00c6ecc3cd43608b3"
-    },
-    {
-      "path": "android/.DS_Store",
-      "bytes": 6148,
-      "sha256": "cde047f9448813496168038ef6231cd6d282c4e9ae98d2e46f47beb02cb5bee9"
     },
     {
       "path": "android/mipmap-hdpi/ic_workbench.png",
