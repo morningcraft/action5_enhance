@@ -49,7 +49,7 @@
 
 Workbench 把原本要在终端里做的步骤收进一个界面：
 
-- Andoird 手机通过 USB Host 连接 9008，自动读取 stock ABL、在手机里派生并写入；
+- Android 手机通过 USB Host 连接 9008，自动读取 stock ABL、在手机里派生并写入；
 - macOS 端提供同样的安装、回退、恢复入口；
 - 不需要用户准备 ABL 文件，失败会回滚；
 - 换普通 USB 3 数据线后即可安装能力包、查看相机状态。
