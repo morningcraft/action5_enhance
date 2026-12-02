@@ -165,10 +165,8 @@ function applyCapabilities() {
   const limited = !cap("edl");
   document.body.dataset.capabilityMode = limited ? "limited" : "full";
   if (limited) {
-    for (const selector of [".flow", "#usb-reconnect-note"]) {
-      const node = document.querySelector(selector);
-      if (node) node.hidden = true;
-    }
+    const flow = document.querySelector(".flow");
+    if (flow) flow.hidden = true;
     const preview = $("public-preview-note");
     if (preview) preview.hidden = true;
     const advanced = document.querySelector("details.advanced-actions");
@@ -181,6 +179,19 @@ function applyCapabilities() {
     if (prepareKicker) prepareKicker.textContent = "设备状态";
     const prepareHelp = document.querySelector(".prepare-head > div > p:last-child");
     if (prepareHelp) prepareHelp.textContent = "当前版本只读取这台设备的 USB 连接状态；不会写入相机。";
+  }
+  const reconnectNote = $("usb-reconnect-note");
+  if (reconnectNote) {
+    const strong = reconnectNote.querySelector("strong");
+    const span = reconnectNote.querySelector("span");
+    if (platform.platform === "android") {
+      reconnectNote.hidden = false;
+      if (strong) strong.textContent = "C to C 线接反？";
+      if (span) span.textContent = "手机在充电 = 主从反了。拔掉重插，直到相机被充电、手机弹出 USB 权限。";
+    } else if (strong) {
+      strong.textContent = "刷新后没有连接？";
+      if (span) span.textContent = "重新插拔数据线，相机 USB 菜单选“仅充电”，再点刷新。";
+    }
   }
   const note = $("capability-note");
   if (note) {
@@ -264,6 +275,9 @@ function friendlyError(error) {
   if (/edl_serial_mismatch|写入目标序列号无效|无法从 USB 描述符确认相机序列号|请求序列号.*不一致/i.test(raw)) {
     return "无法确认 9008 相机的 8 位序列号，写入尚未开始。请重新插拔深刷线，等页面重新显示“9008/EDL 已连接”后再试。";
   }
+  if (/ADB 写入失败.*(USB 包头|USB 负载)|USB 包头传输被拒绝|USB 负载传输被拒绝/i.test(raw)) {
+    return "安装过程中 ADB/USB 连接断开了，本次安装未确认完成。请重新插拔数据线，等页面重新显示“相机已 Root”后再刷新；若仍提示有未完成操作，先点“恢复中断操作”，不要直接重复安装。";
+  }
   if (/no completed change to roll back|rollback.*history|history.*rollback/i.test(raw)) {
     return "所选能力包没有可回退的历史版本。回退不是撤销卸载；只有在之前有安装/卸载记录时才能恢复上一版本。";
   }
@@ -280,7 +294,8 @@ function make(tag, attributes = {}, content) {
 function rootReady() {
   const usb = prepare?.usb_state || {};
   const disconnected = !usb.state || ["absent", "none", "usb-other", "unavailable"].includes(usb.state);
-  return prepare?.state?.phase === "root_adb" && !disconnected;
+  return !disconnected && (usb.state === "adb-ready" || prepare?.adb?.ready === true ||
+    prepare?.state?.phase === "root_adb");
 }
 
 function renderPrepare() {
@@ -606,13 +621,38 @@ function extensionsReady() {
   return Boolean(cap("packageInstall") && state && (state.mode === "fixture" || rootReady()));
 }
 
+async function refreshAll() {
+  message("正在刷新设备状态…");
+  try { await refresh(); } catch { state = undefined; }
+  await refreshPrepare(false);
+  render();
+}
+
 function renderModes() {
   const ready = extensionsReady();
   // Mode is chosen once after the initial device/prepare reads.  It never
   // switches underneath the user while a flash operation is completing.
 
   const gate = $("extensions-gate"), content = $("extensions-content");
-  if (gate) gate.hidden = ready;
+  if (gate) {
+    gate.hidden = ready;
+    if (!ready) {
+      const root = rootReady();
+      const kicker = $("extensions-gate-kicker");
+      const title = $("extensions-gate-title");
+      const detail = $("extensions-gate-detail");
+      const action = $("switch-flash");
+      if (kicker) kicker.textContent = root ? "Root ADB 已连接" : "需要先完成解锁";
+      if (title) title.textContent = root ? "正在读取扩展包状态" : "这台相机还没有 Root ADB";
+      if (detail) detail.textContent = root
+        ? (prepare?.error ? "读取扩展包状态失败：" + prepare.error : "已识别 Root ADB，正在读取相机上的能力包状态。请稍候，或点下方刷新。")
+        : "扩展包安装要求相机已经完成刷机、解锁并通过启动验收。先回到“刷机与解锁”。";
+      if (action) {
+        action.textContent = root ? "刷新状态" : "去刷机与解锁";
+        action.dataset.action = root ? "refresh" : "flash";
+      }
+    }
+  }
   if (content) content.hidden = !ready;
   const flash = $("flash-mode"), ext = $("extensions-mode");
   if (flash) flash.hidden = activeMode !== "flash";
@@ -681,6 +721,13 @@ function render() {
     const row = make("div", { className: "feature" });
     row.append(checkbox, label, status);
     list.append(row);
+  }
+  // Bundled optional packages are already in state.available. Hide the old
+  // "import bundled" detour; it remains available only as a fallback when the
+  // APK asset was not recognized.
+  for (const [id, buttonId] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {
+    const button = $(buttonId);
+    if (button) button.hidden = !!state?.available?.[id];
   }
   renderNative();
   const targetBanner=$("target-test-banner");
@@ -830,6 +877,16 @@ async function stateIsReachable() {
   }
 }
 
+async function cameraLinkReachable() {
+  try {
+    const result = await apiResponse("prepare");
+    return !!(result.response.ok && result.data &&
+      (result.data.adb?.ready === true || result.data.usb_state?.state === "adb-ready"));
+  } catch {
+    return false;
+  }
+}
+
 async function waitForCameraReconnect(timeoutMs = 120000, generation = operationGeneration) {
   const started = Date.now();
   const fixtureMode = state?.mode === "fixture";
@@ -844,8 +901,15 @@ async function waitForCameraReconnect(timeoutMs = 120000, generation = operation
     if (fixtureMode && seconds >= 2) return true;
     const reachable = await stateIsReachable();
     if (!reachable) {
-      sawDisconnect = true;
-      continue;
+      // /api/state also needs the package shell. During a camera reboot the
+      // ADB link may already be alive while the package state call still fails;
+      // treat that as "camera is back" so the page stops saying "installing".
+      if (await cameraLinkReachable()) {
+        sawDisconnect = true;
+      } else {
+        sawDisconnect = true;
+        continue;
+      }
     }
     // The camera may still answer for a moment after the write before the
     // reboot starts. If it never disconnects, stop waiting after a short grace
@@ -1097,7 +1161,11 @@ $("recover").addEventListener("click", () => perform(async () => {
 
 $("mode-flash").addEventListener("click", () => setMode("flash"));
 $("mode-extensions").addEventListener("click", () => setMode("extensions"));
-$("switch-flash").addEventListener("click", () => setMode("flash"));
+$("switch-flash").addEventListener("click", () => {
+  const action = $("switch-flash")?.dataset?.action;
+  if (action === "refresh") void refreshAll();
+  else setMode("flash");
+});
 async function copyText(text) {
   try {
     if (navigator.clipboard?.writeText) {

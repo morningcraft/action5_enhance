@@ -92,6 +92,13 @@ class PackageService(
                 bundled = false,
             )
         }
+        // The APK already carries photo-enhance and devtools-ui. They are
+        // directly selectable/installable; the old "import bundled" detour made
+        // the checkbox look broken even though the signed archive was present.
+        // An explicit import still wins above (so a user can replace it).
+        for ((id, entry) in bundledEntries) {
+            result.putIfAbsent(id, entry)
+        }
         return result
     }
 
@@ -318,18 +325,19 @@ class PackageService(
                     val entry = currentAvailable[id]
                         ?: throw PackageException(400, "not_imported", "请先导入所选能力包：$id")
                     val stored = imported[id]
-                    if (stored != null) {
-                        // macOS applyPlan re-verifies every imported archive right
-                        // before apply; never apply a changed/unsigned archive.
-                        try {
-                            importer.verifySignature(stored.archive, stored.signature)
-                        } catch (error: PackageImportException) {
-                            throw PackageException(
-                                400,
-                                "import_invalid",
-                                "安装前验签失败。请重新导入能力包。",
-                            )
-                        }
+                    val signature = stored?.signature ?: entry.signature
+                        ?: throw PackageException(400, "import_invalid", "能力包缺少签名：$id")
+                    // macOS applyPlan re-verifies every archive right before
+                    // apply. Bundled optional packages are signed assets too;
+                    // never install one just because it is in the APK.
+                    try {
+                        importer.verifySignature(entry.archive, signature)
+                    } catch (error: PackageImportException) {
+                        throw PackageException(
+                            400,
+                            "import_invalid",
+                            if (stored != null) "安装前验签失败。请重新导入能力包。" else "随包能力包验签失败。",
+                        )
                     }
                     entry.archive
                 }
