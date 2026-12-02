@@ -12,7 +12,7 @@ esac
 out=$(mktemp "${TMPDIR:-/tmp}/a5-workbench-camera.XXXXXXXX")
 node workbench/local-server.mjs --camera "$camera_id" \
   --bundles dist/workbench-acceptance \
-  --trust-key workbench/release-public.pem \
+  --trust-key workbench/release-public.pem --trust-key workbench/capability-release-public.pem \
   --public $A5_RELEASE_ARGS --label "0.4 技术预览 · 2026-11-29" >"$out" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f "$out"' EXIT INT TERM

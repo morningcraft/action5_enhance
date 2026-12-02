@@ -203,6 +203,13 @@ final class WorkbenchServer {
     }
 
     private func launchArguments(fixture: String?, camera: String?) -> [String] {
+        let trustKeys = [
+            resourceRoot.appendingPathComponent("workbench/release-public.pem").path,
+            resourceRoot.appendingPathComponent("workbench/capability-release-public.pem").path,
+        ].flatMap { ["--trust-key", $0] }
+        let releaseArgs = FileManager.default.fileExists(
+            atPath: bundledBundles.appendingPathComponent("build.json.sig").path
+        ) ? ["--release-key", resourceRoot.appendingPathComponent("workbench/release-public.pem").path] : []
         if let fixture {
             return [
                 serverScript.path,
@@ -215,7 +222,7 @@ final class WorkbenchServer {
                 "--web-dist", webDist.path,
                 "--platform", "macos",
                 "--label", label,
-            ]
+            ] + trustKeys + releaseArgs
         }
         let serial = (camera ?? "").uppercased()
         return [
@@ -229,7 +236,7 @@ final class WorkbenchServer {
             "--web-dist", webDist.path,
             "--platform", "macos",
             "--label", label,
-        ]
+        ] + trustKeys + releaseArgs
     }
 
     private func prepareDirectories() throws {
