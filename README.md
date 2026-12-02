@@ -2,12 +2,12 @@
 
 <div align="center">
 
-<img src="branding/png/action5-workbench-icon-256.png" width="128" alt="Action 5 Workbench">
+<img src="branding/png/action5-workbench-icon-256.png" width="128" alt="Action 5 Enhance">
 
-<h1>Action 5 Workbench</h1>
+<h1>Action 5 Enhance</h1>
 
-<p><b>Turn the Action 5 Pro into a camera that runs your LUTs and your own features.</b></p>
-<p>Phone unlock · photo-mode LUTs · 2x · capability packages</p>
+<p><b>Discover and extend the capabilities of the DJI Osmo Action 5 Pro.</b></p>
+<p>Workbench · photo-enhance · a5CLI · architecture notes</p>
 
 [![Release](https://img.shields.io/github/v/release/morningcraft/action5_enhance?label=release)](https://github.com/morningcraft/action5_enhance/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
@@ -19,18 +19,66 @@
 > [!WARNING]
 > Unofficial project, not affiliated with or endorsed by DJI. Unlocking, writing partitions and installing packages carry risk; read [SECURITY.md](SECURITY.md) first.
 
-## What this solves
+## What this repository is
+
+`action5_enhance` is **not a single app**. It is the full collection of work around discovering and extending the Action 5 Pro.
+
+It maintains three things:
+
+- **capability components** that have been validated and can be installed/rolled back;
+- a **workbench** for flashing, unlocking, installing and recovering;
+- continuously updated **architecture, capability boundaries and field notes**.
+
+### Released capabilities
+
+| Component | Type | What you get |
+|---|---|---|
+| **Workbench** | Desktop + Android host | Flash/unlock from a phone or Mac, install packages, roll back and recover |
+| **Foundation** | Camera-side runtime | Install, dependency, rollback and recovery base for packages |
+| **photo-enhance** | Camera capability package | Photo LUTs, 2x, 1:1/2.39:1, JPEG+RAW |
+| **a5CLI** | Camera CLI / agent interface | Lets you or your own agent control the camera, not just run diagnostics |
+| **devtools-ui** | Camera capability package | Engineering UI and debug entry points |
+
+`knowledge/` keeps architecture, pipelines, safety boundaries and field notes. It is not a released feature, but it is updated as the project progresses.
+
+Current version: **0.4.0** (2026-12-01).
+
+## Core capabilities
+
+### Workbench: a workbench for flashing, unlocking and installing
+
+Workbench brings the terminal steps into one UI:
+
+- an Android phone connects to 9008 over USB Host, reads the stock ABL, derives and writes on-device;
+- the macOS host provides the same install, rollback and recovery entry points;
+- no user-supplied ABL; failures roll back;
+- switch to a normal USB 3 cable to install packages and inspect the camera.
+
+### photo-enhance: pushing photo capabilities forward
 
 The Action 5 has **no in-camera real-time LUT**: you can only apply a LUT in Mimo while exporting after shooting.
 
-Workbench moves that workflow into the camera:
+`photo-enhance` extends **Photo mode**:
 
-1. Unlock and root once from an **Android phone** or a Mac using a deep-flash cable;
-2. install the `photo-enhance` capability package;
-3. copy your `.cube` into `A5Enhance/LUT/` and reboot the camera;
-4. choose a LUT in **Photo mode**, preview, switch and adjust strength, then shoot with it applied.
+- **in-camera LUT preview, switching and direct output**: import a `.cube`, choose a look, adjust strength, and shoot with it applied;
+- **2x zoom**: center crop from the CMOS for an equivalent 2x lossless zoom at 24mm; not optical zoom;
+- **new aspect ratios**: 1:1 and 2.39:1 for photos;
+- **JPEG+RAW**: keep the JPEG and save a DNG at the full sensor size;
+- LUT catalog management, photo metadata and failure recovery.
 
-> **What is a capability package?** A small feature pack for the camera. Install it to add a feature; uninstall or roll back when you no longer want it.
+> Photo LUTs are currently implemented in **software**; QNN/DSP/GPU hardware acceleration has not been brought up yet and may come later. Video LUTs are still research.
+
+### a5CLI: a CLI for VibeCoding and agents
+
+`a5CLI` is more than diagnostics. It lets you or your own agent operate the camera:
+
+- read state, switch modes, change parameters, trigger actions;
+- serve as the landing point for VibeCoding: use AI to write scripts/capabilities and install them back through the CLI or a capability package;
+- share the same install/rollback boundaries as Workbench and Foundation.
+
+### Foundation / devtools-ui
+
+`Foundation` runs packages on the camera, handles dependencies and recovery; `devtools-ui` provides the engineering UI and debug entry points. They are usually not used directly, but they determine whether packages install and roll back reliably.
 
 ## Screenshots
 
@@ -55,18 +103,6 @@ Workbench moves that workflow into the camera:
 
 <sub>Desktop/mobile screenshots show local demo mode; the camera menu is a real-device capture.</sub>
 
-## What you get
-
-| Capability | Experience |
-|---|---|
-| **Phone unlock/root** | The Android app talks to 9008 over USB Host, reads the camera's stock ABL, derives and writes on-device; no computer, no user-supplied ABL, automatic rollback on failure |
-| **Photo-mode LUTs** | In-camera preview, switching and direct output for Photo mode; import `.cube`, adjust strength |
-| **2x zoom** | Center crop from the CMOS for an equivalent 2x lossless zoom at 24mm; not optical zoom |
-| **Aspect ratios** | 1:1 and 2.39:1 for photos |
-| **JPEG+RAW** | Keep the JPEG and save a DNG at the full sensor size |
-| **Packages / CLI** | Foundation, a5CLI, photo-enhance, devtools-ui; a5CLI lets you or your own agent control the camera |
-| **Build your own** | Examples and an SDK path for AI-assisted capability development |
-
 ## Using photo LUTs
 
 ### 1. Install the package
@@ -76,26 +112,12 @@ Install `photo-enhance` in Workbench. It depends on `Foundation`; Workbench adds
 ### 2. Import a CUBE
 
 1. Connect the camera over MTP or use a card reader.
-2. Find this folder at the root of internal storage or the SD card:
-
-   ```text
-   A5Enhance/LUT/
-   ```
-
-   It is created after the first install.
-
+2. Find `A5Enhance/LUT/` at the root of internal storage or the SD card; it is created after the first install.
 3. Copy your `.cube` into it.
 4. **Reboot the camera.** `photo-enhance` scans during startup; you do not need to open the camera LUT menu first.
 5. After the scan, open the LUT menu in Photo mode to preview, switch, adjust strength and shoot.
 
 > The repository does not ship `.cube` files or LUT assets; use your own.
-
-### 3. Current limits
-
-- Photo LUTs are implemented in **software**; QNN/DSP/GPU hardware acceleration has not been brought up yet and may come later.
-- Video LUTs are still research, not a stable feature.
-- 2x is a center crop, not optical zoom.
-- Folder paths can vary across firmware; only the baseline below is supported.
 
 ## Quick start
 
@@ -124,16 +146,14 @@ Install `photo-enhance` in Workbench. It depends on `Foundation`; Workbench adds
 | Video LUT | Not stable yet |
 | Other models/firmware | Unverified |
 
-## Packages and agents
+## Developers
 
-| Package | Purpose |
-|---|---|
-| `Foundation` | Camera-side runtime, install/rollback/recovery |
-| `a5CLI` | Command-line/agent interface for controlling the camera, not just diagnostics |
-| `photo-enhance` | Photo LUTs, 2x, 1:1/2.39:1, JPEG+RAW |
-| `devtools-ui` | Engineering UI and debug entry points |
+- Capability examples: [`examples/`](examples/)
+- Build and test: [BUILDING.md](BUILDING.md)
+- Architecture and boundaries: [`knowledge/`](knowledge/)
+- Camera-side SDK/runtime: [`foundation/`](foundation/)
 
-Developers can start with [`examples/`](examples/) and [BUILDING.md](BUILDING.md); custom packages still go through the project's package format and verification flow.
+Custom packages still go through the project's package format and verification flow; a frictionless "import any unsigned package" flow is still being simplified.
 
 ## Safety
 
