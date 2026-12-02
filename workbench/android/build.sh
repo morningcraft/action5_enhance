@@ -297,6 +297,36 @@ PY
   echo "警告：/api/import 仍可用；/api/import-bundled 将返回可读的 not_bundled 错误。" >&2
 fi
 
+# Optional packages are not part of build.json's default artifacts.  Copy them
+# independently so the APK build and the bundled-import test keep working.
+if [[ -d "$BUNDLES/optional" ]]; then
+  for source in "$BUNDLES/optional/"*.tar.gz; do
+    [[ -f "$source" ]] || continue
+    [[ -f "$source.sig" ]] || continue
+    name="$(basename "$source" .tar.gz)"
+    cp "$source" "$A5_PACKAGE_DIR/optional/$name.a5pkg"
+    cp "$source.sig" "$A5_PACKAGE_DIR/optional/$name.a5pkg.sig"
+  done
+fi
+# Register copied optional packages in the generated build.json so
+# PackageCatalog.bundledOptional() can find their digests and signatures.
+if [[ -d "$A5_PACKAGE_DIR/optional" ]]; then
+  python3 - "$A5_PACKAGE_DIR" <<'PY'
+import hashlib, json, os, sys
+root = sys.argv[1]
+path = os.path.join(root, "build.json")
+doc = json.load(open(path))
+artifacts = doc.setdefault("artifacts", {})
+for name in sorted(os.listdir(os.path.join(root, "optional"))):
+    if not name.endswith(".a5pkg"):
+        continue
+    full = os.path.join(root, "optional", name)
+    artifacts[name] = hashlib.sha256(open(full, "rb").read()).hexdigest()
+with open(path, "w") as out:
+    json.dump(doc, out, sort_keys=True)
+PY
+fi
+
 # 2. Point AGP at the pinned SDK.
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$SCRIPT_DIR/local.properties"
 
