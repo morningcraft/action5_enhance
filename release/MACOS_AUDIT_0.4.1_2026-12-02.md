@@ -48,7 +48,7 @@ Bootstrapped bundled optional package devtools-ui 0.4.0
 /tmp/a5-mac-imports/photo-enhance.json version=0.4.3 sha256=23f4fd77...
 ```
 
-测试 DMG：`dist/macos/Action5-Workbench-0.4.1-test-2026-12-02-macOS.dmg`，SHA-256 `569a7f37…`；macOS smoke PASS。
+测试 DMG：`dist/macos/Action5-Workbench-0.4.1-test-2026-12-02-macOS.dmg`，SHA-256 `b897497a…`；macOS smoke PASS。
 
 ## 仍需做
 
