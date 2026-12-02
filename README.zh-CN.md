@@ -2,12 +2,12 @@
 
 <div align="center">
 
-<img src="branding/png/action5-workbench-icon-256.png" width="128" alt="Action 5 Workbench">
+<img src="branding/png/action5-workbench-icon-256.png" width="128" alt="Action 5 Enhance">
 
-<h1>Action 5 Workbench</h1>
+<h1>Action 5 Enhance</h1>
 
-<p><b>把 Action 5 Pro 变成一台可以装 LUT、也能自己加功能的相机。</b></p>
-<p>手机解锁 Root · 拍照 LUT · 2x · 自定义能力包</p>
+<p><b>挖掘并扩展 DJI Osmo Action 5 Pro 的能力。</b></p>
+<p>Workbench · photo-enhance · a5CLI · 架构笔记</p>
 
 [![Release](https://img.shields.io/github/v/release/morningcraft/action5_enhance?label=release)](https://github.com/morningcraft/action5_enhance/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
@@ -17,20 +17,68 @@
 </div>
 
 > [!WARNING]
-> 这是非官方项目，与 DJI 没有隶属或授权关系。解锁、写分区和安装能力包都有风险；请先阅读[安全说明](SECURITY.md)。
+> 非官方项目，与 DJI 没有隶属或授权关系。解锁、写分区和安装能力包都有风险；请先阅读[安全说明](SECURITY.md)。
 
-## 它解决什么问题
+## 这个仓库是什么
+
+`action5_enhance` **不是一个单独的 App**，而是围绕 Action 5 Pro 的能力挖掘与扩展全集。
+
+这里同时维护三类东西：
+
+- 已经验证、可以安装和回退的**能力组件**；
+- 一个负责刷机、解锁、安装和恢复的**工作台**；
+- 不断补充的**相机架构、能力边界和踩坑记录**。
+
+### 已经释放的能力
+
+| 组件 | 类型 | 你得到什么 |
+|---|---|---|
+| **Workbench** | 桌面 + Android 工作台 | 手机或 Mac 刷机/解锁、安装能力包、回退与恢复 |
+| **Foundation** | 相机侧运行框架 | 能力包的安装、依赖、回退和恢复底座 |
+| **photo-enhance** | 相机能力包 | 拍照 LUT、2x、1:1/2.39:1 画幅、JPEG+RAW |
+| **a5CLI** | 相机 CLI / Agent 接口 | 让你或自己的 Agent 直接控制相机做各种操作，不只是诊断 |
+| **devtools-ui** | 相机能力包 | 工程界面和调试入口 |
+
+`knowledge/` 里持续记录相机架构、管线、安全边界和踩坑；这些内容不是“已发布功能”，但会随着项目推进不断更新。
+
+当前版本：**0.4.0**（2026-12-01）。
+
+## 核心能力
+
+### Workbench：刷机、解锁、装能力的工作台
+
+Workbench 把原本要在终端里做的步骤收进一个界面：
+
+- Andoird 手机通过 USB Host 连接 9008，自动读取 stock ABL、在手机里派生并写入；
+- macOS 端提供同样的安装、回退、恢复入口；
+- 不需要用户准备 ABL 文件，失败会回滚；
+- 换普通 USB 3 数据线后即可安装能力包、查看相机状态。
+
+### photo-enhance：把拍照能力往前推
 
 Action 5 原厂**没有机内实时 LUT**：只能在拍摄后把素材导入 Mimo App，在导出时套 LUT。
 
-Workbench 把这套流程搬进相机：
+`photo-enhance` 扩展的是**拍照模式**：
 
-1. 用深刷线在 **Android 手机**或 Mac 上完成一次解锁和 Root；
-2. 安装 `photo-enhance` 能力包；
-3. 把 `.cube` 放进相机的 `A5Enhance/LUT/`，重启相机；
-4. 在**拍照模式**里选择 LUT，机内预览、切换、调浓度，直接拍出带 LUT 的照片。
+- **LUT 机内预览、切换与直出**：导入 `.cube`，在拍照模式里选 look、调浓度，直接拍出带 LUT 的照片；
+- **2x 变焦**：通过 CMOS 中心裁切实现等效 2X 无损变焦的 24mm 焦段，不是光学变焦；
+- **新画幅**：拍照增加 1:1、2.39:1；
+- **JPEG+RAW**：保留 JPEG，同时保存完整传感器尺寸的 DNG；
+- LUT 目录管理、照片元数据、失败回退。
 
-> **能力包是什么？** 相机上的一个小功能包。装上就多一个功能；不想要可以卸载或回退。
+> 拍照 LUT 当前由**软件算法**实现，尚未跑通 QNN/DSP/GPU 硬件加速，后续更新可能提供。视频 LUT 仍在研究阶段。
+
+### a5CLI：给 VibeCoding 和 Agent 的 CLI
+
+`a5CLI` 不只是一组诊断命令，它让用户或自己的 Agent 能直接操作相机：
+
+- 读状态、切模式、调参数、触发操作；
+- 作为 VibeCoding 的落点：用 AI 写脚本/能力，通过 CLI 或能力包装回相机；
+- 和 Workbench、Foundation 共用同一套安装/回退边界。
+
+### Foundation / devtools-ui
+
+`Foundation` 负责能力包在相机侧的运行、依赖和恢复；`devtools-ui` 提供工程界面和调试入口。它们通常不需要单独操作，但决定了能力包能否稳定安装和回退。
 
 ## 界面
 
@@ -55,18 +103,6 @@ Workbench 把这套流程搬进相机：
 
 <sub>桌面/手机截图为本地演示模式；相机菜单为真机截图。</sub>
 
-## 你能得到什么
-
-| 能力 | 具体体验 |
-|---|---|
-| **手机解锁 Root** | Android App 通过 USB Host 连接 9008，自动读取 stock ABL、在手机里派生并写入；不用电脑、不用自备 ABL，失败自动回滚 |
-| **拍照 LUT** | 给拍照模式增加机内预览、切换与直出；导入 `.cube`，支持强度调节 |
-| **2x 变焦** | CMOS 中心裁切，等效 2X 无损变焦的 24mm 焦段，不是光学变焦 |
-| **新画幅** | 拍照增加 1:1、2.39:1 |
-| **JPEG+RAW** | 保留 JPEG，同时保存完整传感器尺寸的 DNG |
-| **能力包 / CLI** | Foundation、a5CLI、photo-enhance、devtools-ui；a5CLI 让用户或自己的 Agent 直接控制相机 |
-| **自己做功能** | 仓库有示例和 SDK 路径，可以用 AI 辅助写能力包 |
-
 ## 拍照 LUT 怎么用
 
 ### 1. 安装能力包
@@ -76,26 +112,12 @@ Workbench 把这套流程搬进相机：
 ### 2. 导入 CUBE
 
 1. 用 MTP 或读卡器连接相机。
-2. 在内建存储根目录或 SD 卡根目录找到：
-
-   ```text
-   A5Enhance/LUT/
-   ```
-
-   首次安装后目录会自动创建。
-
+2. 在内建存储根目录或 SD 卡根目录找到 `A5Enhance/LUT/`；首次安装后自动创建。
 3. 把 `.cube` 复制进去。
 4. **重启相机**。`photo-enhance` 启动时会自动扫描，不需要先打开相机 LUT 菜单。
 5. 扫描完成后，在拍照模式打开 LUT 菜单，选择、预览、调浓度，直接拍摄。
 
 > 仓库不附带 `.cube` 或 LUT 资源，请使用你自己的文件。
-
-### 3. 当前实现边界
-
-- 拍照 LUT 目前是**软件算法**实现，尚未跑通 QNN/DSP/GPU 硬件加速，后续更新可能提供；
-- 视频 LUT 仍在研究阶段，不是稳定功能；
-- 2x 是中心裁切，不是光学变焦；
-- 不同固件的目录路径可能变化，当前只支持下面写明的基线。
 
 ## 三步开始
 
@@ -124,16 +146,14 @@ Workbench 把这套流程搬进相机：
 | 视频 LUT | 尚未稳定支持 |
 | 其他机型/固件 | 未验证 |
 
-## 能力包和 Agent
+## 开发者
 
-| 能力包 | 作用 |
-|---|---|
-| `Foundation` | 相机侧运行框架、安装/回退/恢复 |
-| `a5CLI` | 命令行/Agent 接口，让用户或自己的 Agent 直接控制相机做各种操作，不只是诊断 |
-| `photo-enhance` | 拍照 LUT、2x、1:1/2.39:1、JPEG+RAW |
-| `devtools-ui` | 工程界面和调试入口 |
+- 能力包示例：[`examples/`](examples/)
+- 构建与测试：[BUILDING.md](BUILDING.md)
+- 架构与边线：[`knowledge/`](knowledge/)
+- 相机侧 SDK/运行时：[`foundation/`](foundation/)
 
-开发者可以从 [`examples/`](examples/) 和 [BUILDING.md](BUILDING.md) 开始；当前自定义包仍需走项目的包格式和校验流程。
+当前自定义包仍需走项目的包格式和校验流程；面向普通用户的“一键导入自制包”还在完善中。
 
 ## 安全
 
