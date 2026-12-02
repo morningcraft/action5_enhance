@@ -7,3 +7,6 @@ __pycache__/
 
 # Native SDK example outputs are rebuilt from source, never source-release inputs.
 examples/**/build/
+
+# Historical build binaries are archived locally, not tracked
+/archive/build-history/dist-archive/
