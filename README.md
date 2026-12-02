@@ -119,6 +119,12 @@ Install `photo-enhance` in Workbench. It depends on `Foundation`; Workbench adds
 
 > The repository does not ship `.cube` files or LUT assets; use your own.
 
+### Recommended free LUT source
+
+- [Songying Club / 松下影像 real-time LUT library](https://www.panasonicshuma.cn/SoftwareDownloads/list.aspx?lcid=44)
+
+**Only LUTs designed for the Panasonic STD (Standard) color style are recommended.** Do not use LUTs made for V-Log, HLG or other input styles: the current photo LUT path expects standard RGB/709 input, and a mismatched input will produce wrong colors. Download the `.cube` and copy it into `A5Enhance/LUT/` as described above.
+
 ## Quick start
 
 | Step | What to do |
