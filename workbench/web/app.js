@@ -4,7 +4,7 @@ let session = sessionMeta?.content || "";
 const names = {
   foundation: ["Foundation", "启动、依赖与安装恢复"],
   a5CLI: ["a5CLI", "命令行与双屏诊断"],
-  "photo-enhance": ["照片强化", "照片 LUT、实时取景、2x、裁切与 JPEG+RAW"],
+  "photo-enhance": ["照片强化", "拍照 LUT、机内预览/直出、2x、1:1/2.39:1、JPEG+RAW"],
   "devtools-ui": ["工程界面能力包", "FactoryMode 与二次下拉调试页（安装包）"],
 };
 // Platform capabilities come from GET /api/capabilities (contract v1).  The
