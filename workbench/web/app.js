@@ -873,8 +873,11 @@ $("diagnostics").addEventListener("click", () => {
       web_dist_sha256: platform.web_dist_sha256,
       capabilities: platform.capabilities,
     },
-    state,
+    state: state ?? null,
     preparation: prepare,
+    last_raw_error: lastRawError || null,
+    ui_message: $("message")?.textContent || null,
+    ui_message_tone: $("message")?.dataset?.tone || null,
     note: "Review for serial numbers, local paths and media details before sharing.",
   };
   if (cap("download")) {

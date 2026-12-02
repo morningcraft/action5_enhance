@@ -297,10 +297,16 @@ class EdlWriteSession(
     private val ablDeriver: AblDeriver = AblDeriver.DEFAULT,
 ) {
 
+    /** Last session directory, exposed only for exporting the receipt after a failure. */
+    @Volatile
+    var currentDirectory: File? = null
+        private set
+
     fun execute(): EdlWriteResult {
         assertMaterials()
         val sessionName = sessionName()
         val directory = createSessionDirectory(sessionName)
+        currentDirectory = directory
         val startedAt = System.currentTimeMillis()
         var sahara = EdlSaharaInfo("", 0)
         var configure: Map<String, String> = emptyMap()

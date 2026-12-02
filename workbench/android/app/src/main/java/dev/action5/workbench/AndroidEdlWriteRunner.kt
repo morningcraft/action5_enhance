@@ -139,7 +139,30 @@ class AndroidEdlWriteRunner(
             logger = { line -> Log.i(TAG, line) },
         )
         Log.i(TAG, "EDL 写入: 开始写入会话，回执根目录=${writeRoot.absolutePath}")
-        return EdlWriteOutcome.Success(session.execute())
+        val result = try {
+            session.execute()
+        } catch (error: Exception) {
+            val exported = session.currentDirectory?.let { directory ->
+                PublicDownloads.exportDirectory(context, directory, "backups")
+            }
+            if (exported != null) {
+                Log.i(TAG, "EDL 写入失败，回执已导出到 ${exported.displayPath}")
+                throw EdlException(
+                    "${error.message}；备份/回执已导出到 ${exported.displayPath}",
+                    (error as? EdlException)?.code ?: EdlException.CODE_WRITE_FAILED,
+                )
+            }
+            throw error
+        }
+        val exported = PublicDownloads.exportDirectory(
+            context,
+            File(writeRoot, result.session),
+            "backups",
+        )
+        if (exported != null) Log.i(TAG, "EDL 写入: 回执已导出到 ${exported.displayPath}")
+        return EdlWriteOutcome.Success(
+            if (exported == null) result else result.copy(directory = exported.displayPath),
+        )
     }
 
     // ------------------------------------------------------------------- USB

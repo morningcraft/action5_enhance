@@ -50,6 +50,8 @@ class WorkbenchServer(
     private val assets: Assets,
     private val usbDevices: UsbSnapshotSource,
     private val diagnosticsDirectory: File,
+    /** Optional Android public-Downloads exporter; JVM tests keep the file fallback. */
+    private val diagnosticsExport: ((String, String) -> String)? = null,
     private val edlRead: EdlReadRunner? = null,
     private val edlWrite: EdlWriteRunner? = null,
     private val adbVerify: AdbVerifyRunner? = null,
@@ -849,14 +851,17 @@ class WorkbenchServer(
         if (parsed !is JsonValue.Obj) {
             throw HttpError(400, "operation_failed", "诊断内容不是有效的 JSON 对象。")
         }
-        val directory = diagnosticsDirectory
-        if (!directory.isDirectory && !directory.mkdirs()) {
-            throw HttpError(500, "operation_failed", "无法创建诊断目录。")
-        }
         val name = "action5-workbench-diagnostics-${diagnosticsStamp()}.json"
-        val file = File(directory, name)
-        try {
-            file.writeText(parsed.render(), StandardCharsets.UTF_8)
+        val path = try {
+            diagnosticsExport?.invoke(name, parsed.render())
+                ?: run {
+                    val directory = diagnosticsDirectory
+                    if (!directory.isDirectory && !directory.mkdirs()) {
+                        throw HttpError(500, "operation_failed", "无法创建诊断目录。")
+                    }
+                    File(directory, name).also { it.writeText(parsed.render(), StandardCharsets.UTF_8) }
+                        .absolutePath
+                }
         } catch (_: Exception) {
             throw HttpError(500, "operation_failed", "诊断文件写入失败。")
         }
@@ -865,7 +870,7 @@ class WorkbenchServer(
                 linkedMapOf(
                     "ok" to true,
                     "name" to name,
-                    "path" to file.absolutePath,
+                    "path" to path,
                     "contract_version" to WorkbenchContract.VERSION,
                 ),
             ),

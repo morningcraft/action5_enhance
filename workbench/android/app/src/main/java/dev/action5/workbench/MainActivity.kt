@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.hardware.usb.UsbDevice
+import android.Manifest
+import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
@@ -74,7 +76,16 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMonitor = UsbMonitor(this)
         registerUsbReceiver()
+        requestLegacyDownloadsPermission()
         startWorkbench()
+    }
+
+    private fun requestLegacyDownloadsPermission() {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), LEGACY_STORAGE_REQUEST)
     }
 
     private fun startWorkbench() {
@@ -95,6 +106,9 @@ class MainActivity : Activity() {
             assets = WorkbenchServer.Assets { path -> assets.open(path).use { it.readBytes() } },
             usbDevices = usbMonitor,
             diagnosticsDirectory = File(diagnosticsBase, "diagnostics"),
+            diagnosticsExport = { name, text ->
+                PublicDownloads.saveText(this, "diagnostics", name, text).displayPath
+            },
             edlRead = AndroidEdlReadRunner(this, usbMonitor, loaderProvider),
             edlWrite = AndroidEdlWriteRunner(
                 this,
@@ -345,5 +359,6 @@ class MainActivity : Activity() {
     private companion object {
         const val TAG = "Action5Workbench"
         const val FILE_CHOOSER_REQUEST = 4211
+        const val LEGACY_STORAGE_REQUEST = 4105
     }
 }

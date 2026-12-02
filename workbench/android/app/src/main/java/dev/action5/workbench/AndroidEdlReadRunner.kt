@@ -109,7 +109,16 @@ class AndroidEdlReadRunner(
             logger = { line -> Log.i(TAG, line) },
         )
         Log.i(TAG, "EDL: 开始只读会话，备份根目录=${backupRoot.absolutePath}")
-        return EdlReadOutcome.Success(session.execute())
+        val result = session.execute()
+        val exported = PublicDownloads.exportDirectory(
+            context,
+            File(backupRoot, result.session),
+            "backups",
+        )
+        if (exported != null) Log.i(TAG, "EDL: 备份已导出到 ${exported.displayPath}")
+        return EdlReadOutcome.Success(
+            if (exported == null) result else result.copy(directory = exported.displayPath),
+        )
     }
 
     // ------------------------------------------------------------------- USB
