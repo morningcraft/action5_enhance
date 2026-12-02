@@ -25,6 +25,8 @@ GRADLE_BIN="${GRADLE_BIN:-/Users/raven/dev/lumix_reverse/vendor/android-toolchai
 VENDOR_GRADLE_HOME="${VENDOR_GRADLE_HOME:-/Users/raven/dev/lumix_reverse/vendor/android-toolchain/gradle-user-home}"
 OFFLINE="${A5_GRADLE_OFFLINE:-1}"
 SKIP_TESTS="${A5_SKIP_TESTS:-0}"
+WORKBENCH_VERSION="${A5_VERSION:-0.4.0}"
+RELEASE_DATE="${A5_RELEASE_DATE:-2026-12-01}"
 export JAVA_HOME
 export ANDROID_HOME
 
@@ -367,7 +369,7 @@ APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
-OUT="$ROOT_DIR/dist/android/Action5Workbench-2026-12-01-ablderive.apk"
+OUT="$ROOT_DIR/dist/android/Action5Workbench-${WORKBENCH_VERSION}-${RELEASE_DATE}-public.apk"
 cp "$APK" "$OUT"
 
 if command -v shasum >/dev/null 2>&1; then
