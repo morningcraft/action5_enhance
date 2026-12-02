@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Action 5 Workbench icon">
+  <rect width="1024" height="1024" fill="#F4EFE5"/>
+  <!-- top button -->
+  <rect x="246" y="236" width="112" height="52" rx="26" fill="#1C1F22"/>
+  <!-- camera body -->
+  <rect x="212" y="300" width="600" height="520" rx="110" fill="#1C1F22"/>
+  <!-- lens -->
+  <circle cx="512" cy="552" r="204" fill="#F4EFE5"/>
+  <circle cx="512" cy="552" r="164" fill="#1C1F22"/>
+  <circle cx="512" cy="552" r="104" fill="#F4EFE5"/>
+  <!-- highlight -->
+  <circle cx="458" cy="496" r="30" fill="#FFFFFF" opacity=".86"/>
+  <!-- add-capability badge -->
+  <circle cx="820" cy="210" r="146" fill="#F4EFE5"/>
+  <circle cx="820" cy="210" r="126" fill="#E54833"/>
+  <rect x="754" y="193" width="132" height="34" rx="17" fill="#F4EFE5"/>
+  <rect x="803" y="144" width="34" height="132" rx="17" fill="#F4EFE5"/>
+</svg>

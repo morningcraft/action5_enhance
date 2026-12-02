@@ -288,6 +288,7 @@ build_app() {
   [[ -x "$APP/Contents/MacOS/Action5Workbench" ]] || die "Swift 编译失败"
   sed -e "s/__A5_VERSION__/$VERSION/g" -e "s/__A5_BUILD__/$BUILD_NUMBER/g" \
     "$REPO/workbench/macos/Info.plist" > "$APP/Contents/Info.plist"
+  cp "$REPO/branding/action5-workbench.icns" "$APP/Contents/Resources/AppIcon.icns"
   plutil -lint "$APP/Contents/Info.plist" >/dev/null || die "Info.plist 不合法"
 }
 
