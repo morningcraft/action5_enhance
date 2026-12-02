@@ -1,22 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Action 5 Workbench icon">
   <rect width="1024" height="1024" fill="#F4EFE5"/>
-  <!-- top record button -->
-  <rect x="238" y="246" width="110" height="46" rx="23" fill="#1C1F22"/>
-  <!-- camera body: wider rounded rectangle -->
-  <rect x="160" y="300" width="680" height="500" rx="108" fill="#1C1F22"/>
-  <!-- side power button -->
-  <rect x="840" y="445" width="32" height="110" rx="16" fill="#1C1F22"/>
-  <!-- front screen -->
-  <rect x="214" y="362" width="232" height="302" rx="34" fill="#F4EFE5"/>
-  <!-- lens: concentric rings -->
-  <circle cx="640" cy="552" r="196" fill="#F4EFE5"/>
-  <circle cx="640" cy="552" r="158" fill="#1C1F22"/>
-  <circle cx="640" cy="552" r="112" fill="#F4EFE5"/>
-  <circle cx="640" cy="552" r="58" fill="#1C1F22"/>
-  <circle cx="590" cy="500" r="25" fill="#FFFFFF" opacity=".82"/>
+  <!-- thin top record button -->
+  <rect x="248" y="306" width="96" height="20" rx="10" fill="#1C1F22"/>
+  <!-- camera body -->
+  <rect x="156" y="330" width="640" height="470" rx="104" fill="#1C1F22"/>
+  <!-- thin side power button -->
+  <rect x="796" y="505" width="16" height="85" rx="8" fill="#1C1F22"/>
+  <!-- square front screen -->
+  <rect x="218" y="382" width="226" height="226" rx="32" fill="#F4EFE5"/>
+  <!-- lens shifted to upper-right, slightly beyond the body -->
+  <circle cx="650" cy="500" r="188" fill="#F4EFE5"/>
+  <circle cx="650" cy="500" r="152" fill="#1C1F22"/>
+  <circle cx="650" cy="500" r="106" fill="#F4EFE5"/>
+  <circle cx="650" cy="500" r="54" fill="#1C1F22"/>
+  <circle cx="602" cy="452" r="22" fill="#FFFFFF" opacity=".84"/>
+  <!-- model mark: small red 5 + clockwise-rotated PRO -->
+  <text x="674" y="758" font-family="DIN Alternate, Arial, sans-serif" font-size="76" font-weight="700" fill="#E54833">5</text>
+  <text transform="translate(770 706) rotate(90)" font-family="DIN Alternate, Arial, sans-serif" font-size="29" font-weight="700" fill="#E54833">PRO</text>
   <!-- add-capability badge -->
-  <circle cx="820" cy="205" r="146" fill="#F4EFE5"/>
-  <circle cx="820" cy="205" r="126" fill="#E54833"/>
-  <rect x="754" y="188" width="132" height="34" rx="17" fill="#F4EFE5"/>
-  <rect x="803" y="139" width="34" height="132" rx="17" fill="#F4EFE5"/>
+  <circle cx="846" cy="190" r="120" fill="#F4EFE5"/>
+  <circle cx="846" cy="190" r="100" fill="#E54833"/>
+  <rect x="798" y="177" width="96" height="26" rx="13" fill="#F4EFE5"/>
+  <rect x="833" y="142" width="26" height="96" rx="13" fill="#F4EFE5"/>
 </svg>
