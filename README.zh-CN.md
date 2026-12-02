@@ -121,7 +121,7 @@ Action 5 原厂**没有机内实时 LUT**：只能在拍摄后把素材导入 Mi
 
 ### 推荐免费 LUT 来源
 
-- [松影俱乐部（松下影像）实时 LUT 库](https://www.panasonicshuma.cn/SoftwareDownloads/list.aspx?lcid=44)
+- [松影俱乐部（松下影像）实时 LUT 库](https://www.panasonicshuma.cn/RealtimeLUTLibrary/list.aspx?lcid=113)
 
 **仅推荐下载/安装其中基于松下 STD 标准色彩风格制作的 LUT。** 不要选为 V-Log、HLG 等输入风格制作的 LUT；当前拍照 LUT 走标准 RGB/709 输入，输入风格不匹配会导致颜色不对。下载 `.cube` 后，按上面的路径复制到 `A5Enhance/LUT/` 即可。
 
