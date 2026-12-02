@@ -16,7 +16,8 @@
 #     the tarballs are provided through A5_NODE_TARBALL / A5_PYTHON_TARBALL
 #
 # Optional environment:
-#   A5_VERSION            app version / DMG name (default 2026-12-01)
+#   A5_VERSION            app version, e.g. 0.4.0 (default 0.4.0)
+#   A5_RELEASE_DATE       release date used in the DMG name (default 2026-12-01)
 #   A5_BUILD_NUMBER       CFBundleVersion (default 1)
 #   A5_NODE_TARBALL       local node-vXX-darwin-arm64.tar.gz
 #   A5_PYTHON_TARBALL     local python-build-standalone install_only.tar.gz
@@ -29,7 +30,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO"
 
-VERSION="${A5_VERSION:-2026-12-01}"
+VERSION="${A5_VERSION:-0.4.0}"
+RELEASE_DATE="${A5_RELEASE_DATE:-2026-12-01}"
 BUILD_NUMBER="${A5_BUILD_NUMBER:-1}"
 NODE_VERSION="22.22.0"
 PYTHON_VERSION="3.12.16"
@@ -39,7 +41,7 @@ OUT="$REPO/dist/macos"
 RUNTIME="$OUT/runtime"
 APP="$OUT/Action5 Workbench.app"
 APP_NAME="Action 5 Workbench"
-DMG="$OUT/Action5-Workbench-${VERSION}-macOS.dmg"
+DMG="$OUT/Action5-Workbench-${VERSION}-${RELEASE_DATE}-macOS.dmg"
 WARNINGS="$OUT/build-warnings.txt"
 INFO="$OUT/BUILD-INFO.txt"
 CLT="/Library/Developer/CommandLineTools"
