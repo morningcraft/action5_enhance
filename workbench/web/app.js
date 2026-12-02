@@ -1277,17 +1277,44 @@ function showPostWriteGuide(mode) {
   section.hidden = false;
 }
 
+function validWriteSerial(value) {
+  const text = String(value || "").trim().toUpperCase();
+  return /^[0-9A-F]{8}$/.test(text) ? text : "";
+}
+
+function writeTargetSerial() {
+  const candidates = [
+    prepare?.usb_state?.target_serial,
+    prepare?.state?.serial,
+    prepare?.inventory?.edl?.[0]?.serial,
+  ];
+  for (const item of prepare?.inventory?.usb || []) {
+    const match = String(item?.product || "").match(/SN:([0-9A-Fa-f]{8})(?![0-9A-Fa-f])/);
+    if (match) candidates.push(match[1]);
+    candidates.push(item?.serial);
+  }
+  for (const value of candidates) {
+    const serial = validWriteSerial(value);
+    if (serial) return serial;
+  }
+  return "";
+}
+
 function hidePostWriteGuide() {
   const section = $("post-write-guide");
   if (section) section.hidden = true;
 }
 
-$("edl-write-run").addEventListener("click", () => {
+$("edl-write-run").addEventListener("click", async () => {
   if (busy) return;
   hidePostWriteGuide();
-  const product = prepare?.inventory?.usb?.find(item => /SN:/.test(item.product || ""))?.product || "";
-  const serial = product.match(/SN:([0-9A-Fa-f]{8})/)?.[1]?.toUpperCase() || "";
-  if (!window.confirm(`写入解锁会把候选 ABL 写入相机、把 devinfo 改为解锁标志。\n目标：${serial || "当前 9008 相机"}\n会先备份，每次写入后回读校验，失败自动回滚；userdata 不写。是否继续？`)) return;
+  await refreshPrepare();
+  const serial = writeTargetSerial();
+  if (!serial) {
+    message("无法从 9008 设备读取 8 位序列号。请重新插拔深刷线，确认相机显示 9008/EDL 已连接后再试；不会写入。", true);
+    return;
+  }
+  if (!window.confirm(`写入解锁会把候选 ABL 写入相机、把 devinfo 改为解锁标志。\n目标：${serial}\n会先备份，每次写入后回读校验，失败自动回滚；userdata 不写。是否继续？`)) return;
   if (!window.confirm("最后确认：写入期间请保持深刷线连接和 App 前台。开始写入？")) return;
   void (async () => {
     busy = true;

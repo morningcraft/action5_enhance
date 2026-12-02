@@ -250,7 +250,7 @@ class WorkbenchServer(
                 jsonObject(
                     linkedMapOf(
                         "contract_version" to WorkbenchContract.VERSION,
-                        "usb_state" to usbStatePayload(usbDevices.refresh().status),
+                        "usb_state" to usbStatePayload(usbDevices.refresh().status, null),
                     ),
                 ),
             )
@@ -350,7 +350,7 @@ class WorkbenchServer(
                     "phase" to snapshot.status.phase,
                     "serial" to snapshot.status.serial,
                 ),
-                "usb_state" to usbStatePayload(snapshot.status),
+                "usb_state" to usbStatePayload(snapshot.status, writeTargetSerial(snapshot)),
                 "materials" to linkedMapOf(
                     "ready" to false,
                     "ready_for_default" to false,
@@ -391,13 +391,30 @@ class WorkbenchServer(
         )
     }
 
-    private fun usbStatePayload(status: UsbStatus): JsonValue = jsonObject(
+    private fun usbStatePayload(status: UsbStatus, targetSerial: String?): JsonValue = jsonObject(
         linkedMapOf(
             "state" to status.state,
             "message" to status.message,
             "authorization_hint" to status.authorizationHint,
+            // For 9008 this is the only value the web page may use as the
+            // write confirmation target. The USB device name/iSerial may be a
+            // path rather than the eight-hex camera serial.
+            "target_serial" to targetSerial,
         ),
     )
+
+    /**
+     * Derive the eight-hex target serial with the same parser the write route
+     * uses. This keeps the web page from guessing from a product string that
+     * Android may hide until permission is granted, or from a device path.
+     */
+    private fun writeTargetSerial(snapshot: UsbSnapshot): String? {
+        val device = snapshot.devices.firstOrNull {
+            it.vendorId == EdlConstants.VID && it.productId == EdlConstants.PID
+        } ?: return null
+        return EdlSerial.fromProductName(device.productName)
+            ?: EdlSerial.fromSerialName(device.serialName)
+    }
 
     /**
      * `POST /api/edl/read`: one read-only Sahara + Firehose session.
