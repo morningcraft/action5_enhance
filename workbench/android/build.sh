@@ -369,7 +369,7 @@ APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
-OUT="$ROOT_DIR/dist/android/Action5Workbench-${WORKBENCH_VERSION}-${RELEASE_DATE}-ablderive.apk"
+OUT="$ROOT_DIR/dist/android/Action5Workbench-${WORKBENCH_VERSION}-${RELEASE_DATE}-public.apk"
 cp "$APK" "$OUT"
 
 if command -v shasum >/dev/null 2>&1; then
