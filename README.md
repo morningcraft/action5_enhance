@@ -1,5 +1,7 @@
 **English** | [简体中文](README.zh-CN.md)
 
+![Action 5 Workbench icon](branding/action5-workbench-icon-192.png)
+
 # Action 5 Workbench
 
 **A workbench that adds capabilities to the DJI Osmo Action 5 Pro.**
