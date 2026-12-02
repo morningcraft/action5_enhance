@@ -144,7 +144,7 @@ a5CLI — Action 5 CLI
   touch <rear|front> swipe X1 Y1 X2 Y2 [MS]
   record start|stop  普通 Video 录像启停
   ui-action <enable 0|1|left N|right N|back|open>  GUI 诊断动作
-  ui-render [label]  离屏渲染当前 GUI 场景（输出 state/raw 路径）
+  ui-render [label]  实验性离屏渲染（默认禁用，可能影响 live 显示）
   ui-open            打开原生设置页（诊断）
   power-off [--check]  正常 Linux 关机或只检查待机条件
   sample <1-60>    短时采样电源、温区、CPU 和取景计数
