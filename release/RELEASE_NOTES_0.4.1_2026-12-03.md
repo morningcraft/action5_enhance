@@ -55,3 +55,9 @@
 - `ui-render` 离屏 GUI 捕获默认禁用，尚未作为稳定功能发布。
 - a5CLI 仍为 0.4.0；0.4.1 的 CLI 诊断增强未包含在本版。
 - EDL 写入有设备风险，userdata 默认不写，请按工作台步骤确认目标序列号。
+
+## 下载镜像（Cloudflare R2）
+
+- APK：https://download.morningcraft.cc/action_enhance/Action5Workbench-0.4.1-2026-12-03-public.apk
+- macOS DMG：https://download.morningcraft.cc/action_enhance/Action5-Workbench-0.4.1-2026-12-03-macOS.dmg
+- SHA-256 清单：https://download.morningcraft.cc/action_enhance/SHA256SUMS-0.4.1.txt
