@@ -207,7 +207,7 @@ def materials_fixture(root, userdata_sectors=8, loader=b'L' * 4096):
                         'sha256': sha(loader), 'bytes': len(loader), 'partition': None},
                 }}
     return SimpleNamespace(directory=root, manifest=manifest, contents=contents,
-                           materials=images.verify(root, manifest=manifest))
+                           materials=images.verify(root, manifest=manifest, include_userdata=True))
 
 
 def copy_manifest(manifest, target):

@@ -213,9 +213,35 @@ def parse_adb_devices(output, model):
     return rows
 
 
-def require_root_adb(adb_output, model):
-    """Return the single Root ADB target for the profile model, or ``None``."""
+def _usb_location_matches(usb, expected):
+    values = {str(expected), str(expected).lower()}
+    try:
+        numeric = int(str(expected), 16)
+        values.add(str(numeric))
+    except ValueError:
+        pass
+    return usb in values or (usb.endswith('X') and usb[:-1] in values)
+
+
+def require_root_adb(adb_output, model, expected_usb=None):
+    """Return the single Root ADB target for the profile model, or ``None``.
+
+    After an engineering reboot adb may omit the ``product:`` field even though
+    the selected camera's USB location is unchanged.  When a location is
+    supplied, fall back to that exact location rather than treating a healthy
+    Root camera as absent.
+    """
     rows = parse_adb_devices(adb_output, model)
+    if not rows and expected_usb:
+        for line in (adb_output or '').splitlines()[1:]:
+            words = line.split()
+            if len(words) < 2 or words[1] != 'device':
+                continue
+            usb = next((word.split(':', 1)[1] for word in words if word.startswith('usb:')), None)
+            transport = next((word.split(':', 1)[1] for word in words
+                              if word.startswith('transport_id:')), None)
+            if usb and expected_usb and _usb_location_matches(usb, expected_usb) and transport:
+                rows.append({'serial': words[0], 'transport': transport, 'usb': usb})
     if len(rows) > 1:
         raise UsbError('multiple prepared cameras are attached; keep only one')
     return rows[0] if rows else None

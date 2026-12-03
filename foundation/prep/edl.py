@@ -4,8 +4,8 @@ Everything that touches the wire lives here: exactly one Sahara upload, one
 Firehose negotiation, GPT validation, a twice-read backup, an empty-write
 self-test, ordered writes with a per-partition readback, and a final normal
 reset.  The session is deliberately single-shot; every check runs before the
-first real write, and the active ABL is always written last so a failure can be
-rolled back with the bytes read in the backup stage.
+first real write, and both ABL slots are backed up before programming. Any attempted ABL
+write is restored on failure, including partial writes and failed readback.
 
 Safety semantics kept from the original hardware-tested implementation:
 
@@ -16,8 +16,8 @@ Safety semantics kept from the original hardware-tested implementation:
 * the program path is proven by rewriting existing bytes (empty write) before
   any real image is sent;
 * every write is read back and compared with the expected digest;
-* on failure the session stops, rolls back the active ABL when needed, and only
-  resets when a write already happened.
+* on failure the session stops and restores every attempted ABL slot; an
+  incomplete rollback keeps the device in the loader for explicit recovery.
 
 ``edlclient`` is an optional host dependency.  Importing this module does not
 import it; :func:`prepare_upstream` raises :class:`EdlDependencyError` with an
@@ -34,6 +34,8 @@ import time
 import xml.etree.ElementTree as ET
 import zlib
 
+from abl_derive import AblDeriveError, derive_abl
+
 VID, PID = 0x05C6, 0x9008
 SECTOR = 4096
 BOOT_PARTITIONS = {'devinfo': 1, 'abl_a': 256, 'abl_b': 256}
@@ -41,6 +43,8 @@ BOOT_PARTITIONS = {'devinfo': 1, 'abl_a': 256, 'abl_b': 256}
 GPT_LUNS = {0: 3, 1: 3, 2: 3, 3: 3, 4: 5, 5: 3}
 MAX_PAYLOAD = 16 * 1024 * 1024
 DEFAULT_PAYLOAD = 1024 * 1024
+DERIVED_ABL_NAME = 'abl-derived.img'
+ABL_STOCK_SHA256 = 'c7e1b5c33a4ef860e5f8085cba5340694c93f1a56b79b25a667a5a1a296cb469'
 SHA256 = re.compile(r'^[0-9a-f]{64}$')
 EDLCLIENT_HINT = ('edlclient is not installed: pip install edlclient, '
                   'or point A5_EDL_PYTHON at an interpreter that already has it')
@@ -411,7 +415,8 @@ def write_verified(firehose, lun, first, count, source, expected_sha256, entry,
     return written
 
 
-def self_test(firehose, extents, origin, userdata, entry, session):
+def self_test(firehose, extents, origin, entry, session, userdata=None, before_abl=None,
+              test_devinfo=True):
     """Prove the program path by rewriting existing bytes before any real change.
 
     Three shapes cover LUN 4 single-sector, LUN 4 multi-chunk and LUN 0 writes.
@@ -419,26 +424,171 @@ def self_test(firehose, extents, origin, userdata, entry, session):
     already there, and each write is read back and compared.
     """
     backup = entry['backup']
-    write_verified(firehose, extents['devinfo'][0], extents['devinfo'][1],
-                   extents['devinfo'][2], Path(session) / 'devinfo.bin',
-                   backup['devinfo.bin']['sha256'], entry, 'self_test_devinfo',
-                   session, section='self_test')
+    if test_devinfo:
+        write_verified(firehose, extents['devinfo'][0], extents['devinfo'][1],
+                       extents['devinfo'][2], Path(session) / 'devinfo.bin',
+                       backup['devinfo.bin']['sha256'], entry, 'self_test_devinfo',
+                       session, section='self_test')
+    if before_abl:
+        before_abl('abl_b', 'self-test')
     write_verified(firehose, extents['abl_b'][0], extents['abl_b'][1],
                    extents['abl_b'][2], Path(session) / 'abl_b.bin',
                    backup['abl_b.bin']['sha256'], entry, 'self_test_abl_b',
                    session, section='self_test')
-    sector = Path(session) / 'userdata-sector0.bin'
-    sector.write_bytes(origin['userdata'][:SECTOR])
-    write_verified(firehose, 0, userdata[0], 1, sector,
-                   digest(origin['userdata'][:SECTOR]), entry,
-                   'self_test_userdata', session, section='self_test')
+    if userdata is not None:
+        sector = Path(session) / 'userdata-sector0.bin'
+        sector.write_bytes(origin['userdata'][:SECTOR])
+        write_verified(firehose, 0, userdata[0], 1, sector,
+                       digest(origin['userdata'][:SECTOR]), entry,
+                       'self_test_userdata', session, section='self_test')
 
 
 def plan_abl(current_a, current_b, factory):
-    """Return the ABL slots that still need the factory image, active slot last."""
+    """Return differing slots in deterministic order, independent of active slot."""
     slots = [name for name, current in (('abl_a', current_a), ('abl_b', current_b))
              if current != factory]
-    return sorted(slots, key=lambda name: name == 'abl_b')
+    return slots
+
+
+def _material_for_write(materials, partition, label):
+    """Re-verify a selected image before the harmless self-test or any write."""
+    try:
+        item = materials.for_partition(partition)
+    except Exception as error:  # callers must not invent missing device-specific bytes
+        if partition == 'devinfo':
+            raise EdlError('devinfo generation contract is pending; provide a pinned '
+                           'devinfo_unlocked.bin override') from error
+        raise EdlError('required material is unavailable: ' + label) from error
+    source = Path(item['path'])
+    if not source.is_file() or source.stat().st_size != item['bytes'] or digest_file(source) != item['sha256']:
+        raise EdlError('material source changed before session: ' + label)
+    return item
+
+
+def _loader_for_start(materials):
+    """Close the final verify-to-Sahara window for the Firehose loader."""
+    try:
+        _, item = materials._loader_entry()
+    except Exception as error:
+        raise EdlError('required Firehose loader is unavailable') from error
+    source = Path(item['path'])
+    if not source.is_file() or source.stat().st_size != item['bytes'] or digest_file(source) != item['sha256']:
+        raise EdlError('Firehose loader changed before session')
+    return source
+
+
+def _stock_abl_from_sessions(output, serial):
+    """Find a verified stock ABL in this Workbench's earlier prep sessions.
+
+    Recovery path for a camera whose two slots already contain an engineering
+    image (e.g. after an earlier PoC/Android write).  Only a session recorded
+    for this exact serial and a file matching the pinned stock SHA-256 is used;
+    the backup remains on this machine and is not a user-supplied material.
+    """
+    sessions = Path(output).parent
+    if not sessions.is_dir():
+        return None
+    for session in sorted((p for p in sessions.iterdir() if p.is_dir()), reverse=True):
+        receipt_path = session / 'receipt.json'
+        if not receipt_path.is_file():
+            continue
+        try:
+            receipt = json.loads(receipt_path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not str(receipt.get('mode') or '').startswith('engineering-preparation'):
+            continue
+        target = receipt.get('target') if isinstance(receipt.get('target'), dict) else {}
+        if (receipt.get('serial') or target.get('serial')) not in (None, serial):
+            continue
+        for slot in ('abl_a', 'abl_b'):
+            candidate = session / (slot + '.bin')
+            if candidate.is_file() and digest_file(candidate) == ABL_STOCK_SHA256:
+                return slot, candidate.read_bytes(), session.name
+    return None
+
+
+def _derive_abl_from_stock(origin, output, entry, serial):
+    """Derive the candidate ABL from a stock image belonging to this device.
+
+    Runs after both ABL backups are verified and before any program command,
+    including the harmless self-test.  Tries the current ``abl_a``/``abl_b``
+    slots, then this Workbench's earlier serial-bound stock backup.  The derived
+    image is written into the session directory and recorded by digest; the EDL
+    write path below consumes that file exactly like an engineering image.
+    """
+    derived = None
+    slot = None
+    source_kind = 'device-slot'
+    source_session = None
+    errors = []
+    for candidate_slot in ('abl_a', 'abl_b'):
+        try:
+            derived = derive_abl(origin[candidate_slot])
+            slot = candidate_slot
+            break
+        except AblDeriveError as error:
+            errors.append(str(error))
+    if derived is None:
+        backup = _stock_abl_from_sessions(output, serial)
+        if backup is None:
+            raise EdlError(errors[-1] if errors else
+                           'ABL 不是本路线支持的 stock 基线（abl_a/abl_b 均不匹配）')
+        slot, stock, source_session = backup
+        source_kind = 'session-backup'
+        try:
+            derived = derive_abl(stock)
+        except AblDeriveError as error:
+            raise EdlError(str(error)) from error
+    image = derived.pop('image')
+    path = Path(output) / DERIVED_ABL_NAME
+    path.write_bytes(image)
+    if digest_file(path) != derived['derived_sha256']:
+        raise EdlError('derived ABL changed after it was written')
+    derived.setdefault('source_slot', slot)
+    derived.setdefault('source_kind', source_kind)
+    if source_session:
+        derived.setdefault('source_session', source_session)
+    entry['abl_derived'] = derived
+    return {'name': DERIVED_ABL_NAME, 'path': path,
+            'sha256': derived['derived_sha256'], 'bytes': len(image),
+            'sectors': 256}
+
+
+def _minimal_unlock_devinfo(origin, output, entry):
+    """Build the D1 payload from this device's backed-up devinfo only."""
+    if len(origin) != SECTOR:
+        raise EdlError('minimal-unlock devinfo must be exactly 4096 bytes')
+    if origin[:13] != b'ANDROID-BOOT!':
+        raise EdlError('minimal-unlock devinfo magic mismatch')
+    flags = (origin[0x10], origin[0x18])
+    before = digest(origin)
+    entry['devinfo_before_sha256'] = before
+    entry['devinfo_flags_before'] = {'0x10': flags[0], '0x18': flags[1]}
+    if flags == (1, 1):
+        entry.update({'devinfo_generated': False, 'devinfo_status': 'already-unlocked',
+                      'devinfo_after_sha256': before,
+                      'devinfo_sha256': before,
+                      'devinfo_flags_after': {'0x10': 1, '0x18': 1}})
+        entry['devinfo'] = {'mode': 'minimal-unlock', 'status': 'already-unlocked',
+                            'before_sha256': before, 'after_sha256': before}
+        return None
+    if flags != (0, 0):
+        raise EdlError('minimal-unlock devinfo flags must both be 0 or both be 1')
+    generated = bytearray(origin)
+    generated[0x10] = generated[0x18] = 1
+    changed = [index for index, (old, new) in enumerate(zip(origin, generated)) if old != new]
+    if changed != [0x10, 0x18]:
+        raise EdlError('minimal-unlock devinfo would modify bytes beyond unlock flags')
+    path = Path(output) / 'devinfo-minimal-unlocked.bin'
+    path.write_bytes(generated)
+    after = digest(generated)
+    entry.update({'devinfo_generated': True, 'devinfo_status': 'generated',
+                  'devinfo_after_sha256': after, 'devinfo_sha256': after,
+                  'devinfo_flags_after': {'0x10': 1, '0x18': 1}})
+    entry['devinfo'] = {'mode': 'minimal-unlock', 'status': 'generated',
+                        'before_sha256': before, 'after_sha256': after}
+    return {'path': path, 'sha256': after, 'bytes': len(generated), 'sectors': 1}
 
 
 def _write_receipt(session, entry):
@@ -446,7 +596,8 @@ def _write_receipt(session, entry):
     target.write_text(json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
 
 
-def run_unlock(materials, output, target, profile=None, reset=True, start=None, log=None):
+def run_unlock(materials, output, target, profile=None, reset=True, start=None, log=None,
+               include_userdata=False, extensions_installed=None, data_guard=None):
     """Run the single preparation session for one verified 9008 target.
 
     ``materials`` is :class:`foundation.prep.images.Materials`; ``start`` is
@@ -466,6 +617,18 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         'profile': (profile or {}).get('id'),
         'materials': materials.receipt() if hasattr(materials, 'receipt') else {},
         'backup': {}, 'writes': {}, 'self_test': {}, 'readback': {}, 'stages': [],
+        'userdata_skipped': not include_userdata,
+        'userdata': ({'written': False, 'reason': 'default-safe'} if not include_userdata
+                     else {'written': False, 'reason': 'requested'}),
+        'boot_verification': {'status': 'pending'},
+        'extensions_installed': extensions_installed,
+        'data_guard': data_guard,
+        'devinfo_generation': ('target-backup-minimal-unlock'
+                               if getattr(materials, 'devinfo_mode', None) == 'minimal-unlock'
+                               else 'pending-contract'),
+        'route': getattr(materials, 'route', 'legacy-engineering'),
+        'abl_hashes': {}, 'abl_attempts': [],
+        'abl_policy': 'restore-all-attempted-slots', 'active_slot': 'unknown',
     }
 
     def stage(name, detail=None):
@@ -477,12 +640,28 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         if log:
             log('[%7.2fs] %s%s' % (row['at'], name, (': %s' % (detail,)) if detail else ''))
 
+    def before_abl(slot, phase):
+        entry['abl_attempts'].append({'slot': slot, 'phase': phase})
+        stage('abl-program-attempt', {'slot': slot, 'phase': phase})
+
     handle = None
     failure = None
     extents = {}
     origin = {}
     try:
-        handle = (start or start_session)(materials.loader_path(), target)
+        # Re-check every selected payload before any program command, including
+        # the empty-write self-test. This closes the verify-to-write window.
+        minimal_unlock = getattr(materials, 'devinfo_mode', None) == 'minimal-unlock'
+        if minimal_unlock and include_userdata:
+            raise EdlError('self-built route never permits userdata')
+        devinfo = None if minimal_unlock else _material_for_write(materials, 'devinfo', 'devinfo')
+        # The self-built route derives the candidate from this device's own
+        # twice-read stock ABL after the backup, so it has no ABL material.
+        abl = None if minimal_unlock else _material_for_write(materials, 'abl', 'abl')
+        user = (_material_for_write(materials, 'userdata', 'userdata')
+                if include_userdata else None)
+        loader = _loader_for_start(materials)
+        handle = (start or start_session)(loader, target)
         entry['sahara'] = handle.receipt.get('sahara', {})
         entry['configure'] = handle.receipt.get('configure', {})
         firehose = handle.firehose
@@ -490,68 +669,122 @@ def run_unlock(materials, output, target, profile=None, reset=True, start=None, 
         # 1. GPTs and geometry, before a single byte is changed.
         gpts = read_gpts(firehose, output)
         extents = boot_geometry(gpts)
-        partitions = gpt_partitions(gpts[0])
-        userdata = partitions.get('userdata')
-        if userdata is None:
-            raise EdlError('userdata partition is missing from the LUN 0 GPT')
-        expected_sectors = int(materials.sectors_for('userdata'))
-        if userdata[1] != expected_sectors:
-            raise EdlError('unexpected userdata geometry: %d sectors' % (userdata[1],))
-        entry['geometry'] = {'extents': {name: list(value) for name, value in extents.items()},
-                             'userdata': [0, userdata[0], userdata[1]]}
+        userdata = None
+        entry['geometry'] = {'extents': {name: list(value) for name, value in extents.items()}}
+        if include_userdata:
+            partitions = gpt_partitions(gpts[0])
+            userdata = partitions.get('userdata')
+            if userdata is None:
+                raise EdlError('userdata partition is missing from the LUN 0 GPT')
+            expected_sectors = int(materials.sectors_for('userdata'))
+            if userdata[1] != expected_sectors:
+                raise EdlError('unexpected userdata geometry: %d sectors' % (userdata[1],))
+            entry['geometry']['userdata'] = [0, userdata[0], userdata[1]]
         stage('geometry-validated', entry['geometry']['extents'])
         # 2. Backups, each read twice and compared.
         for name in ('devinfo', 'abl_a', 'abl_b'):
             lun, first, count = extents[name]
             origin[name] = backup_twice(firehose, lun, first, count,
                                         output / (name + '.bin'), entry)
-        origin['userdata'] = backup_twice(firehose, 0, userdata[0], userdata[1],
-                                          output / 'userdata.bin', entry)
+        if include_userdata:
+            origin['userdata'] = backup_twice(firehose, 0, userdata[0], userdata[1],
+                                              output / 'userdata.bin', entry)
+        entry['abl_hashes'] = {name: digest(origin[name]) for name in ('abl_a', 'abl_b')}
         stage('backup-verified', {name: digest(data) for name, data in origin.items()})
+        if minimal_unlock:
+            # Derive the candidate ABL from the verified stock slot before any
+            # program command, including the otherwise harmless self-test.
+            abl = _derive_abl_from_stock(origin, output, entry, target.serial)
+            stage('abl-derived', {'source_sha256': entry['abl_derived']['source_sha256'],
+                                  'payload_sha256': entry['abl_derived']['payload_sha256'],
+                                  'derived_sha256': entry['abl_derived']['derived_sha256'],
+                                  'patches': len(entry['abl_derived']['patches']),
+                                  'compression': entry['abl_derived']['compression']['mode']})
+            # Validate and construct D1 before *any* program command, including
+            # the otherwise harmless devinfo self-test.
+            devinfo = _minimal_unlock_devinfo(origin['devinfo'], output, entry)
+            stage('devinfo-minimal-validated', entry['devinfo_status'])
+        else:
+            # The legacy self-test is still a program command. Mark it before
+            # issuing it so a partial transport failure also restores devinfo.
+            entry['devinfo_program_attempted'] = True
+            stage('devinfo-self-test-attempt')
         # 3. Empty-write self-test proves the program path.
-        self_test(firehose, extents, origin, userdata, entry, output)
+        self_test(firehose, extents, origin, entry, output, userdata, before_abl=before_abl,
+                  test_devinfo=not minimal_unlock)
         stage('program-self-test-verified', sorted(entry['self_test']))
         # 4. Unlocked devinfo.
-        devinfo = materials.for_partition('devinfo')
-        write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
-                       devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
-        stage('devinfo-unlocked')
-        # 5. Factory ABL: only differing slots, active slot last.
-        abl = materials.for_partition('abl')
+        if devinfo is not None:
+            entry['devinfo_program_attempted'] = True
+            stage('devinfo-program-attempt')
+            write_verified(firehose, 4, extents['devinfo'][1], extents['devinfo'][2],
+                           devinfo['path'], devinfo['sha256'], entry, 'devinfo', output)
+            stage('devinfo-unlocked')
+        else:
+            stage('devinfo-already-unlocked')
+        # 5. Only differing ABL slots. Both originals are already backed up;
+        # recovery covers every attempted slot without assuming an active slot.
+        if abl is None:
+            raise EdlError('engineering ABL is unavailable before write')
         if digest_file(abl['path']) != abl['sha256']:
             raise EdlError('ABL source digest changed before programming')
+        entry['abl_sha256'] = abl['sha256']
         factory = Path(abl['path']).read_bytes()
         for slot in plan_abl(origin['abl_a'], origin['abl_b'], factory):
+            before_abl(slot, 'engineering-image')
             write_verified(firehose, 4, extents[slot][1], extents[slot][2],
                            abl['path'], abl['sha256'], entry, slot, output)
             stage('abl-written', slot)
         if not any(name in entry['writes'] for name in ('abl_a', 'abl_b')):
             stage('abl-unchanged')
-        # 6. Engineering userdata.
-        user = materials.for_partition('userdata')
-        write_verified(firehose, 0, userdata[0], userdata[1],
-                       user['path'], user['sha256'], entry, 'userdata', output)
-        stage('userdata-written')
+        # 6. Engineering userdata is an explicit, opt-in destructive operation.
+        if include_userdata:
+            write_verified(firehose, 0, userdata[0], userdata[1],
+                           user['path'], user['sha256'], entry, 'userdata', output)
+            entry['userdata'] = {'written': True, 'sha256': user['sha256']}
+            stage('userdata-written')
+        else:
+            stage('userdata-skipped', 'default-safe')
     except Exception as error:  # noqa: BLE001 - recorded, rolled back and re-raised
         failure = error
         entry['error'] = '%s: %s' % (type(error).__name__, error)
         stage('failed', entry['error'])
-        # Restore the active ABL when it was already replaced and the loader can
-        # still be used; without a bootable ABL the camera would not leave 9008.
-        if handle is not None and handle.firehose is not None and 'abl_b' in entry['writes']:
-            try:
-                write_verified(handle.firehose, 4, extents['abl_b'][1], extents['abl_b'][2],
-                               output / 'abl_b.bin', entry['backup']['abl_b.bin']['sha256'],
-                               entry, 'abl_b_rollback', output)
-                stage('abl-rollback-ok')
-            except Exception as rollback_error:  # noqa: BLE001 - reported, not hidden
-                entry['rollback_error'] = str(rollback_error)
-                stage('abl-rollback-failed', entry['rollback_error'])
+        # An attempted program may have changed bytes even if write_verified
+        # never returned. Restore each slot once, in reverse last-touch order.
+        attempts = dict.fromkeys(row['slot'] for row in reversed(entry['abl_attempts']))
+        if handle is not None and handle.firehose is not None:
+            for slot in attempts:
+                try:
+                    lun, first, sectors = extents[slot]
+                    write_verified(handle.firehose, lun, first, sectors,
+                                   output / (slot + '.bin'),
+                                   entry['backup'][slot + '.bin']['sha256'],
+                                   entry, slot + '_rollback', output)
+                    stage('abl-rollback-ok', slot)
+                except Exception as rollback_error:
+                    entry.setdefault('rollback_errors', {})[slot] = str(rollback_error)
+                    stage('abl-rollback-failed', {'slot': slot, 'error': str(rollback_error)})
+            if entry.get('rollback_errors'):
+                entry['rollback_error'] = 'ABL rollback incomplete; loader retained for recovery'
+            if entry.get('devinfo_program_attempted'):
+                try:
+                    lun, first, sectors = extents['devinfo']
+                    write_verified(handle.firehose, lun, first, sectors,
+                                   output / 'devinfo.bin',
+                                   entry['backup']['devinfo.bin']['sha256'], entry,
+                                   'devinfo_rollback', output)
+                    stage('devinfo-rollback-ok')
+                except Exception as rollback_error:
+                    entry.setdefault('rollback_errors', {})['devinfo'] = str(rollback_error)
+                    stage('devinfo-rollback-failed', {'error': str(rollback_error)})
+            if entry.get('rollback_errors'):
+                entry['rollback_error'] = 'rollback incomplete; loader retained for recovery'
         raise
     finally:
         try:
             wrote_something = bool(entry['writes'])
-            should_reset = bool(reset and (failure is None or wrote_something))
+            should_reset = bool(reset and not entry.get('rollback_errors')
+                                and (failure is None or wrote_something))
             entry['reset_skipped'] = not should_reset
             if (handle is not None and handle.uploaded and handle.firehose is not None
                     and getattr(handle.firehose, 'reset_allowed', True) and should_reset):

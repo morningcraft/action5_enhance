@@ -1,6 +1,48 @@
+> **2026-11-29 解锁工具与安装工作台技术预览**：公开入口 `workbench/Start-Menu.command`，0.4 四包，公开模式/诊断/随包可选能力已接；技术预览包 `dist/workbench-public-preview-2026-11-29.zip`（外层未签名，候选包签名保留）。真机同 boot 安装/卸载/重装/回退已验；冷启动已通过；EDL 主机准备就绪，等现场换深刷线。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
 > **2026-11-29 当前优先**：应用框架兼容暂停（分支 `spike/foundation-python-compat` @32cc52b，标签 `2026-11-29-app-framework-compat`），当前先做 0.4 稳定线的解锁/安装一站式 Web 工作台。应用框架兼容不合并、不构建、不签名。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
 
 # Action 5 Enhance
+
+## 双平台发布（CP6 收口，2026-12-02；未公开发布）
+
+同一套响应式前端 + 同一份 `/api` 合约，分别发布 macOS DMG 与 Android APK：
+
+| 平台 | 产物 | 支持范围 | 签名状态 |
+| --- | --- | --- | --- |
+| macOS（Apple Silicon） | `dist/macos/Action5-Workbench-2026-12-01-macOS.dmg` | macOS 13+ / arm64（不支持 Intel） | ad-hoc，未公证；首次打开需右键「打开」 |
+| Android 手机/平板 | `dist/android/Action5Workbench-2026-12-01-public.apk`（本版 Android 真机自取 ABL 已通过） | Android 8.0+（API 26）；已在 Xiaomi 14 验证 | Android Debug（公开构建仍建议换发布签名） |
+
+当前状态与边界（详见 [发布说明](release/RELEASE_NOTES_2026-12-02.md) 与
+[开源许可清单](release/OPEN_SOURCE_LICENSE_INVENTORY_2026-12-02.md)）：
+
+- CP0–CP5A 已完成（CP4 EDL 写入/二次 Root、CP5A 原生 ADB Root 验收均已真机通过）；
+  **CP5B 包导入/安装/回退已完成并真机通过**；Android 端已开放包管理（随包基础包 + 导入可选包）。
+- **公开构建**保留 Qualcomm Firehose loader（按用户决定本地打包，再分发许可风险由发布方承担），
+  但**不再打包候选 ABL**：EDL 备份后由 App 从本机 stock `abl_a`/`abl_b` 现场派生。
+- macOS DMG 与公开 APK 已使用同一份共享前端（`web_dist_sha256=8f629c78…`）；Android 仍为 debug 签名，
+  macOS 仍为 ad-hoc/未公证，正式对外分发前需用户确认发布签名策略。
+- 公开前硬门禁：`workbench/verify-release.mjs` 退出码 0（双平台同 `web_dist_sha256`、
+  同 `contract_version`、签名/材料边界/许可文本达标）。
+
+下载/校验（本地路径，未上传网络）：
+
+```sh
+# 产物完整性（SHA-256 清单见 dist/release-notes/2026-12-02/）
+shasum -a 256 dist/macos/Action5-Workbench-2026-12-01-macOS.dmg
+shasum -a 256 dist/android/Action5Workbench-2026-12-01-public.apk
+
+# 双平台结构/哈希/签名/材料边界一键校验（只读）
+node workbench/verify-release.mjs --report dist/release-notes/2026-12-02/verify-report.json
+
+# macOS：DMG 校验与 App 签名状态（ad-hoc 时 spctl 拒绝属预期）
+hdiutil verify dist/macos/Action5-Workbench-2026-12-01-macOS.dmg
+codesign --verify --deep --strict "dist/macos/Action5 Workbench.app"
+spctl -a -t exec -vv "dist/macos/Action5 Workbench.app"
+
+# Android：签名与内置前端 hash
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs -v dist/android/Action5Workbench-2026-12-01-public.apk
+unzip -p dist/android/Action5Workbench-2026-12-01-public.apk assets/web/manifest.json
+```
 
 > **2026-11-24 当前状态**：target.6候选已封存；Phase A安装冒烟通过。**Phase B真机被目标Python运行时阻塞**（最小Python缺`mmap`/`resource`/`fcntl`）；target.7 WIP只修了探测/父目录/锁，未交付。详见[阻塞与Codex任务](release/PHASE_B_TARGET_RUNTIME_BLOCKER.md)。日常实验机0.4，未发布。
 
@@ -46,7 +88,7 @@ a5CLI 机内目录的可执行文件是 `a5CLI/a5CLI`，`bin/a5cli`、`bin/c5` �
 
 ## 设备准备（EDL）与零依赖便携
 
-原厂/未 Root 相机：Workbench「设备准备」页按 `identify → 9008 unlock → Root ADB → 安装` 运行，材料由用户自备并由 SHA-256 校验；仓库不附带镜像/loader。后端在 `foundation/prep/`，离线测试覆盖虚拟 Firehose/GPT 会话。
+原厂/未 Root 相机：Workbench「设备准备」页按 `identify → 9008 unlock → Root ADB → 安装` 运行，自研路线只需 loader（APK 本地打包），候选 ABL 由机内 stock 现场派生；仓库不附带镜像/ABL。后端在 `foundation/prep/`，离线测试覆盖虚拟 Firehose/GPT 会话。
 
 零依赖便携版内置 Node/Python/adb/libusb/pyusb/edlclient：
 

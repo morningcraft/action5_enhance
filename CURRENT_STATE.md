@@ -1,7 +1,30 @@
 # Action 5 Enhance 当前状态
 
+## 2026-12-01 真机验收反馈修复（代码）
+
+纳入 DSH 实机对照的 stdin 去 `-x` 修正；dispatch stdout 隔离、单 JSON 回执、写后状态故障警告、严格回读证明和 restore 写前防重已补齐。Node 记录退出／输出／请求失败诊断，页面支持只读过期会话恢复并展示错误，写入不自动重试。 [实施记录](release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
+
+此前设备会话已验证实际 stock→自研 Root 写入和 Root／cmdline／服务；原有 UI 400／403 尚待用当前修复版重新验收，真实回滚及第二台仍待独立设备会话。本次只改代码与离线测试。
+
+## 2026-12-01 自研 root 路线工作台（代码与离线验收）
+
+分支 `feat/workbench-root-flow-20261201` 基于 `fc6819a`。已实现计划工作包 1–5 和文档 8，旧路线保持默认，新路线显式选择，固定候选 ABL 和 loader，从本机会话备份生成 D1，失败恢复 devinfo 与 ABL，严格校验 Root／cmdline／四服务。USB 状态区分 9008、900e、普通 USB、ADB、fastboot、未连接和其他设备，网页有材料、D1 与启动证据。Root 前能力包状态不可读也能完成准备流程。
+
+本轮只有代码、合成材料、fixture 与浏览器测试；实际实验机和第二台设备的操作、冷启动与回滚属于独立验收工作包 6–7。没有生成新发行件。 [实施与接续](release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md)
+
+## 2026-11-30 DSH 复核 R1／R2 修复（离线）
+
+同一修复分支补齐双槽 ABL 失败回滚，覆盖部分写入和读回失败；去掉 B 活跃槽假设，回滚不完整则保留 loader。启动检查与修复脚本均改为 stdin 传送，实际主机子进程已验证完整大载荷。DSH 真机执行、devinfo 合同与 R4 继续按原分工验收。 [实施说明](release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)
+
+## 2026-11-29 Workbench EDL 安全流程修复（离线）
+
+在独立分支 `fix/workbench-edl-safe-flow` 实现默认保留 userdata、双路径材料检查、已装扩展保护、120 秒启动确认、固定范围的原厂启动修复和两步恢复计划。会话回滚与原厂恢复明确区分，恢复确认绑定展示过的来源摘要。虚拟 Firehose 与浏览器覆盖成功、超时和修复。devinfo 设备字段合同缺失，当前采用严格校验的用户文件 fallback。
+
+此轮由 Codex 离线实现，没有连接相机或生成发行件。11 月 29 日 DSH 的 EDL 后卡 logo 已修复并重装四包，photo-enhance 0.4.2 在独立修复分支验收；历史下方的“真实 EDL 未做”仅适用于此前版本。设备状态以 DSH 实机回执为准。 [实施与验收交接](release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md)
+
 ## 2026-11-29 当前优先（应用框架兼容暂停 / 解锁工具与安装工作台）
 
+- **2026-11-29 工作台技术预览**：公开入口/0.4 四包/诊断/随包可选包已接；fixture 安装/回退/卸载通过；预览包 `dist/workbench-public-preview-2026-11-29.zip`。真机同 boot 安装/卸载/重装/回退已验；冷重启后 USB 未自动枚举，需现场重插/唤醒；真实 EDL 未做。
 - 应用框架兼容已保存：分支 `spike/foundation-python-compat` @`32cc52b`，标签 `2026-11-29-app-framework-compat`；离线复核通过，但 target helper 权限/目标验收未完成，构建门继续关闭。
 - 当前暂停应用框架兼容，优先 **0.4 稳定线解锁 + 安装一站式 Web 工作台**：[工作台计划](release/PUBLIC_WORKBENCH_PLAN.md)。
 - 日常相机基线仍为 0.4.2/0.4.0/0.4.1/0.4.0；未发布。

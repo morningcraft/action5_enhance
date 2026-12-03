@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import unittest
+import json
 from unittest import mock
 
 import prep_support as support
@@ -107,6 +108,13 @@ class IdentityRuleTests(unittest.TestCase):
             module.require_root_adb(output, '')
         with self.assertRaisesRegex(module.UsbError, 'multiple'):
             module.require_root_adb(output + output.splitlines()[1] + '\n', 'qcs8550_ac204')
+        # After an engineering reboot adb may omit product; the selected USB
+        # location is still sufficient to bind the Root transport.
+        no_product = ('List of devices attached\n'
+                      '123456789ABCDEF device usb:17891328X transport_id:1\n')
+        self.assertEqual(module.require_root_adb(no_product, 'qcs8550_ac204',
+                                                 expected_usb='01110000'),
+                         {'serial': '123456789ABCDEF', 'transport': '1', 'usb': '17891328X'})
 
     def test_target_requires_serial_and_cid(self):
         module = load('usb_devices')
@@ -171,6 +179,34 @@ class PrivacyTests(unittest.TestCase):
         entries = [path for path in PREP.iterdir()
                    if path.is_file() or (path.is_dir() and path.name != '__pycache__')]
         for path in entries:
+            if path.name == 'manifests':
+                self.assertTrue(path.is_dir())
+                self.assertFalse(path.is_symlink())
+                contents = list(path.iterdir())
+                self.assertEqual([item.name for item in contents],
+                                 ['self-built-engineering-2026-12-01.json'])
+                self.assertFalse(contents[0].is_symlink())
+                self.assertIsInstance(json.loads(contents[0].read_text()), dict)
+                continue
+            if path.name == 'abl':
+                # Vendored offline ABL parser/patcher plus its identity spec.
+                # Source and JSON metadata only: no image, loader or backup.
+                self.assertTrue(path.is_dir())
+                self.assertFalse(path.is_symlink())
+                for item in sorted(path.rglob('*')):
+                    if '__pycache__' in item.parts:
+                        continue
+                    self.assertFalse(item.is_symlink(), str(item))
+                    if item.is_dir():
+                        continue
+                    self.assertIn(item.suffix, {'.py', '.json'},
+                                  'unexpected abl payload: ' + str(item))
+                    if item.suffix == '.json':
+                        self.assertIsInstance(json.loads(item.read_text()), dict)
+                self.assertEqual(
+                    sorted(item.name for item in (path / 'specs').iterdir()),
+                    ['cand_c_w22_minimal.json'])
+                continue
             self.assertIn(path.suffix, {'.py', '.md'}, 'unexpected prep payload: ' + path.name)
             self.assertFalse(path.is_symlink())
 

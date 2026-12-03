@@ -41,8 +41,12 @@ class DeviceHost:
         found = []
         for line in run(['adb','devices','-l']).decode().splitlines():
             fields=line.split()
-            if (fields[1:2]==['device'] and 'product:'+self.profile['model'] in fields and
-                    ({f'usb:{location}',f'usb:{location}X'} & set(fields))):
+            # The USB location was already matched to the selected camera through
+            # ioreg.  adb does not always re-advertise the product field after an
+            # engineering reboot, so requiring product would make a healthy Root
+            # camera look absent.  Match the selected USB location and require one
+            # unambiguous ADB transport.
+            if fields[1:2]==['device'] and ({f'usb:{location}',f'usb:{location}X'} & set(fields)):
                 found += [x.split(':')[1] for x in fields if re.fullmatch(r'transport_id:[1-9]\d*',x)]
         if len(found)!=1:
             raise RuntimeError('Selected camera has no unique ADB transport')

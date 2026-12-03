@@ -33,7 +33,7 @@ INTERNAL_ROOT = "/mnt/media_rw/emulated/A5Enhance"
 SD_ROOT = "/mnt/media_rw/sd/A5Enhance"
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
 MAX_TITLE_BYTES = 1024
-NAMING_POLICY_VERSION = 1
+NAMING_POLICY_VERSION = 2
 MAX_ASSETS = 512
 MAX_VISIBLE = 100
 MAX_CANDIDATES = 512
@@ -719,9 +719,13 @@ def _sync_visible_import_names(catalog: dict[str, Any], base: str = BASE) -> Non
             continue
         ordered = sorted(asset["sources"], key=lambda source: (
             0 if source["volume"] == "internal" else 1, source["path"].casefold()))
-        primary = next((source for source in ordered if source.get("title_status") == "valid" and
-                        isinstance(source.get("title"), str)), ordered[0])
-        name = primary.get("title") if primary.get("title_status") == "valid" else Path(primary["path"]).stem
+        # Imported LUTs are named by the file the user copied.  Third-party
+        # CUBE TITLE metadata is not trustworthy: some files contain a bare
+        # number ("3") and some contain GBK bytes that are accidentally valid
+        # UTF-8 (for example "ͨ͸").  Those names render as "3" or missing-glyph
+        # boxes in the camera UI.  Keep TITLE as metadata, but never let it
+        # replace a real filename.
+        name = Path(ordered[0]["path"]).stem
         asset["name"] = name
         asset["ui_name"] = _ui_name(name, asset["id"])
         if "display_name" in asset and not _name_fits(asset.get("display_name")):

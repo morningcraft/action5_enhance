@@ -1,0 +1,131 @@
+{
+  "name": "Action 5 Workbench icon",
+  "generated": "2026-12-02",
+  "assets": [
+    {
+      "path": "README.md",
+      "bytes": 836,
+      "sha256": "9e9393a235e80c74d2af99b3dae4d2e23d9b39dcbd1b87e485d8b12021e0dc59"
+    },
+    {
+      "path": "action5-workbench-icon-1024.png",
+      "bytes": 79714,
+      "sha256": "0ead950fb3eb941c4b65ccc2d51ac5a695c8818d11f6a00c9b05fd6841d5e412"
+    },
+    {
+      "path": "action5-workbench-icon-192.png",
+      "bytes": 11159,
+      "sha256": "afab0fbd0c0ec2aac53a83ee3eb38c93e6bc49487989b54e9b22dc1bc2ac3a1e"
+    },
+    {
+      "path": "action5-workbench-icon-48.png",
+      "bytes": 2001,
+      "sha256": "462a92561bf35765b64fa0049fa5509c5bfa1178b9f5396d6f9d7cef5a8e1ea8"
+    },
+    {
+      "path": "action5-workbench-icon-512.png",
+      "bytes": 36142,
+      "sha256": "3f4e2e1656def30eb5afb7f20d5f2488515159d1643bf2e13324462a8e6fd922"
+    },
+    {
+      "path": "action5-workbench-icon-96.png",
+      "bytes": 4615,
+      "sha256": "7314b927baa9e4538e766c535f507400ec51009e85d05a85769a756a799eaad9"
+    },
+    {
+      "path": "action5-workbench-icon.svg",
+      "bytes": 2190,
+      "sha256": "6decf027dd1e44be57042bce9b5bef10c0879d1e5c981403974ab123d370ddd9"
+    },
+    {
+      "path": "action5-workbench.icns",
+      "bytes": 242481,
+      "sha256": "d7798198793dfd61f410f9525249f855c8cc895ab4e5d7d00c6ecc3cd43608b3"
+    },
+    {
+      "path": "android/mipmap-hdpi/ic_workbench.png",
+      "bytes": 3309,
+      "sha256": "ca826eb2763d6648e4eb64634fafb2970e54de49e6761890960d1f715167d233"
+    },
+    {
+      "path": "android/mipmap-mdpi/ic_workbench.png",
+      "bytes": 2001,
+      "sha256": "462a92561bf35765b64fa0049fa5509c5bfa1178b9f5396d6f9d7cef5a8e1ea8"
+    },
+    {
+      "path": "android/mipmap-xhdpi/ic_workbench.png",
+      "bytes": 4615,
+      "sha256": "7314b927baa9e4538e766c535f507400ec51009e85d05a85769a756a799eaad9"
+    },
+    {
+      "path": "android/mipmap-xxhdpi/ic_workbench.png",
+      "bytes": 7680,
+      "sha256": "ef8c16cea44164cb1bcb7e344e7ebd0325e874285ff8bc2af99dee781db495cc"
+    },
+    {
+      "path": "android/mipmap-xxxhdpi/ic_workbench.png",
+      "bytes": 11159,
+      "sha256": "afab0fbd0c0ec2aac53a83ee3eb38c93e6bc49487989b54e9b22dc1bc2ac3a1e"
+    },
+    {
+      "path": "favicon.ico",
+      "bytes": 29612,
+      "sha256": "32c8c9b2182ad5da50779cac96bcded7ca425fa54987efb16b05e983ebd436db"
+    },
+    {
+      "path": "png/action5-workbench-icon-1024.png",
+      "bytes": 79714,
+      "sha256": "0ead950fb3eb941c4b65ccc2d51ac5a695c8818d11f6a00c9b05fd6841d5e412"
+    },
+    {
+      "path": "png/action5-workbench-icon-128.png",
+      "bytes": 6712,
+      "sha256": "d71c19d33774ba9df86717ab1cf77a8747bbe1c25fceb1a91daca7be34841e3e"
+    },
+    {
+      "path": "png/action5-workbench-icon-16.png",
+      "bytes": 630,
+      "sha256": "ece3f4296df69851000ffbc8599c31f3a5f25cf147fb38b955f778efa4edbb4f"
+    },
+    {
+      "path": "png/action5-workbench-icon-192.png",
+      "bytes": 11159,
+      "sha256": "afab0fbd0c0ec2aac53a83ee3eb38c93e6bc49487989b54e9b22dc1bc2ac3a1e"
+    },
+    {
+      "path": "png/action5-workbench-icon-256.png",
+      "bytes": 15887,
+      "sha256": "1f2ff4f607ceebdc9bbb8efedff71c3a9bb321413b57c4e18825816096e0718e"
+    },
+    {
+      "path": "png/action5-workbench-icon-32.png",
+      "bytes": 1292,
+      "sha256": "8dbdb07996c113feced5d4c6c76f3ea05a8969f11ddbd295120fb4c828e23b3b"
+    },
+    {
+      "path": "png/action5-workbench-icon-48.png",
+      "bytes": 2001,
+      "sha256": "462a92561bf35765b64fa0049fa5509c5bfa1178b9f5396d6f9d7cef5a8e1ea8"
+    },
+    {
+      "path": "png/action5-workbench-icon-512.png",
+      "bytes": 36142,
+      "sha256": "3f4e2e1656def30eb5afb7f20d5f2488515159d1643bf2e13324462a8e6fd922"
+    },
+    {
+      "path": "png/action5-workbench-icon-64.png",
+      "bytes": 2801,
+      "sha256": "b2e6d163a663ad6293fa4358bcff832645b9e168e27f8248d3fa9a993d6d2529"
+    },
+    {
+      "path": "png/action5-workbench-icon-96.png",
+      "bytes": 4615,
+      "sha256": "7314b927baa9e4538e766c535f507400ec51009e85d05a85769a756a799eaad9"
+    },
+    {
+      "path": "social/action5-workbench-social-1280x640.png",
+      "bytes": 52021,
+      "sha256": "7899e6bd48b2d15ed566fc0720a66c3e30db70bb59c339b1362d666c56df23b0"
+    }
+  ]
+}

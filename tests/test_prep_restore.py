@@ -33,16 +33,22 @@ class PlanTests(unittest.TestCase):
         session = self.stock_session()
         plan = restore.load_plan(session.root)
         self.assertEqual(sorted(plan['entries']),
-                         ['abl_a', 'abl_b', 'devinfo', 'userdata'])
+                         ['abl_a', 'abl_b', 'devinfo'])
+        self.assertTrue(plan['userdata_skipped'])
         self.assertEqual(plan['serial'], support.DEVICE_SERIAL)
         self.assertRegex(plan['receipt_sha256'], r'^[0-9a-f]{64}$')
         self.assertEqual(plan['entries']['devinfo']['lun'], 4)
         self.assertEqual(plan['entries']['devinfo']['first'], DEVINFO_FIRST)
         self.assertEqual(plan['entries']['abl_a']['first'], ABL_A_FIRST)
         self.assertEqual(plan['entries']['abl_b']['first'], ABL_B_FIRST)
-        self.assertEqual(plan['entries']['userdata']['lun'], 0)
-        self.assertEqual(plan['entries']['userdata']['first'], USERDATA_FIRST)
         self.assertEqual(plan['entries']['abl_a']['sha256'], sha(session.files['abl_a.bin']))
+
+    def test_full_plan_is_explicit_about_userdata(self):
+        session = self.stock_session()
+        plan = restore.load_plan(session.root, include_userdata=True)
+        self.assertIn('userdata', plan['entries'])
+        self.assertFalse(plan['userdata_skipped'])
+        self.assertEqual(plan['entries']['userdata']['first'], USERDATA_FIRST)
 
     def test_tampered_source_is_rejected(self):
         session = self.stock_session()
@@ -96,58 +102,73 @@ class PlanTests(unittest.TestCase):
             restore.load_plan(session.root)
 
 
-class SlotATests(unittest.TestCase):
+class RestoreModeTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory(prefix='a5-prep-slot-a-')
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)
         self.factory = b'F' * (SECTOR * 256)
 
-    def session_with_engineering_slot_a(self):
-        return support.build_prep_session(self.root / 'session', abl_a=self.factory,
-                                          factory_sha=sha(self.factory))
+    def test_session_mode_accepts_engineering_backups_without_claiming_stock(self):
+        session = support.build_prep_session(self.root / 'session', abl_a=self.factory,
+                                             factory_sha=sha(self.factory))
+        plan = restore.load_plan(session.root)
+        self.assertEqual(plan['mode'], 'session-rollback')
+        self.assertEqual(plan['entries']['abl_a']['sha256'], sha(self.factory))
 
-    def test_engineering_slot_a_requires_an_explicit_original(self):
-        session = self.session_with_engineering_slot_a()
-        with self.assertRaisesRegex(restore.RestoreError, 'engineering ABL'):
-            restore.load_plan(session.root)
+    def test_stock_mode_requires_serial_bound_manifest_and_uses_its_sources(self):
+        session = support.build_prep_session(self.root / 'session')
+        source_dir = self.root / 'stock'; source_dir.mkdir()
+        sources = {}
+        for name in ('devinfo', 'abl_a', 'abl_b'):
+            data = session.files[name + '.bin']
+            target = source_dir / (name + '.bin'); target.write_bytes(data)
+            sources[name] = {'source': str(target), 'sha256': sha(data)}
+        plan = restore.load_plan(session.root, mode='stock', original_manifest={
+            'schema': 1, 'kind': 'stock-backup', 'serial': support.DEVICE_SERIAL,
+            'sources': sources})
+        self.assertEqual(plan['mode'], 'stock-restore')
+        self.assertEqual(plan['entries']['abl_a']['source'], str(Path(sources['abl_a']['source']).resolve()))
 
-    def test_old_session_without_factory_digest_requires_an_explicit_original(self):
-        session = support.build_prep_session(self.root / 'session', with_geometry=False)
-        with self.assertRaisesRegex(restore.RestoreError, 'engineering ABL'):
-            restore.load_plan(session.root)
+    def test_stock_mode_rejects_session_engineering_abl_sources(self):
+        session = support.build_prep_session(
+            self.root / 'session', abl_a=self.factory, abl_b=self.factory,
+            factory_sha=sha(self.factory))
+        sources = {name: {'source': str(session.root / (name + '.bin')),
+                          'sha256': sha(session.files[name + '.bin'])}
+                   for name in ('devinfo', 'abl_a', 'abl_b')}
+        with self.assertRaisesRegex(restore.RestoreError, 'known engineering ABL'):
+            restore.load_plan(session.root, mode='stock', original_manifest={
+                'schema': 1, 'kind': 'stock-backup', 'serial': support.DEVICE_SERIAL,
+                'sources': sources})
 
-    def test_explicit_original_slot_a_is_accepted(self):
-        session = self.session_with_engineering_slot_a()
-        content = b'S' * (SECTOR * 256)
-        source = self.root / 'stock-abl-a.img'
-        source.write_bytes(content)
-        plan = restore.load_plan(session.root, abl_a=source, abl_a_sha256=sha(content))
-        self.assertEqual(plan['entries']['abl_a']['sha256'], sha(content))
-        self.assertEqual(plan['entries']['abl_a']['source'], str(source.resolve()))
-        self.assertEqual(plan['entries']['abl_a']['first'], ABL_A_FIRST)
-        self.assertEqual(plan['entries']['abl_a']['sectors'], 256)
+    def test_engineering_digest_reads_current_nested_receipt_shape(self):
+        digest = sha(self.factory)
+        known = restore._known_engineering_abl_digests({
+            'materials': {'items': {'abl-factory.img': {'sha256': digest}}}})
+        self.assertIn(digest, known)
 
-    def test_explicit_original_needs_a_digest(self):
-        session = self.session_with_engineering_slot_a()
-        source = self.root / 'stock-abl-a.img'
-        source.write_bytes(b'S' * (SECTOR * 256))
-        with self.assertRaisesRegex(restore.RestoreError, 'sha256'):
-            restore.load_plan(session.root, abl_a=source)
+    def test_stock_manifest_file_resolves_relative_sources_at_its_own_location(self):
+        session = support.build_prep_session(self.root / 'session')
+        source_dir = self.root / 'stock'; source_dir.mkdir()
+        sources = {}
+        for name in ('devinfo', 'abl_a', 'abl_b'):
+            data = session.files[name + '.bin']
+            target = source_dir / (name + '.bin'); target.write_bytes(data)
+            sources[name] = {'source': name + '.bin', 'sha256': sha(data)}
+        manifest_path = source_dir / 'original.json'
+        manifest_path.write_text(json.dumps({'schema': 1, 'kind': 'stock-backup',
+                                             'serial': support.DEVICE_SERIAL, 'sources': sources}))
+        plan = restore.load_plan(session.root, mode='stock', original_manifest=manifest_path)
+        self.assertEqual(plan['entries']['abl_a']['source'], str((source_dir / 'abl_a.bin').resolve()))
 
-    def test_explicit_original_digest_must_match(self):
-        session = self.session_with_engineering_slot_a()
-        source = self.root / 'stock-abl-a.img'
-        source.write_bytes(b'S' * (SECTOR * 256))
-        with self.assertRaisesRegex(restore.RestoreError, 'does not match the supplied'):
-            restore.load_plan(session.root, abl_a=source, abl_a_sha256=sha(b'other'))
-
-    def test_explicit_factory_image_is_rejected_as_original(self):
-        session = self.session_with_engineering_slot_a()
-        source = self.root / 'engineering-abl.img'
-        source.write_bytes(self.factory)
-        with self.assertRaisesRegex(restore.RestoreError, 'engineering ABL, not the original'):
-            restore.load_plan(session.root, abl_a=source, abl_a_sha256=sha(self.factory))
+    def test_stock_mode_rejects_wrong_serial_or_missing_manifest(self):
+        session = support.build_prep_session(self.root / 'session')
+        with self.assertRaisesRegex(restore.RestoreError, 'original_manifest'):
+            restore.load_plan(session.root, mode='stock')
+        with self.assertRaisesRegex(restore.RestoreError, 'session serial'):
+            restore.load_plan(session.root, mode='stock', original_manifest={
+                'schema': 1, 'kind': 'stock-backup', 'serial': 'DEADBEEF', 'sources': {}})
 
     def test_session_without_userdata_backup_plans_no_userdata(self):
         session = support.build_prep_session(self.root / 'session', with_userdata=False,
@@ -164,7 +185,7 @@ class RunRestoreTests(unittest.TestCase):
         self.factory = b'F' * (SECTOR * 256)
         self.session = support.build_prep_session(self.root / 'session', userdata_sectors=4,
                                                   factory_sha=sha(self.factory))
-        self.plan = restore.load_plan(self.session.root)
+        self.plan = restore.load_plan(self.session.root, include_userdata=True)
         self.loader = self.root / 'prog_ufs_firehose_sm8550.elf'
         self.loader.write_bytes(b'L' * 4096)
         self.target = support.make_target()
@@ -184,7 +205,7 @@ class RunRestoreTests(unittest.TestCase):
                                        userdata=b'Z' * (SECTOR * 4))
         calls = []
         receipt = restore.run_restore(self.plan, self.output, self.target, self.loader,
-                                      start=self.start(device, calls))
+                                      include_userdata=True, start=self.start(device, calls))
         self.assertTrue(receipt['ok'])
         self.assertTrue(receipt['reset_ack'])
         self.assertEqual(device.resets, 1)
@@ -198,12 +219,13 @@ class RunRestoreTests(unittest.TestCase):
         self.assertEqual(device.userdata, self.session.files['userdata.bin'])
         self.assertEqual(sorted(receipt['current']), ['abl_a', 'abl_b', 'devinfo'])
         self.assertTrue(all(item['verified'] for item in receipt['writes'].values()))
-        self.assertEqual(receipt['mode'], 'stock-restore')
+        self.assertEqual(receipt['mode'], 'session-rollback')
         self.assertTrue((self.output / 'receipt.json').is_file())
 
     def test_userdata_can_be_skipped(self):
+        plan = restore.load_plan(self.session.root)
         device = support.VirtualDevice(userdata_sectors=4)
-        receipt = restore.run_restore(self.plan, self.output, self.target, self.loader,
+        receipt = restore.run_restore(plan, self.output, self.target, self.loader,
                                       include_userdata=False, start=self.start(device))
         self.assertTrue(receipt['ok'])
         self.assertNotIn('userdata', receipt['writes'])
@@ -213,18 +235,30 @@ class RunRestoreTests(unittest.TestCase):
     def test_live_geometry_mismatch_is_refused_before_writing(self):
         plan = json.loads(json.dumps(self.plan))
         plan['entries']['devinfo']['first'] += 1
+        plan['plan_sha256'] = restore._plan_sha(plan['entries'], plan['receipt_sha256'],
+                                                plan['mode'], include_userdata=True)
         device = support.VirtualDevice(userdata_sectors=4)
         with self.assertRaisesRegex(restore.RestoreError, 'live GPT geometry'):
             restore.run_restore(plan, self.output, self.target, self.loader,
-                                start=self.start(device))
+                                include_userdata=True, start=self.start(device))
         self.assertEqual(device.writes, [])
         self.assertEqual(device.resets, 0)
+
+    def test_source_tampering_is_rejected_before_opening_a_session(self):
+        plan = restore.load_plan(self.session.root)
+        source = Path(plan['entries']['devinfo']['source'])
+        source.write_bytes(b'X' * SECTOR)
+        called = []
+        with self.assertRaisesRegex(restore.RestoreError, 'changed before device access'):
+            restore.run_restore(plan, self.output, self.target, self.loader,
+                                start=lambda *args: called.append(args))
+        self.assertEqual(called, [])
 
     def test_failed_write_stops_and_keeps_a_readable_receipt(self):
         device = support.VirtualDevice(userdata_sectors=4, fail_on='abl_b.bin')
         with self.assertRaises(RuntimeError):
             restore.run_restore(self.plan, self.output, self.target, self.loader,
-                                start=self.start(device))
+                                include_userdata=True, start=self.start(device))
         receipt = json.loads((self.output / 'receipt.json').read_text())
         self.assertFalse(receipt['ok'])
         self.assertIn('injected program failure', receipt['error'])
@@ -236,15 +270,15 @@ class RunRestoreTests(unittest.TestCase):
         self.output.mkdir()
         with self.assertRaisesRegex(restore.RestoreError, 'already exists'):
             restore.run_restore(self.plan, self.output, self.target, self.loader,
-                                start=self.start(support.VirtualDevice(userdata_sectors=4)))
+                                include_userdata=True, start=self.start(support.VirtualDevice(userdata_sectors=4)))
 
     def test_plan_without_boot_source_is_refused(self):
         plan = dict(self.plan)
         plan['entries'] = {name: value for name, value in plan['entries'].items()
                            if name != 'abl_a'}
-        with self.assertRaisesRegex(restore.RestoreError, 'missing a boot partition'):
+        with self.assertRaisesRegex(restore.RestoreError, 'no source'):
             restore.run_restore(plan, self.output, self.target, self.loader,
-                                start=self.start(support.VirtualDevice()))
+                                include_userdata=True, start=self.start(support.VirtualDevice()))
 
 
 if __name__ == '__main__':

@@ -295,3 +295,40 @@ release/PHASE_B_CONTROL_TEST_PLAN.md,Phase B controller local implementation,CC-
 tests/test_executor_cleanup.py,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
 tests/test_phase_b_clock.py,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
 release/native-sdk-baseline-0.5.3.json,Phase B review fixes local implementation,GPL-3.0-or-later,local-review
+workbench/Start-Camera.command,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/Start-Menu.command,action5_enhance local implementation,GPL-3.0-or-later,local-review
+workbench/README.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+workbench/SUPPORT_MATRIX.md,action5_enhance local implementation,CC-BY-SA-4.0,local-review
+workbench/release-public.pem,action5_enhance release public key; no private material,GPL-3.0-or-later,local-review
+workbench/review-public.pem,action5_enhance review public key; no private material,GPL-3.0-or-later,local-review
+tools/build-public-preview.py,action5_enhance public preview assembly,GPL-3.0-or-later,local-review
+foundation/prep/boot.py,EDL startup verification and bounded recovery,GPL-3.0-or-later,local-review
+foundation/prep/fixture_bridge.py,EDL offline virtual session bridge,GPL-3.0-or-later,local-review
+tests/test_prep_boot.py,EDL startup and repair regression tests,GPL-3.0-or-later,local-review
+tests/workbench_edl_browser.mjs,EDL offline browser acceptance,GPL-3.0-or-later,local-review
+release/CODEX_WORKBENCH_EDL_SAFE_FLOW_TASK.md,Workbench EDL safety task,CC-BY-SA-4.0,local-review
+release/WORKBENCH_EDL_SAFE_FLOW_IMPLEMENTATION.md,Workbench EDL safety implementation handoff,CC-BY-SA-4.0,local-review
+tests/test_prep_failure_recovery.py,Two-slot EDL failure recovery tests,GPL-3.0-or-later,local-review
+tests/test_prep_adb_stdin.py,ADB stdin transport regression tests,GPL-3.0-or-later,local-review
+foundation/prep/routes.py,Fixed self-built engineering route metadata,GPL-3.0-or-later,local-review
+foundation/prep/usb_state.py,Read-only host USB classification,GPL-3.0-or-later,local-review
+foundation/prep/manifests/self-built-engineering-2026-12-01.json,Fixed root route identity metadata,GPL-3.0-or-later,local-review
+tests/test_prep_root_bridge.py,Root route API offline regression tests,GPL-3.0-or-later,local-review
+tests/test_prep_root_route.py,Root material and D1 fixture tests,GPL-3.0-or-later,local-review
+tests/test_prep_usb_state.py,Host USB classification fixture tests,GPL-3.0-or-later,local-review
+tests/workbench_root_browser.mjs,Root route browser fixture acceptance,GPL-3.0-or-later,local-review
+release/WORKBENCH_ROOT_FLOW_IMPLEMENTATION.md,Root flow code implementation handoff,CC-BY-SA-4.0,local-review
+workbench/prep-process.mjs,Bounded prep process JSON and local diagnostics,GPL-3.0-or-later,local-review
+tests/workbench_prep_process.test.mjs,Prep process protocol and redaction tests,GPL-3.0-or-later,local-review
+tests/workbench_prep_http.test.mjs,Offline prep HTTP diagnostics acceptance,GPL-3.0-or-later,local-review
+tests/workbench_session_browser.mjs,Workbench session and initialization browser tests,GPL-3.0-or-later,local-review
+tests/test_prep_bridge_output.py,Prep stdout and verified postwrite warning regressions,GPL-3.0-or-later,local-review
+foundation/prep/abl_derive.py,ABL self-derivation from stock partition,GPL-3.0-or-later,local-review
+foundation/prep/abl/__init__.py,ABL self-derivation package,GPL-3.0-or-later,local-review
+foundation/prep/abl/abl_common.py,Qualcomm ABL ELF/FV/FFS/LZMA/PH2 primitives,GPL-3.0-or-later,local-review
+foundation/prep/abl/abl_patch.py,Reviewed ABL patch application,GPL-3.0-or-later,local-review
+foundation/prep/abl/specs/cand_c_w22_minimal.json,Reviewed two-instruction ABL patch spec,GPL-3.0-or-later,local-review
+third_party/python/README.md,Bundled Python EDL runtime provenance,CC-BY-SA-4.0,local-review
+third_party/python/edlclient-3.62-colorama-0.4.6.tar.gz,edlclient 3.62 source (GPL-3.0) + colorama 0.4.6 (BSD-3-Clause),GPL-3.0-or-later / BSD-3-Clause,local-review
+third_party/python/EDLCLIENT-LICENSE-GPL-3.0.txt,edlclient license text,GPL-3.0,local-review
+third_party/python/COLORAMA-LICENSE-BSD-3-Clause.txt,colorama license text,BSD-3-Clause,local-review

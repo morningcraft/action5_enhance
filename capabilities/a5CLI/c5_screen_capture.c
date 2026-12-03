@@ -43,10 +43,10 @@ static const char *copy_pixels(int card, const struct display *display,
                                const struct drm_mode_fb_cmd2 *buffer,
                                uint8_t *pixels, int *changed)
 {
-    if (buffer->width != display->buffer_width || buffer->height != display->buffer_height ||
+    if (buffer->width < display->width || buffer->height < display->height ||
         buffer->pixel_format != DRM_FORMAT_ARGB8888 || !buffer->handles[0] ||
         !(buffer->flags & DRM_MODE_FB_MODIFIERS) || buffer->modifier[0] != DRM_FORMAT_MOD_LINEAR ||
-        buffer->pitches[0] < buffer->width * 4U)
+        buffer->pitches[0] < display->width * 4U)
         return "GUI framebuffer geometry or pixel format is unsupported";
 
     uint64_t length = (uint64_t)buffer->offsets[0] + (uint64_t)buffer->pitches[0] * buffer->height;
@@ -144,29 +144,47 @@ static const char *capture(int card, const struct display *display, uint8_t *pix
 
 int main(int argc, char **argv)
 {
-    const struct display *display = NULL;
-    if (argc == 2) {
+    const struct display *base = NULL;
+    uint32_t plane_override = 0;
+    if (argc >= 2) {
         if (!strcmp(argv[1], rear.name))
-            display = &rear;
+            base = &rear;
         else if (!strcmp(argv[1], front.name))
-            display = &front;
+            base = &front;
     }
-    if (!display) {
-        fprintf(stderr, "Usage: c5_screen_capture rear|front\n");
+    if (argc == 4 && !strcmp(argv[2], "--plane")) {
+        char *end = NULL;
+        unsigned long value = strtoul(argv[3], &end, 0);
+        if (!end || *end || !value || value > UINT32_MAX)
+            base = NULL;
+        else
+            plane_override = (uint32_t)value;
+    } else if (argc != 2) {
+        base = NULL;
+    }
+    if (!base) {
+        fprintf(stderr, "Usage: c5_screen_capture rear|front [--plane ID]\n");
         return 2;
     }
+    struct display selected = *base;
+    if (plane_override) selected.plane = plane_override;
 
     int card = open("/dev/dri/card0", O_RDONLY | O_CLOEXEC);
     if (card < 0) {
         perror("ScreenView could not open the display device for reading");
         return 1;
     }
-    size_t length = (size_t)display->width * display->height * 4U;
+    size_t length = (size_t)selected.width * selected.height * 4U;
     uint8_t *pixels = malloc(length);
-    const char *error = pixels ? capture(card, display, pixels) : "could not allocate capture memory";
+    const char *error = pixels ? capture(card, &selected, pixels) : "could not allocate capture memory";
     close(card);
     if (!error) {
-        if (printf("A5GUI1 %s %u %u\n", display->name, display->width, display->height) < 0 ||
+        size_t nonzero = 0;
+        for (size_t i = 0; i < length; i++) nonzero += pixels[i] != 0;
+        if (!nonzero) error = "selected GUI plane is empty; pass --plane or use ui-render for the UI scene";
+    }
+    if (!error) {
+        if (printf("A5GUI1 %s %u %u plane=%u\n", selected.name, selected.width, selected.height, selected.plane) < 0 ||
             fwrite(pixels, 1, length, stdout) != length || fflush(stdout))
             error = "could not transfer the capture";
     }

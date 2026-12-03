@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "route": "self-built-engineering-2026-12-01",
+  "model": "qcs8550_ac204",
+  "baseline": "ac204-b4deabe-5.15.123-ab602",
+  "devinfo": {
+    "mode": "minimal-unlock",
+    "bytes": 4096,
+    "sectors": 1,
+    "patch": {
+      "0x10": 1,
+      "0x18": 1
+    }
+  },
+  "materials": {
+    "loader": {
+      "file": "RedMagicCommon_8Gen2_devprg",
+      "sha256": "b85fb0e651f88f12e3c9b7b56c0f7229449c410f87fc20c6bc35698516383297",
+      "bytes": 1768340,
+      "partition": null
+    }
+  }
+}

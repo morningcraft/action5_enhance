@@ -7,3 +7,10 @@ __pycache__/
 
 # Native SDK example outputs are rebuilt from source, never source-release inputs.
 examples/**/build/
+
+# Historical build binaries are archived locally, not tracked
+/archive/build-history/dist-archive/
+
+# Convenience symlinks to current artifacts (local only; releases go to GitHub Releases)
+/Action5-Workbench-*-macOS.dmg
+/Action5Workbench-*.apk
