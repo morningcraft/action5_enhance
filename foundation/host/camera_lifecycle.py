@@ -301,10 +301,52 @@ class CameraDevice(PackageDevice):
         self.at('/run/a5-2x/maintenance').unlink(missing_ok=True)
         self.service.command('systemctl', 'start', 'a5-photo-watch')
 
+    def front_gui_healthy(self, generation):
+        """Front GUI must reach a mounted page, not just stay at GUI_READY.
+
+        A package operation can reboot the camera while the front GUI is still
+        bringing up its session.  The process then remains alive at
+        GUI_READY/GUI_SHOW_SLOT with no GUI_PAGE, leaving liveview-only and
+        blocking touch.  Treat that as a recoverable service-startup failure.
+        """
+        rows = generation.get('dji_gui_on_disp1', ())
+        if len(rows) != 1 or not rows[0][0]:
+            return False
+        pid = str(rows[0][0]).encode()
+        try:
+            with self.at('/run/a5-2x/gui.log').open('rb') as log:
+                log.seek(max(0, os.fstat(log.fileno()).st_size - 512 * 1024))
+                lines = log.read(512 * 1024).splitlines()
+        except OSError:
+            return False
+        prefix = b'pid=' + pid + b' '
+        for line in reversed(lines):
+            if prefix not in line:
+                continue
+            if b' GUI_PAGE ' in line or b' GUI_SUPPORT ' in line:
+                return True
+            if b' GUI_READY ' in line:
+                return False
+        return False
+
+    def ensure_front_gui(self, generation):
+        if self.front_gui_healthy(generation):
+            return generation
+        self.service.command('systemctl', 'restart', 'sub_gui.service', timeout=20)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            current = self.service.native.service_generation()
+            if self.front_gui_healthy(current):
+                return current
+            time.sleep(.25)
+        raise RuntimeError('front GUI did not reach a mounted page after restart')
+
     def wait_health(self, packages):
         deadline = time.monotonic() + 15
         while True:
             try:
+                result = self.observe(packages)
+                self.ensure_front_gui(result['generation'])
                 return self.observe(packages)
             except (OSError, RuntimeError) as error:
                 if time.monotonic() > deadline:
