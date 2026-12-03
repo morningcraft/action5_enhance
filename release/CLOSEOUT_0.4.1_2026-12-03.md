@@ -71,6 +71,7 @@ Android：
 - 旧 APK 最后一次重装 devtools-ui 失败：相机重启后前屏 GUI 启动卡住；`systemctl restart sub_gui` 后前屏恢复，QS 模式语音延迟同时消失；
 - camera lifecycle 增加 `front_gui_healthy`/`ensure_front_gui`：前屏未挂载时自动重启 `sub_gui` 并等待 `GUI_PAGE`；
 - 新 APK 回归：Xiaomi 14 卸载/重装 devtools-ui 均成功自动重连，四包恢复，无需手动重启前屏；
+- 用户现场确认：前屏 icon/触摸和 QS 语音均正常；
 - 回退在修复前已通过，修复不改变回退算法；
 - 未做 9008 写入。
 
