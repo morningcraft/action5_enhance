@@ -1,3 +1,9 @@
+# CURRENT_STATE
+
+## 0.4.1 已发布（2026-12-03）
+
+公开 Release v0.4.1：https://github.com/morningcraft/action5_enhance/releases/tag/v0.4.1。Android/macOS 三层验收通过，前屏/QS 正常；详见 [收口](release/CLOSEOUT_0.4.1_2026-12-03.md) 与 [发布说明](release/RELEASE_NOTES_0.4.1_2026-12-03.md)。
+
 # Action 5 Enhance 当前状态
 
 ## 2026-12-01 真机验收反馈修复（代码）

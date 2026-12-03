@@ -1,3 +1,5 @@
+> **2026-12-03 0.4.1 发布**：[GitHub Release v0.4.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.4.1)（APK + macOS DMG，SHA-256 见 release notes）。本轮修复 LUT 名称/Off、前屏 GUI/QS 语音、Android 包生命周期重连。
+
 > **2026-11-29 解锁工具与安装工作台技术预览**：公开入口 `workbench/Start-Menu.command`，0.4 四包，公开模式/诊断/随包可选能力已接；技术预览包 `dist/workbench-public-preview-2026-11-29.zip`（外层未签名，候选包签名保留）。真机同 boot 安装/卸载/重装/回退已验；冷启动已通过；EDL 主机准备就绪，等现场换深刷线。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
 > **2026-11-29 当前优先**：应用框架兼容暂停（分支 `spike/foundation-python-compat` @32cc52b，标签 `2026-11-29-app-framework-compat`），当前先做 0.4 稳定线的解锁/安装一站式 Web 工作台。应用框架兼容不合并、不构建、不签名。计划：[release/PUBLIC_WORKBENCH_PLAN.md](release/PUBLIC_WORKBENCH_PLAN.md)。
 
