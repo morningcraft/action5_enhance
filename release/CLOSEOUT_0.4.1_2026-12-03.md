@@ -1,7 +1,7 @@
 # 0.4.1 收口结果
 
 日期：2026-12-03  
-状态：**Android APK / macOS DMG 已打 0.4.1；macOS smoke + 真机 camera bootstrap 通过；Xiaomi 14 已装 0.4.1 并通过只读相机连接/包状态/诊断导出验收。**
+状态：**Android APK / macOS DMG 已打 0.4.1；macOS smoke + 真机 camera bootstrap 通过；Xiaomi 14 已装 0.4.1 并通过只读相机连接/包状态/诊断导出；包生命周期部分通过，最后重装暴露前屏 GUI 重启卡住问题。**
 
 ## 已修
 
@@ -67,7 +67,11 @@ Android：
 - 修复无设备时全局消息显示 raw JSON 的问题；
 - 无线 ADB 下接 Action 5（手机 USB Host）：显示“相机已 Root”“可以安装扩展包”，读到 Foundation 0.4.2、a5CLI 0.4.0、照片强化 0.4.4、工程界面 0.4.0；
 - 导出诊断成功，保存到 `Download/Action5Workbench/`；
-- 未做安装/卸载/回退和 9008 写入（会重启相机/有风险，留待明确授权）。
+- 卸载 devtools-ui：成功；首次重装：成功；回退：成功；
+- 最后一次 Android 重装 devtools-ui 失败：相机重启后 App 等待 Root ADB 超时；随后发现前屏 GUI 启动卡住（只有 liveview、无 icon/触摸）；
+- `systemctl restart sub_gui.service` 后前屏恢复，QS 模式语音延迟同时消失；确认两者是同一前屏 GUI 卡住现象；
+- 已用 Mac Workbench 恢复四包（photo 0.4.4 + devtools 0.4.0）；
+- 未做 9008 写入。
 
 ## 已知未纳入
 
