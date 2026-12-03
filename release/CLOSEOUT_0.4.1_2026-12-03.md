@@ -1,7 +1,7 @@
 # 0.4.1 收口结果
 
 日期：2026-12-03  
-状态：**Android APK / macOS DMG 已打 0.4.1；macOS smoke + 真机 camera bootstrap 通过；Xiaomi 14 已装 0.4.1 并通过只读相机连接/包状态/诊断导出；包生命周期部分通过，最后重装暴露前屏 GUI 重启卡住问题。**
+状态：**Android APK / macOS DMG 已打 0.4.1；macOS smoke + 真机 camera bootstrap 通过；Xiaomi 14 已装 0.4.1 并通过只读相机连接/包状态/诊断导出；包生命周期修复后通过：自动前屏 GUI 健康恢复。**
 
 ## 已修
 
@@ -24,11 +24,11 @@
 ```text
 Android APK:
 dist/android/Action5Workbench-0.4.1-2026-12-03-public.apk
-9d33bffbf3f9da468372d5f43337c75aa2a65ccfa8f70d2e64e92936bf24902c
+4e29f9c306d57e40b6f27986e8d1c633451a7f57d06a99bd0d32a0d7bb3b5e7b
 
 macOS DMG:
 dist/macos/Action5-Workbench-0.4.1-2026-12-03-macOS.dmg
-b74474721c7bc2b130bc7891ab2801d28c61c5f20359a97b952d0335ee71617b
+7cb60eb2180ec3267a96cb84cce018645996afcf6a1564031fd8ded4f0cd775a
 ```
 
 APK 内 bundle：
@@ -68,9 +68,10 @@ Android：
 - 无线 ADB 下接 Action 5（手机 USB Host）：显示“相机已 Root”“可以安装扩展包”，读到 Foundation 0.4.2、a5CLI 0.4.0、照片强化 0.4.4、工程界面 0.4.0；
 - 导出诊断成功，保存到 `Download/Action5Workbench/`；
 - 卸载 devtools-ui：成功；首次重装：成功；回退：成功；
-- 最后一次 Android 重装 devtools-ui 失败：相机重启后 App 等待 Root ADB 超时；随后发现前屏 GUI 启动卡住（只有 liveview、无 icon/触摸）；
-- `systemctl restart sub_gui.service` 后前屏恢复，QS 模式语音延迟同时消失；确认两者是同一前屏 GUI 卡住现象；
-- 已用 Mac Workbench 恢复四包（photo 0.4.4 + devtools 0.4.0）；
+- 旧 APK 最后一次重装 devtools-ui 失败：相机重启后前屏 GUI 启动卡住；`systemctl restart sub_gui` 后前屏恢复，QS 模式语音延迟同时消失；
+- camera lifecycle 增加 `front_gui_healthy`/`ensure_front_gui`：前屏未挂载时自动重启 `sub_gui` 并等待 `GUI_PAGE`；
+- 新 APK 回归：Xiaomi 14 卸载/重装 devtools-ui 均成功自动重连，四包恢复，无需手动重启前屏；
+- 回退在修复前已通过，修复不改变回退算法；
 - 未做 9008 写入。
 
 ## 已知未纳入
