@@ -24,11 +24,11 @@
 ```text
 Android APK:
 dist/android/Action5Workbench-0.4.1-2026-12-03-public.apk
-3548c741a57121c425f060468c95dc227245df9a1320f6a610e7db19a3cb1c39
+9d33bffbf3f9da468372d5f43337c75aa2a65ccfa8f70d2e64e92936bf24902c
 
 macOS DMG:
 dist/macos/Action5-Workbench-0.4.1-2026-12-03-macOS.dmg
-05b62611f062f15d83a63e9718250ef8dfe8fab71fba8702b4c60c78b7ca19c7
+b74474721c7bc2b130bc7891ab2801d28c61c5f20359a97b952d0335ee71617b
 ```
 
 APK 内 bundle：
@@ -63,7 +63,9 @@ macOS：
 Android：
 
 - 单元测试/构建通过；
-- 小米 14 真机待明天。
+- 小米 14 已安装 0.4.1，启动、无设备等待态、扩展包门槛页通过；
+- 修复无设备时全局消息显示 raw JSON 的问题；
+- 相机 USB Host 真机流程待接相机后继续。
 
 ## 已知未纳入
 

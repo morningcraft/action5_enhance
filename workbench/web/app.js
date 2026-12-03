@@ -77,7 +77,7 @@ async function refreshSession() {
 }
 
 function expectedNoRoot(error) {
-  return /Selected camera|no engineering Root ADB|Root ADB|does not have Root|Waiting for the selected USB camera|no unique ADB transport/i.test(error?.message || "");
+  return /Selected camera|no engineering Root ADB|Root ADB|does not have Root|Waiting for the selected USB camera|no unique ADB transport|未检测到\s*Root\s*ADB|未检测到相机|等待相机连接/i.test(error?.message || "");
 }
 
 function apiError(status, body, isWrite) {
@@ -103,8 +103,10 @@ async function request(action, options = {}) {
   }
   if (!result.response.ok) {
     const failure = apiError(result.response.status, result.body, !isRead);
-    rememberRawError(failure);
-    message(friendlyError(failure), true);
+    if (!expectedNoRoot(failure)) {
+      rememberRawError(failure);
+      message(friendlyError(failure), true);
+    }
     throw failure;
   }
   if (!result.data || typeof result.data !== "object" || Array.isArray(result.data)) {
@@ -254,6 +256,9 @@ function packageFeedback(text, error = false) {
 
 function friendlyError(error) {
   const raw = String(error?.message || error || "").replace(/^API \d+:\s*/, "");
+  if (/未检测到\s*Root\s*ADB|adb_failed/i.test(raw)) {
+    return "等待相机连接：请用数据线连接已 Root 的相机，并在系统弹窗允许 USB 访问。";
+  }
   if (/Waiting for the selected USB camera|Selected camera is missing|no unique ADB transport/i.test(raw)) {
     return "相机连接已中断。请重新插拔 USB 线，并在相机 USB 菜单选择“仅充电”。";
   }
@@ -302,6 +307,11 @@ function renderPrepare() {
   const summary = $("prepare-summary"), detail = $("prepare-detail");
   if (!summary) return;
   if (!prepare) { summary.textContent = "正在读取设备准备状态…"; detail.textContent = ""; return; }
+  if (prepare.expectedNoRoot) {
+    summary.textContent = "等待相机连接";
+    detail.textContent = "连接已 Root 的相机并在系统弹窗允许 USB 访问。";
+    return;
+  }
   if (prepare.error) {
     const text = /Waiting for the selected USB camera|Selected camera is missing|no unique ADB transport/i.test(prepare.error)
       ? "相机连接已中断，请重新插拔 USB 线"
@@ -546,7 +556,11 @@ async function verifyBootWithUsbPolling() {
 
 async function refreshPrepare(pollUsb = true) {
   try { prepare = await request("prepare"); }
-  catch (error) { prepare = { error: error.message }; }
+  catch (error) {
+    const expected = expectedNoRoot(error);
+    prepare = { error: error.message, expectedNoRoot: expected };
+    if (expected) clearRawError(); else rememberRawError(error);
+  }
   renderPrepare();
   if (pollUsb && !prepare.error) await refreshUsbState();
 }
@@ -1487,7 +1501,8 @@ try {
 } catch (error) {
   const expected = expectedNoRoot(error);
   state = undefined;
-  message(friendlyError(error), !expected);
+  if (expected) { clearRawError(); message("", false); }
+  else message(friendlyError(error), true);
 }
 await refreshPrepare();
 render();
