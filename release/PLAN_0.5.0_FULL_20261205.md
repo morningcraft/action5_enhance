@@ -1,6 +1,6 @@
 # Action 5 Workbench 0.5.0 完整实施计划
 
-状态：**Draft v2 — addressed external review P0/P1**  
+状态：**Draft v3 — addressed second external review**  
 分支：`feat/cloud-catalog-github-20261205`  
 基线：`main` / Workbench 0.4.1  
 目标版本：**0.5.0**（0.5.1 只用于 0.5.0 发布后修复）  
@@ -27,6 +27,17 @@
 | P1-8 Phase 依赖 | Phase 2 只生成 **fixture catalog**；最终 catalog 必须在 PKG-01/02 后重新生成。 |
 | P1-9 “全部关闭” | 改为“关闭或用户明确接受的例外”；增加例外登记表，不把硬件/证书问题伪装成已修复。 |
 | P1-10 公证 | 当前钥匙串只有 `WE Development`，没有 Developer ID。0.5.0 按“未公证”发布并在 release notes 明确；不阻塞核心功能，不算已关闭。 |
+| 新 P0：a5CLI ID 大小写 | catalog 保留真实 `a5CLI` ID；Node/Kotlin ID 正则放宽为大小写混合并保持精确匹配；所有比较/映射使用 exact id，不归一化。 |
+| P1-1 R2 矛盾 | `--mirror-base` 可选；无 R2 凭据时 catalog 只写 Release URL；本地 fixture 镜像必测，真实 R2 可选。 |
+| P1-2 相对 URL | 生产 GitHub catalog 只允许绝对 URL；相对 `url` 仅为历史 fixture/兼容解析，不用于 Release。 |
+| P1-3 §10 未决 | 四个问题已决策，§10 改为“已确认决策”，不再保留待确认项。 |
+| P1-4 REL-08 | 公网复核对 **四个包全部** 下载校验，不只一个。 |
+| P1-5 EDL | 仅 Android 做只读 smoke；macOS 不适用；加入测试矩阵并记录证据。 |
+| P1-6 网络安全 | 新增 `network_security_config.xml`：默认禁明文，仅 `127.0.0.1`/`localhost` 放行；WebView loopback 仍可用。 |
+| P1-7 包签名 | Gate 0 key smoke 与真实 a5CLI tar.gz 构建/验签分开；PKG-01 验收要求真实包。 |
+| P1-8 fixture | TEST-01 增加 `a5CLI` 大小写、0.4.0 `CLI_LEGACY`、0.4.1 `CLI_041`。 |
+| P1-9 raw 权限 | main push 可用；REL-06 失败不阻塞 Release，但必须记录/重试；raw 不是默认唯一源。 |
+| P1-10 例外登记 | §9 增加 owner/证据/release notes 位置；无登记不算关闭。 |
 
 ## 1. 目标
 
@@ -182,7 +193,9 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 规则：
 
 - `urls` 权威，非空、最多 4 个；`url` 可选兼容，生成器同时输出（= 第一个 URL）；解析器优先 `urls`，没有时回退 `url`；
+- **生产 GitHub catalog 的 `urls`/`url` 必须是绝对 HTTPS URL**；相对 `url` 只允许用于历史 fixture/本地兼容解析，不用于 Release；
 - 每个 URL 独立做 §4.3 校验；
+- **ID 保留真实包 manifest 大小写**；`a5CLI` 是合法的 catalog ID；Node/Kotlin 的 ID 正则改为大小写混合并做 exact 比较，禁止静默归一化；
 - 在线安装要求 `signature` 非空；
 - `profile` 必须匹配；`requires.foundation` 必须满足；
 - 同一 `id` 一条；版本严格三段数字；
@@ -242,9 +255,11 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 - **CAT-01 默认源**
   - 改 `cloud-catalog.mjs`、`CloudCatalog.kt` 默认 URL 为 Release 资产 + raw fallback；
   - 验收：默认常量无个人站。
-- **CAT-02 url/urls/allowlist**
+- **CAT-02 url/urls/allowlist/ID**
   - 支持 `urls[]` 与可选 `url`；实现 §4.2/4.3；
-  - 验收：绝对 URL、相对 legacy URL、4 镜像、坏 host、http、userinfo、路径攻击均按预期。
+  - ID 正则放宽为 `^[A-Za-z][A-Za-z0-9-]{0,63}$`，但 resolver/安装账本使用 exact id；
+  - 生产 catalog 只允许绝对 URL；相对 URL 仅 fixture/legacy 测试；
+  - 验收：`a5CLI` 大小写、绝对 URL、相对 legacy fixture、4 镜像、坏 host、http、userinfo、路径攻击均按预期。
 - **CAT-03 过期**
   - `expires_at` 解析/校验；默认 30 天；
   - 验收：过期 fixture 拒绝在线安装，本地可用。
@@ -267,8 +282,9 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
   - 用本地占位 URL 生成 fixture catalog；**不能作为最终发布物**；
   - 依赖 CAT-01..05。
 - **REL-03 最终 catalog**
-  - 在 PKG-01/02 锁定包集合后，用真实 Release URL + R2 URL 生成；
-  - 签名、验证、SHA。
+  - 在 PKG-01/02 锁定包集合后，用真实 Release URL 生成；
+  - `--mirror-base` 可选：有 R2 凭据才写入 R2 URL；无凭据只写 Release URL，不写空值/占位值；
+  - 签名、验证、SHA；catalog 中 `a5CLI` 保持真实大小写。
 - **REL-04 Draft Release + 上传**
   - 创建 draft `v0.5.0`；先传包，再传 catalog/sig/SHA；上传后校验资产；
   - 失败可重试；不允许部分上传后直接发布。
@@ -277,12 +293,13 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
   - 不上传私钥。
 - **REL-06 raw fallback**
   - 将同一 catalog/sig 提交到 `main:capability-catalog/v1/`；push；
-  - 验证 raw URL 与 Release 资产字节一致、签名一致。
+  - 验证 raw URL 与 Release 资产字节一致、签名一致；
+  - 当前 main push 可用；若分支保护/权限导致失败，不阻塞 Release，但必须记录失败、重试，并在 release evidence 标记“raw fallback unavailable”。
 - **REL-07 R2 可选镜像**
   - 有凭据时同步 `action_enhance/0.5.0/`；无凭据则记录“未启用”，不阻塞核心发布。
 - **REL-08 公网复核**
-  - 从 Release 和 raw 下载 catalog；从 Release 下载 APK/DMG/至少一个包；
-  - SHA/签名验证通过；记录证据。
+  - 从 Release 和 raw 下载 catalog；从 Release 下载 APK/DMG/**四个能力包全部**；
+  - SHA/签名验证通过；记录证据；缺任一包不通过发布 gate。
 
 ### E3 Android（P0）
 
@@ -298,7 +315,9 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 - **AND-04 路由**
   - `WorkbenchServer.kt` 加 §4.4；loopback token；串行锁；fixture JVM 测试。
 - **AND-05 网络安全**
-  - 保留 127.0.0.1 明文；外部 HTTPS；不关闭证书校验。
+  - 新增 `res/xml/network_security_config.xml`：`cleartextTrafficPermitted=false` 为默认，仅 `127.0.0.1`/`localhost` 允许 cleartext；
+  - `AndroidManifest.xml` 引用该配置；WebView loopback 仍可用；
+  - 不关闭证书校验；测试外部 HTTP 拒绝、localhost HTTP 可用。
 - **AND-06 UI 数据**
   - `/api/cloud/status` 接入 web UI；不新增原生页面。
 
@@ -328,12 +347,11 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 ### E6 包与 P1（P0/P1）
 
 - **PKG-01 a5CLI 0.4.1**
-  - 版本化布局：
-    - `CLI_LEGACY` = 当前 0.4.0 文件集；
-    - `CLI_041` = legacy + `c5_ui_control.py`（+ 已评审的 capture 变更，路径不变）；
-    - `layout_for('a5CLI', <0.4.1)` 用 legacy；`>=0.4.1` 用 041；
-    - `ALL_LAYOUTS` 同时包含两者；
-  - 验收：旧 0.4.0 包可 `load_archive`；新 0.4.1 包可加载；`ui-render` 不打包。
+  - **ID 规则**：catalog 保留真实 `a5CLI`；解析器允许大小写混合但 exact 比较；不归一化；
+  - **精确 CLI_041 文件集**：`CLI_LEGACY` 当前 9 个包内文件 + `c5_ui_control.py`；`c5_screen_capture` 仍是原路径 `data/local/a5-2x/a5CLI/c5_screen_capture`，只是重新构建；不新增其他路径；
+  - `layout_for('a5CLI', <0.4.1)` 用 `CLI_LEGACY`；`>=0.4.1` 用 `CLI_041`；`ALL_LAYOUTS` 同时包含两者；
+  - 真实构建 a5CLI 0.4.1 tar.gz，签名并用 `capability-release-public.pem` 验证；`load_archive` 通过；旧 0.4.0 包仍可 `load_archive`；
+  - 验收：真实包（不是测试数据）可导入/安装；`ui-render` 不打包。
 - **PKG-02 包集合锁定**
   - Foundation 0.4.2、a5CLI 0.4.1、photo-enhance 0.4.4、devtools-ui 0.4.0；
   - 已有 3 包保持原字节/原签名；只新增 a5CLI；记录 SHA/签名。
@@ -352,7 +370,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 ### E7 共享测试与文档（P0）
 
 - **TEST-01 共享 fixture**
-  - `tests/fixtures/cloud-catalog/`：valid, expired, bad-signature, bad-sha, absolute/relative url, mirrors, old-version, tampered;
+  - `tests/fixtures/cloud-catalog/`：valid, expired, bad-signature, bad-sha, absolute/relative url, mirrors, old-version, tampered, **a5CLI 大小写**, **CLI_LEGACY 0.4.0**, **CLI_041 0.4.1**;
   - 独立测试密钥/公钥（不是生产密钥）；
   - Node/Kotlin 都读取同一组 fixture。
 - **TEST-02 集成 fixture server**
@@ -396,11 +414,12 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 | 安装/卸载/回退全链路 | 必测 | 必测 |
 | 不触发 snapshot | 日志核验 | 日志核验 |
 | 不写 userdata | 状态核验 | 状态核验 |
+| EDL 只读 GPT/ABL/devinfo | 必测（Android 只读） | 不适用（macOS 无 EDL） |
 
 ### 6.4 发布后
 
 - Release/raw 公网下载 catalog，验签；
-- Release 下载 APK/DMG/至少一个包，SHA 与本地一致；
+- Release 下载 APK/DMG/四个能力包全部，SHA 与本地一致；
 - 0.4.1 仍可下载/回退；
 - 记录 HTTP/DNS/TLS 错误以便区分 GitHub 阻断。
 
@@ -432,10 +451,12 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 | 目录包集合 | PKG-02；已有三包保持原字节，只加 a5CLI | 关闭 |
 | macOS 公证 | 无 Developer ID；MAC-05 | **明确例外**：`notarization=not-performed`，release notes 记录，不算已公证 |
 | ui-render 禁用 | 非目标 | **明确排除**：不打包、不启用 |
-| 口袋 snapshot | PKG-06 监控；硬件/机械问题 | **外部问题**：软件不新增触发；不声称修复，继续售后/物理排查 |
-| EDL 写入 | 非目标；只读 smoke | **明确排除**：不改写入策略；只读通过 |
+| 口袋 snapshot | PKG-06 监控；硬件/机械问题 | **外部问题**：软件不新增触发；owner=用户/售后；证据=调查笔记；release notes 记录，不声称修复 |
+| EDL 写入 | 非目标；只读 smoke | **明确排除**：不改写入策略；只读通过；owner=设备验收；证据=日志 |
 
 > 例外登记必须包含 owner、理由、证据、release notes 位置；没有登记的例外不算关闭。
+>
+> 当前例外登记：macOS 公证（owner=发布；理由=无 Developer ID；证据=钥匙串检查；release notes=0.5.0）；ui-render（owner=产品；理由=屏幕冻结未闭环；release notes=已知边界）；口袋 snapshot（owner=用户/售后；理由=硬件/机械；证据=`action5/notes/action5_2026_12_03_口袋snapshot_shutter_key调查.md`）；EDL 写入（owner=设备验收；理由=风险/范围；release notes=安装提示）。
 
 ## 10. 风险/待决策
 
@@ -452,12 +473,13 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 | 包大小 | 统一 16 MiB，不提高导入上限 |
 | Pages 未启用 | 不用 Pages；Release 资产默认 |
 
-### 待确认（评审/用户）
+### 已确认决策
 
-1. R2 仅可选镜像，是否接受？（计划按可选）
-2. 无 Developer ID，0.5.0 未公证发布是否接受？（计划按例外）
-3. a5CLI 0.4.1 纳入，旧 0.4.0 包必须可加载；是否接受版本化布局改动？（计划按必须兼容）
-4. 已有 Foundation/photo/devtools 保持原字节，只新增 a5CLI；是否接受？
+1. R2 仅可选镜像，不作为 0.5.0 发布 gate；生产 catalog 只在有凭据时写 R2 URL。
+2. 无 Developer ID，0.5.0 未公证发布；release notes 写 `notarization=not-performed`。
+3. a5CLI 0.4.1 纳入；catalog 保留 `a5CLI` 大小写；必须兼容已有 0.4.0 包。
+4. Foundation/photo-enhance/devtools-ui 保持原字节/原签名，只新增 a5CLI。
+5. catalog 有效期 30 天。
 
 ## 11. 执行顺序与依赖
 
