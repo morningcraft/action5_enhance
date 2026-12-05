@@ -517,3 +517,17 @@ Phase 5 REL-03..08 + 发布
 - [ ] README/CHANGELOG/发布说明/测试证据完成；
 - [ ] 没有新增 snapshot 触发或 userdata 写入；
 - [ ] 外部评审问题全部关闭。
+
+## 13. 执行记录
+
+### 2026-12-05 Phase 1（进行中）
+
+- [x] `cloud-catalog.mjs`：GitHub Release 主源 + raw 备用源常量；
+- [x] Node/Kotlin：`urls[]` + 可选 `url`、host allowlist、absolute-HTTP 规则、mixed-case exact ID、`expires_at`；
+- [x] `tools/build-cloud-catalog.py`：GitHub/Release/mirror URL、`expires-days`、真实签名验证；
+- [x] Node catalog tests 10/10；Android CloudCatalog tests 10/10；
+- [x] 真实 a5CLI 0.4.0 `load_archive` 11 项通过；
+- [ ] CAT-06 共享 fixture / TEST-01/02（尚未开始）；
+- [ ] 客户端/API/UI、Release、PKG-01..07 尚未开始。
+
+Phase 1 只改了解析器/生成器，没有接相机、没有发布、没有改包布局。
