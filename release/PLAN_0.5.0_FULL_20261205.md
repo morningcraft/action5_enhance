@@ -1,6 +1,6 @@
 # Action 5 Workbench 0.5.0 完整实施计划
 
-状态：**Draft v3 — addressed second external review**  
+状态：**Draft v4 — addressed third external review**  
 分支：`feat/cloud-catalog-github-20261205`  
 基线：`main` / Workbench 0.4.1  
 目标版本：**0.5.0**（0.5.1 只用于 0.5.0 发布后修复）  
@@ -263,10 +263,12 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 - **CAT-03 过期**
   - `expires_at` 解析/校验；默认 30 天；
   - 验收：过期 fixture 拒绝在线安装，本地可用。
-- **CAT-04 签名**
+- **CAT-04 签名/配对**
   - 验签先于 JSON 解析；在线包必须有签名；
+  - catalog 与 `.sig` 必须来自**同一源、同一对**：Release 的 `catalog.json` + `catalog.json.sig`，或 raw 的 `catalog.json` + `catalog.json.sig`；主源失败时整对切到备用源；
+  - 用同一份原始 catalog 字节验签；禁止主源 catalog + 备用源 sig 混用；
   - 固定 `capability-release-public.pem`；
-  - 验收：catalog/包改 1 字节均拒绝。
+  - 验收：catalog/包改 1 字节均拒绝；混用源必须拒绝。
 - **CAT-05 profile/requires/manifest 一致性**
   - 下载后包 manifest 与 catalog `id/version/profile` 一致；
   - 验收：不匹配拒绝。
@@ -307,8 +309,9 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
   - `HttpURLConnection`；连接 5s、读 15s；catalog 256 KiB；包 16 MiB；
   - 磁盘 `filesDir/cloud/`；catalog+sig 原子写；缓存 24h，失败 5min 退避；启动不阻塞。
 - **AND-02 catalog 拉取/验签**
-  - 主 Release，fallback raw；手动重定向；验签先于解析；
-  - 错误分类稳定。
+  - 主 Release，fallback raw；每源成对下载 `catalog.json` + `catalog.json.sig`；
+  - 手动重定向；验签先于解析；不允许跨源配对；
+  - 错误分类稳定；混合源 fixture 必须拒绝。
 - **AND-03 下载/导入**
   - 按 urls 下载；逐跳校验；SHA/大小/签名；包 manifest 匹配；
   - 调用 `PackageService.importArchive`；不自动 plan/apply。
@@ -324,7 +327,8 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 ### E4 macOS（P0）
 
 - **MAC-01 Node 网络/缓存**
-  - `local-server.mjs` 加 §4.4；`fetch(...,{redirect:"manual"})`；AbortSignal 超时；原子缓存。
+  - `local-server.mjs` 加 §4.4；`fetch(...,{redirect:"manual"})`；AbortSignal 超时；原子缓存；
+  - catalog/sig 同源成对获取；禁止跨源配对。
 - **MAC-02 下载/导入**
   - 同 Android 安全策略；调用 `package_bridge.py import_archive`；不自动 apply。
 - **MAC-03 UI 数据**
@@ -348,9 +352,10 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 
 - **PKG-01 a5CLI 0.4.1**
   - **ID 规则**：catalog 保留真实 `a5CLI`；解析器允许大小写混合但 exact 比较；不归一化；
-  - **精确 CLI_041 文件集**：`CLI_LEGACY` 当前 9 个包内文件 + `c5_ui_control.py`；`c5_screen_capture` 仍是原路径 `data/local/a5-2x/a5CLI/c5_screen_capture`，只是重新构建；不新增其他路径；
+  - **CLI_LEGACY 精确为 11 项**（不是 9）：`a5CLI`、`c5_camera_control.py`、`c5_diagnostics.py`、`c5_power.py`、`c5_screen_capture`、`c5_status.sh`、`c5_touch.py`、`c5_ui_scene.py`、`bin/a5cli`、`bin/c5`、`c5`；
+  - **CLI_041 精确为 12 项**：上述 11 项 + `c5_ui_control.py`；`c5_screen_capture` 路径不变，只重新构建；
   - `layout_for('a5CLI', <0.4.1)` 用 `CLI_LEGACY`；`>=0.4.1` 用 `CLI_041`；`ALL_LAYOUTS` 同时包含两者；
-  - 真实构建 a5CLI 0.4.1 tar.gz，签名并用 `capability-release-public.pem` 验证；`load_archive` 通过；旧 0.4.0 包仍可 `load_archive`；
+  - 真实构建 a5CLI 0.4.1 tar.gz，签名并用 `capability-release-public.pem` 验证；真实 `dist/a5CLI-0.4.0-...tar.gz` 和新建 0.4.1 包都 `load_archive` 通过；
   - 验收：真实包（不是测试数据）可导入/安装；`ui-render` 不打包。
 - **PKG-02 包集合锁定**
   - Foundation 0.4.2、a5CLI 0.4.1、photo-enhance 0.4.4、devtools-ui 0.4.0；
@@ -361,7 +366,8 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
   - 安装/卸载/更新/回退；四包；前屏 GUI；自动重连；
   - 安装失败、安装中断、旧版本保留；不写 userdata。
 - **PKG-05 EDL 只读 smoke**
-  - 只读 GPT/ABL/devinfo；不写入；0.5.0 无回归。
+  - **仅 Android**；macOS 不适用；
+  - 只读 GPT/ABL/devinfo；不写入；断言无分区写入、无 userdata 改变；记录日志。
 - **PKG-06 口袋 snapshot**
   - 测试期间监控 shutter_key/snapshot；不修改驱动；硬件问题继续独立排查；软件测试不得新增触发。
 - **PKG-07 macOS 公证**
@@ -406,7 +412,9 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 | 场景 | Android | macOS |
 |---|---|---|
 | 在线较新/同版本/更旧/缺失 | 必测 | 必测 |
-| 断网/主源失败/镜像成功 | 必测 | 必测 |
+| 断网/主源失败 | 必测 | 必测 |
+| 本地 fixture 镜像回退 | 必测 | 必测 |
+| 真实 R2 镜像 | 可选 | 可选 |
 | 篡改 catalog/包 | 必测 | 必测 |
 | 下载→导入→现有安装 | 必测 | 必测 |
 | 导入成功但安装失败 | 必测 | 必测 |
@@ -447,7 +455,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 | 项 | 处理 | 状态口径 |
 |---|---|---|
 | Android 安装/卸载/回退回归 | PKG-04 | 必须关闭 |
-| a5CLI 0.4.1 | PKG-01，版本化布局；key smoke 已过 | 关闭（若包构建/加载测试通过） |
+| a5CLI 0.4.1 | PKG-01，版本化布局；key smoke 已过 | **待关闭**：真实 0.4.1 包构建/签名/验证 + 0.4.0/0.4.1 均 `load_archive` 通过后才关闭 |
 | 目录包集合 | PKG-02；已有三包保持原字节，只加 a5CLI | 关闭 |
 | macOS 公证 | 无 Developer ID；MAC-05 | **明确例外**：`notarization=not-performed`，release notes 记录，不算已公证 |
 | ui-render 禁用 | 非目标 | **明确排除**：不打包、不启用 |
@@ -458,7 +466,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 >
 > 当前例外登记：macOS 公证（owner=发布；理由=无 Developer ID；证据=钥匙串检查；release notes=0.5.0）；ui-render（owner=产品；理由=屏幕冻结未闭环；release notes=已知边界）；口袋 snapshot（owner=用户/售后；理由=硬件/机械；证据=`action5/notes/action5_2026_12_03_口袋snapshot_shutter_key调查.md`）；EDL 写入（owner=设备验收；理由=风险/范围；release notes=安装提示）。
 
-## 10. 风险/待决策
+## 10. 风险与已确认决策
 
 | 风险 | 缓解 |
 |---|---|
