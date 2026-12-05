@@ -1,6 +1,6 @@
 # Action 5 Workbench 0.5.0 完整实施计划
 
-状态：**Draft v4 — addressed third external review**  
+状态：**Approved — Phase 1 execution started（评审通过；raw fallback 为 best-effort）**  
 分支：`feat/cloud-catalog-github-20261205`  
 基线：`main` / Workbench 0.4.1  
 目标版本：**0.5.0**（0.5.1 只用于 0.5.0 发布后修复）  
