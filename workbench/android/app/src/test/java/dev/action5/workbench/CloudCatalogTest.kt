@@ -1,18 +1,24 @@
 package dev.action5.workbench
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class CloudCatalogTest {
     private val profile = "ac204-b4deabe-5.15.123-ab602"
+    private val release = "https://github.com/morningcraft/action5_enhance/releases/download/v0.5.0"
+    private val mirror = "https://download.morningcraft.cc/action_enhance/0.5.0"
 
-    private fun catalog(vararg entries: Pair<String, String>): ByteArray {
+    private fun catalog(
+        vararg entries: Pair<String, String>,
+        expiresAt: String = "2027-01-04T00:00:00Z",
+    ): ByteArray {
         val packages = entries.joinToString(",") { (id, version) ->
-            """{"id":"$id","version":"$version","requires":{"foundation":">=0.4.1,<0.5.0"},"url":"packages/a5-$id-$version-$profile.tar.gz","sha256":"${"a".repeat(64)}","signature":"${"A".repeat(86)}==","size":1000,"notes":"test"}"""
+            val name = "a5-$id-$version-$profile.tar.gz"
+            """{"id":"$id","version":"$version","requires":{"foundation":">=0.4.1,<0.6.0"},"urls":["$release/$name","$mirror/$name"],"url":"$release/$name","sha256":"${"a".repeat(64)}","signature":"${"A".repeat(86)}==","size":1000,"notes":"test"}"""
         }
-        return """{"schema":1,"profile":"$profile","generated_at":"2026-12-02T00:00:00Z","packages":[$packages]}"""
+        return """{"schema":1,"profile":"$profile","generated_at":"2026-12-05T00:00:00Z","expires_at":"$expiresAt","packages":[$packages]}"""
             .toByteArray()
     }
 
@@ -27,6 +33,7 @@ class CloudCatalogTest {
         assertEquals(CloudCatalog.Source.CLOUD, selection.source)
         assertEquals("online-newer", selection.reason)
         assertEquals("0.4.5", selection.version)
+        assertEquals(2, selection.packageInfo!!.urls.size)
     }
 
     @Test
@@ -66,7 +73,19 @@ class CloudCatalogTest {
     }
 
     @Test
-    fun `catalog rejects wrong profile and unsafe url`() {
+    fun `a5CLI keeps exact mixed case id`() {
+        val parsed = CloudCatalog.parse(catalog("a5CLI" to "0.4.1"), profile)
+        assertEquals("a5CLI", parsed.packages[0].id)
+        val selection = CloudCatalog.resolve(
+            local = mapOf("a5CLI" to "0.4.0"),
+            installed = emptyMap(),
+            catalog = parsed,
+        ).getValue("a5CLI")
+        assertEquals(CloudCatalog.Source.CLOUD, selection.source)
+    }
+
+    @Test
+    fun `catalog rejects wrong profile and relative url by default`() {
         val badProfile = catalog("photo-enhance" to "0.4.4")
             .toString(Charsets.UTF_8)
             .replace(profile, "other-profile")
@@ -77,16 +96,49 @@ class CloudCatalogTest {
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message!!.contains("当前设备"))
         }
-        val unsafe = catalog("photo-enhance" to "0.4.4")
+        val relative = catalog("photo-enhance" to "0.4.4")
             .toString(Charsets.UTF_8)
-            .replace("packages/a5-photo-enhance", "https://evil.example/a5-photo-enhance")
+            .replace("$release/a5-photo-enhance", "packages/a5-photo-enhance")
             .toByteArray()
         try {
-            CloudCatalog.parse(unsafe, profile)
-            throw AssertionError("absolute URL accepted")
+            CloudCatalog.parse(relative, profile)
+            throw AssertionError("relative URL accepted")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message!!.contains("相对路径"))
+            assertTrue(expected.message!!.contains("绝对 https"))
         }
+        assertTrue(CloudCatalog.parse(relative, profile, allowRelative = true).packages.isNotEmpty())
+    }
+
+    @Test
+    fun `catalog rejects unsafe urls`() {
+        for (url in listOf(
+            "http://github.com/a",
+            "https://evil.example/a",
+            "https://user:pass@github.com/a",
+            "https://github.com:8443/a",
+            "https://github.com/a/../b",
+        )) {
+            val bytes = """{"schema":1,"profile":"$profile","packages":[{"id":"photo-enhance","version":"0.4.4","requires":{},"urls":["$url"],"sha256":"${"a".repeat(64)}"}]}"""
+                .toByteArray()
+            try {
+                CloudCatalog.parse(bytes, profile)
+                throw AssertionError("unsafe URL accepted: $url")
+            } catch (_: IllegalArgumentException) {
+                // expected
+            }
+        }
+    }
+
+    @Test
+    fun `expiry is parsed and checked`() {
+        val parsed = CloudCatalog.parse(catalog("photo-enhance" to "0.4.4"), profile)
+        assertTrue(!CloudCatalog.catalogIsExpired(parsed, Instant.parse("2026-12-05T00:00:00Z")))
+        assertTrue(CloudCatalog.catalogIsExpired(parsed, Instant.parse("2027-01-05T00:00:00Z")))
+        val expired = CloudCatalog.parse(
+            catalog("photo-enhance" to "0.4.4", expiresAt = "2026-01-01T00:00:00Z"),
+            profile,
+        )
+        assertTrue(CloudCatalog.catalogIsExpired(expired, Instant.parse("2026-12-05T00:00:00Z")))
     }
 
     @Test

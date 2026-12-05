@@ -19,7 +19,7 @@ import json
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +38,17 @@ def main() -> int:
     parser.add_argument("--private-key", type=Path, required=True)
     parser.add_argument("--public-key", type=Path, required=True)
     parser.add_argument("--generated-at", default=None)
+    parser.add_argument("--expires-days", type=int, default=30)
+    parser.add_argument("--github-repo", default=None, help="owner/repo for GitHub Release asset URLs")
+    parser.add_argument("--release-tag", default=None, help="release tag, e.g. v0.5.0")
+    parser.add_argument("--mirror-base", default=None, help="optional R2 mirror base URL")
     args = parser.parse_args()
+    if args.expires_days < 1 or args.expires_days > 365:
+        raise SystemExit("expires-days must be 1..365")
+    if (args.github_repo is None) != (args.release_tag is None):
+        raise SystemExit("--github-repo and --release-tag must be provided together")
+    if args.mirror_base and not args.github_repo:
+        raise SystemExit("--mirror-base requires --github-repo/--release-tag")
 
     build = json.loads((args.bundles / "build.json").read_text())
     profile = build.get("profile")
@@ -74,21 +84,33 @@ def main() -> int:
         shutil.copyfile(source, target)
         if signature_file.is_file():
             shutil.copyfile(signature_file, package_dir / (source.name + ".sig"))
+        if args.github_repo:
+            urls = [f"https://github.com/{args.github_repo}/releases/download/{args.release_tag}/{source.name}"]
+            if args.mirror_base:
+                urls.append(f"{args.mirror_base.rstrip('/')}/{source.name}")
+            if signature is None:
+                raise SystemExit(f"online package has no signature: {source.name}")
+        else:
+            urls = [f"packages/{source.name}"]
         packages.append({
             "id": package_id,
             "version": manifest["version"],
             "requires": manifest.get("requires", {}),
-            "url": f"packages/{source.name}",
+            "url": urls[0],
+            "urls": urls,
             "sha256": sha,
             "signature": signature,
             "size": source.stat().st_size,
         })
 
     generated_at = args.generated_at or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    generated = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+    expires_at = (generated + timedelta(days=args.expires_days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     catalog = {
         "schema": 1,
         "profile": profile,
         "generated_at": generated_at,
+        "expires_at": expires_at,
         "packages": packages,
     }
     catalog_path = args.output / "catalog.json"
