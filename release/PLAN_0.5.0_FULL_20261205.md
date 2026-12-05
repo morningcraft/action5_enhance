@@ -296,12 +296,13 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 - **REL-06 raw fallback**
   - 将同一 catalog/sig 提交到 `main:capability-catalog/v1/`；push；
   - 验证 raw URL 与 Release 资产字节一致、签名一致；
-  - 当前 main push 可用；若分支保护/权限导致失败，不阻塞 Release，但必须记录失败、重试，并在 release evidence 标记“raw fallback unavailable”。
+  - 当前 main push 可用；若分支保护/权限导致失败，不阻塞 Release，但必须记录失败、重试，并在 release evidence 标记 `raw_fallback: unavailable`。
 - **REL-07 R2 可选镜像**
   - 有凭据时同步 `action_enhance/0.5.0/`；无凭据则记录“未启用”，不阻塞核心发布。
 - **REL-08 公网复核**
-  - 从 Release 和 raw 下载 catalog；从 Release 下载 APK/DMG/**四个能力包全部**；
-  - SHA/签名验证通过；记录证据；缺任一包不通过发布 gate。
+  - **Release 必须**：下载 catalog、校验签名，并下载 APK/DMG/**四个能力包全部**；缺任一包不通过发布 gate；
+  - **raw 尽力而为**：若可用则下载 catalog 校验；不可用则记录 `raw_fallback: unavailable`，不作为发布 gate；
+  - 验证通过后记录证据。
 
 ### E3 Android（P0）
 
@@ -426,7 +427,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 
 ### 6.4 发布后
 
-- Release/raw 公网下载 catalog，验签；
+- Release 公网下载 catalog，验签；raw 若可用则同样校验，不可用则记录；
 - Release 下载 APK/DMG/四个能力包全部，SHA 与本地一致；
 - 0.4.1 仍可下载/回退；
 - 记录 HTTP/DNS/TLS 错误以便区分 GitHub 阻断。
@@ -509,7 +510,7 @@ Phase 5 REL-03..08 + 发布
 
 - [ ] §9 全部关闭或有登记的、用户接受的例外；
 - [ ] 默认运行时代码无个人站 URL；
-- [ ] Release/raw catalog 可拉取、验签、缓存、过期处理；
+- [ ] Release catalog 可拉取、验签、缓存、过期处理；raw 可用或已记录 `raw_fallback: unavailable`；
 - [ ] Android/macOS 在线检查/下载/导入/安装全链路通过；
 - [ ] 断网/主源失败/镜像/篡改/降级/安装失败全部按预期；
 - [ ] 0.5.0 APK/DMG/四包/catalog 发布并公网校验；
