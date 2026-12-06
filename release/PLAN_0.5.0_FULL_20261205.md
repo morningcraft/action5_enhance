@@ -549,7 +549,7 @@ Phase 1 只改了解析器/生成器，没有接相机、没有发布、没有�
 - [x] `CloudSource.kt`：Android 原生 catalog/signature/expiry/cache/手动重定向/多镜像/SHA/导入；
 - [x] `WorkbenchServer` 四条 cloud 路由 + Android contract/capability；
 - [x] 网络配置：默认禁明文，仅 127.0.0.1/localhost 放行；
-- [x] Android `CloudSourceTest` 4/4；全套 JVM 238 项通过（0 failures/errors）；
+- [x] Android `CloudSourceTest` 4/4；全套 JVM 239 项通过（0 failures/errors）；
 - [x] APK 0.5.0 构建并安装 Xiaomi 14；`/api/capabilities` 显示 `cloud:true`，`/api/cloud/status` 正常返回空缓存；
 - [x] macOS 0.5.0 DMG 构建，smoke PASS；APK `ad4f8e40…`，DMG `2b41d78c…`；
 - [x] optional-only signed catalog + release asset set `dist/cloud-0.5.0/`；2 个 optional 包，catalog 验签通过；
