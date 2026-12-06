@@ -1,5 +1,9 @@
 # CURRENT_STATE
 
+## 0.5.0（2026-12-07）
+
+GitHub 在线能力包目录：Release catalog + raw fallback；Android/macOS 已接入，在线目录只含 photo-enhance/devtools-ui。a5CLI 继续 0.4.0（旧 release 私钥缺失）。详见 [发布说明](release/RELEASE_NOTES_0.5.0_2026-12-07.md)。
+
 ## 0.4.1 已发布（2026-12-03）
 
 公开 Release v0.4.1：https://github.com/morningcraft/action5_enhance/releases/tag/v0.4.1。Android/macOS 三层验收通过，前屏/QS 正常；详见 [收口](release/CLOSEOUT_0.4.1_2026-12-03.md) 与 [发布说明](release/RELEASE_NOTES_0.4.1_2026-12-03.md)。

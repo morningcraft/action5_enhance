@@ -1,3 +1,13 @@
+## 0.5.0 — 2026-12-07
+
+- 能力包版本检查/安装切换到 GitHub Release + raw fallback，不再依赖个人站。
+- Node/macOS/Android 共享在线目录协议：签名先于解析、30 天有效期、缓存/离线回退、手动重定向、host allowlist、多镜像、SHA-256 + 包签名。
+- 在线目录只包含可导入的可选包：photo-enhance、devtools-ui；Foundation/a5CLI 保持随包默认。
+- Android 原生 `/api/cloud/*` 与在线面板；外网仅 HTTPS，明文仅 loopback。
+- 新增 `CLI_LEGACY`（11 项）/`CLI_041`（12 项）版本化布局。
+- 0.5.0 APK `ad4f8e40…`，DMG `2b41d78c…`；macOS smoke PASS，Android JVM 238 项通过。
+- a5CLI 仍 0.4.0：旧 release 私钥不在本机，0.4.1 留待后续。
+
 # Changelog
 
 ## 0.4.1 — 2026-12-03
