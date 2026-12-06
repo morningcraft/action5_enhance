@@ -471,11 +471,11 @@ fi
 A5_HOST_CHECK="$(unzip -l "$OUT" | grep -E 'assets/a5-host/(workbench_device.py|target-profile.json|warm_launch.py|liba5_warm_reload.so|release-public.pem|capability-release-public.pem|NOTICE-cp5b.txt)' | wc -l | tr -d ' ')"
 echo
 echo "== CP5B 相机侧支持资产检查 =="
-if [[ "$A5_HOST_CHECK" == "6" ]]; then
+if [[ "$A5_HOST_CHECK" == "7" ]]; then
   unzip -l "$OUT" | grep -E 'assets/a5-host/' | sed 's/^/  /'
   echo "APK 内含 CP5B 相机侧支持文件：是"
 else
-  fail "APK 内 CP5B 支持资产不完整（找到 $A5_HOST_CHECK/6 个关键文件）"
+  fail "APK 内 CP5B 支持资产不完整（找到 $A5_HOST_CHECK/7 个关键文件）"
 fi
 if unzip -p "$OUT" assets/a5-host/NOTICE-cp5b.txt | grep -q "NOT for redistribution\|MUST NOT be redistributed"; then
   echo "APK 内含 CP5B 材料声明：是"

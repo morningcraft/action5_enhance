@@ -350,18 +350,18 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 
 ### E6 包与 P1（P0/P1）
 
-- **PKG-01 a5CLI 0.4.1（随包，不走在线 catalog）**
+- **PKG-01 a5CLI 0.4.1（0.5.0 不发布；版本化布局已预置）**
   - **ID 规则**：包 manifest 保留真实 `a5CLI`；catalog parser 允许大小写混合但 exact 比较；不归一化；
   - **导入边界**：现有 `import_archive` 只接受 optional 包（photo-enhance/devtools-ui），因此 a5CLI 0.4.1 作为 Workbench 随包默认包发布，不出现在在线 catalog；
   - **CLI_LEGACY 精确为 11 项**（不是 9）：`a5CLI`、`c5_camera_control.py`、`c5_diagnostics.py`、`c5_power.py`、`c5_screen_capture`、`c5_status.sh`、`c5_touch.py`、`c5_ui_scene.py`、`bin/a5cli`、`bin/c5`、`c5`；
   - **CLI_041 精确为 12 项**：上述 11 项 + `c5_ui_control.py`；`c5_screen_capture` 路径不变，只重新构建；
   - `layout_for('a5CLI', <0.4.1)` 用 `CLI_LEGACY`；`==0.4.1` 用 `CLI_041`；历史 `>0.4.1` 暂用 legacy，未来新包必须显式加布局；`ALL_LAYOUTS` 同时包含两者；
-  - 真实构建 a5CLI 0.4.1 tar.gz，使用 capability 私钥签名，并用 `capability-release-public.pem` 验证；真实 `dist/a5CLI-0.4.0-...tar.gz` 和新建 0.4.1 包都 `load_archive` 通过；
-  - 同步更新本地默认包信任：旧包继续用 `release-public.pem`，新 a5CLI 用 `capability-release-public.pem`；Android/macOS 都必须同时校验两把 key；
-  - 验收：真实包（不是测试数据）可导入/安装；`ui-render` 不打包。
+  - **0.5.0 阻断**：现有 a5CLI 0.4.0 的签名使用 `release-public.pem`，其私钥当前不在本机；没有它不能重新签 `build.json`/默认包，不能把 0.4.1 放入随包默认集；
+  - 已预置 `CLI_LEGACY`/`CLI_041` 布局和真实 0.4.0 `load_archive` 验证，但 **0.5.0 继续发布 a5CLI 0.4.0**；a5CLI 0.4.1 留待获得旧 release 私钥后的后续版本。
+  - 需要用户支持：找到/恢复旧 `release-public.pem` 对应私钥，或批准一次默认包信任轮换（不在本夜擅自做）。
 - **PKG-02 包集合锁定**
-  - Foundation 0.4.2、a5CLI 0.4.1、photo-enhance 0.4.4、devtools-ui 0.4.0；
-  - 已有 3 包保持原字节/原签名；只新增 a5CLI；记录 SHA/签名。
+  - Foundation 0.4.2、a5CLI 0.4.0、photo-enhance 0.4.4、devtools-ui 0.4.0；
+  - 所有包保持原字节/原签名；0.5.0 不重新打包默认包；记录 SHA/签名。
 - **PKG-03 版本**
   - Android `versionCode=202612050`、`versionName=0.5.0`；`WorkbenchBuild` = 0.5.0；macOS 同步。
 - **PKG-04 Android 全链路**
@@ -386,7 +386,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 - **DOC-01 README/QUICKSTART**
   - 删除个人站默认源；写 GitHub Release + raw fallback、16 MiB 限制、离线回退。
 - **DOC-02 Release notes/CHANGELOG**
-  - 0.5.0 更新：在线目录、签名、镜像、a5CLI 0.4.1、未公证、例外。
+  - 0.5.0 更新：在线目录、签名、镜像、未公证、a5CLI 继承 0.4.0 的例外。
 - **DOC-03 Evidence/评审**
   - 本计划、评审记录、测试矩阵、release evidence。
 - **DOC-04 0.4.1 遗留**
@@ -457,7 +457,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 | 项 | 处理 | 状态口径 |
 |---|---|---|
 | Android 安装/卸载/回退回归 | PKG-04 | 必须关闭 |
-| a5CLI 0.4.1 | PKG-01，版本化布局；key smoke 已过 | **待关闭**：真实 0.4.1 包构建/签名/验证 + 0.4.0/0.4.1 均 `load_archive` 通过后才关闭 |
+| a5CLI 0.4.1 | PKG-01；旧 release 私钥缺失，无法重签 build.json/默认包 | **明确例外**：0.5.0 继续 a5CLI 0.4.0；versioned layout 已预置，待旧私钥恢复/信任轮换后发布；release notes 记录 |
 | 目录包集合 | PKG-02；已有三包保持原字节，只加 a5CLI | 关闭 |
 | macOS 公证 | 无 Developer ID；MAC-05 | **明确例外**：`notarization=not-performed`，release notes 记录，不算已公证 |
 | ui-render 禁用 | 非目标 | **明确排除**：不打包、不启用 |
@@ -487,7 +487,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 
 1. R2 仅可选镜像，不作为 0.5.0 发布 gate；生产 catalog 只在有凭据时写 R2 URL。
 2. 无 Developer ID，0.5.0 未公证发布；release notes 写 `notarization=not-performed`。
-3. a5CLI 0.4.1 作为随包默认包纳入，不进入在线 catalog；包 manifest 保留 `a5CLI` 大小写，必须兼容已有 0.4.0 包。
+3. a5CLI 0.4.1 **不随 0.5.0 发布**：旧 release 私钥不在本机，无法重签默认包；0.5.0 继续 a5CLI 0.4.0，版本化布局已预置，留待后续。
 4. Foundation/photo-enhance/devtools-ui 保持原字节/原签名，只新增 a5CLI。
 5. catalog 有效期 30 天。
 
@@ -543,3 +543,15 @@ Phase 1 只改了解析器/生成器，没有接相机、没有发布、没有�
 - [x] `CLI_LEGACY` 11 项 / `CLI_041` 12 项版本化布局；真实 a5CLI 0.4.0 `load_archive` 11 项通过；
 - [x] catalog builder 默认只收 optional 包（含 `--include-default` 仅 fixture）；
 - [ ] Android `CloudSource`/路由/UI、双 key 信任、最终 catalog、设备验收尚未完成。
+
+### 2026-12-07 Android 在线目录 / 构建
+
+- [x] `CloudSource.kt`：Android 原生 catalog/signature/expiry/cache/手动重定向/多镜像/SHA/导入；
+- [x] `WorkbenchServer` 四条 cloud 路由 + Android contract/capability；
+- [x] 网络配置：默认禁明文，仅 127.0.0.1/localhost 放行；
+- [x] Android `CloudSourceTest` 4/4；全套 JVM 246 项通过（以 build 实际数为准）；
+- [x] APK 0.5.0 构建并安装 Xiaomi 14；`/api/capabilities` 显示 `cloud:true`，`/api/cloud/status` 正常返回空缓存；
+- [x] macOS 0.5.0 DMG 构建，smoke PASS；APK `ad4f8e40…`，DMG `2b41d78c…`；
+- [x] optional-only signed catalog + release asset set `dist/cloud-0.5.0/`；2 个 optional 包，catalog 验签通过；
+- [ ] 真机相机包安装/回退、EDL 只读验收按用户安排后做；
+- [ ] a5CLI 0.4.1 因旧 release 私钥缺失，0.5.0 明确不发布。
