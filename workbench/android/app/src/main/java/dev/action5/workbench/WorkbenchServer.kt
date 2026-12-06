@@ -268,7 +268,7 @@ class WorkbenchServer(
             "/api/apply" -> applyReply(request)
             "/api/cloud/status" -> jsonReply(requireCloud().status())
             "/api/cloud/check" -> jsonReply(requireCloud().check())
-            "/api/cloud/import" -> jsonReply(requireCloud().importPackage(stringField(jsonBody(request), "id")))
+            "/api/cloud/import" -> cloudImportReply(request)
             "/api/cloud/clear-cache" -> {
                 requireCloud().clearCache()
                 jsonReply(jsonObject("ok" to true))
@@ -744,6 +744,19 @@ class WorkbenchServer(
             "capability_unavailable",
             "在线能力包服务未初始化（APK 内缺少能力包目录或公钥）。",
         )
+
+    private fun cloudImportReply(request: HttpRequest): HttpReply {
+        val id = stringField(jsonBody(request), "id")
+        return try {
+            jsonReply(requireCloud().importPackage(id))
+        } catch (error: HttpError) {
+            throw error
+        } catch (error: Exception) {
+            // Turn network/import failures into a readable API error instead of
+            // the generic "内部错误" response.
+            throw HttpError(400, "cloud_import_failed", error.message ?: "在线能力包导入失败。")
+        }
+    }
 
     private fun requirePackages(): PackageApi = packages
         ?: throw HttpError(

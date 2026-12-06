@@ -274,6 +274,8 @@ class PackageImportException(message: String) : Exception(message)
 class ArchiveImporter(
     private val releasePublicKeyPem: ByteArray,
     private val profile: TargetProfile,
+    /** Optional 0.5 capability key; existing packages remain on the legacy key. */
+    private val capabilityPublicKeyPem: ByteArray? = null,
 ) {
 
     fun import(archive: ByteArray, signatureBase64: String): ImportedManifest {
@@ -292,22 +294,36 @@ class ArchiveImporter(
     }
 
     fun verifySignature(archive: ByteArray, signature: ByteArray) {
-        val valid = try {
-            Ed25519Verification.verify(releasePublicKeyPem, archive, signature)
-        } catch (error: Ed25519Verification.Unavailable) {
-            throw PackageException(
-                400,
-                "ed25519_unavailable",
-                "当前运行时没有 Ed25519 签名实现，无法验签；已拒绝导入（不会跳过验签）。",
-            )
-        } catch (error: IllegalArgumentException) {
-            throw PackageException(
-                500,
-                "asset_invalid",
-                "APK 内 release-public.pem 无效：${error.message}",
-            )
+        var authenticated = false
+        var unavailable = false
+        var primaryInvalid: String? = null
+        val keys = buildList {
+            add("release" to releasePublicKeyPem)
+            capabilityPublicKeyPem?.let { add("capability" to it) }
         }
-        if (!valid) {
+        for ((label, pem) in keys) {
+            try {
+                if (Ed25519Verification.verify(pem, archive, signature)) {
+                    authenticated = true
+                    break
+                }
+            } catch (_: Ed25519Verification.Unavailable) {
+                unavailable = true
+            } catch (error: IllegalArgumentException) {
+                if (label == "release") primaryInvalid = error.message
+            }
+        }
+        if (!authenticated) {
+            if (unavailable) {
+                throw PackageException(
+                    400,
+                    "ed25519_unavailable",
+                    "当前运行时没有 Ed25519 签名实现，无法验签；已拒绝导入（不会跳过验签）。",
+                )
+            }
+            if (primaryInvalid != null) {
+                throw PackageException(500, "asset_invalid", "APK 内 release-public.pem 无效：$primaryInvalid")
+            }
             throw PackageImportException("验签失败。请核对能力包、签名和受信公钥。")
         }
     }

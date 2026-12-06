@@ -217,25 +217,31 @@ class CloudSource(
         throw IllegalArgumentException("redirected too many times")
     }
 
-    private fun localVersions(): Map<String, String> {
-        val root = packageApi.statePayload() as? JsonValue.Obj ?: return emptyMap()
-        val available = root.values["available"] as? JsonValue.Obj ?: return emptyMap()
+    private fun localVersions(): Map<String, String> = try {
+        val root = packageApi.statePayload() as? JsonValue.Obj
+        val available = root?.values?.get("available") as? JsonValue.Obj
         val result = LinkedHashMap<String, String>()
-        for ((id, value) in available.values) {
+        available?.values?.forEach { (id, value) ->
             val version = ((value as? JsonValue.Obj)?.values?.get("version") as? JsonValue.Str)?.value
             if (version != null) result[id] = version
         }
-        return result
+        result
+    } catch (_: Exception) {
+        // Catalog checks must still work while the camera is disconnected or
+        // root ADB is temporarily unavailable; local packages remain valid.
+        emptyMap()
     }
 
-    private fun installedVersions(): Map<String, String> {
-        val root = packageApi.statePayload() as? JsonValue.Obj ?: return emptyMap()
-        val installed = root.values["installed"] as? JsonValue.Obj ?: return emptyMap()
+    private fun installedVersions(): Map<String, String> = try {
+        val root = packageApi.statePayload() as? JsonValue.Obj
+        val installed = root?.values?.get("installed") as? JsonValue.Obj
         val result = LinkedHashMap<String, String>()
-        for ((id, value) in installed.values) {
+        installed?.values?.forEach { (id, value) ->
             (value as? JsonValue.Str)?.value?.let { result[id] = it }
         }
-        return result
+        result
+    } catch (_: Exception) {
+        emptyMap()
     }
 
     private fun payload(cache: Cached, stale: Boolean = false, error: String? = null): JsonValue {

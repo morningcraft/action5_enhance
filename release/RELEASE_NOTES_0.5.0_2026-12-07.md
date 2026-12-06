@@ -5,7 +5,7 @@
 ## 下载
 
 - `Action5Workbench-0.5.0-2026-12-07-public.apk`
-  - SHA-256: `ad4f8e40997abdb5f09f416e44f12e51929416bbb399f83579898d99f2bddfa1`
+  - SHA-256: `cf4e47fa7adbe6460ec59fd8be184db076ced34609d57337a70e819ea0a41767`
 - `Action5-Workbench-0.5.0-2026-12-07-macOS.dmg`
   - SHA-256: `2b41d78c09a040f25300ae78326474a7c3628bebef76adf6003e47360d8a195f`
 

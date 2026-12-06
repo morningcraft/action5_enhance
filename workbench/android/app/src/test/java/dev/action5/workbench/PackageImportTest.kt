@@ -199,6 +199,22 @@ class PackageImportTest {
         assertTrue(manifest.profile.isNotEmpty())
     }
 
+    @Test
+    fun `real photo package verifies with the capability key`() {
+        val legacyPem = File("src/main/assets/a5-host/release-public.pem")
+        val capabilityPem = File("src/main/assets/a5-host/capability-release-public.pem")
+        val optionalDirectory = File("src/main/assets/a5-packages/optional")
+        if (!legacyPem.isFile || !capabilityPem.isFile || !optionalDirectory.isDirectory) return
+        val archive = optionalDirectory.listFiles()
+            ?.firstOrNull { it.name.startsWith("a5-photo-enhance-") && it.name.endsWith(".tar.gz") }
+            ?: return
+        val signature = File(optionalDirectory, archive.name + ".sig").readBytes()
+        val verifier = ArchiveImporter(legacyPem.readBytes(), profile, capabilityPem.readBytes())
+        val manifest = verifier.helperReadManifest(archive.readBytes(), signature)
+        assertEquals("photo-enhance", manifest.id)
+        assertEquals("0.4.4", manifest.version)
+    }
+
     private fun ArchiveImporter.helperReadManifest(
         archive: ByteArray,
         signature: ByteArray,

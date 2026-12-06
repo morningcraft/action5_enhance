@@ -166,9 +166,10 @@ object AndroidPackageRuntime {
         val profileBytes = reader("$HOST_ASSET_DIR/target-profile.json")
         val profile = TargetProfile.parse(profileBytes)
         val releasePem = reader("$HOST_ASSET_DIR/release-public.pem")
+        val capabilityPem = try { reader("$HOST_ASSET_DIR/capability-release-public.pem") } catch (_: Exception) { null }
         val imports = ImportsStore(java.io.File(context.filesDir, "imports"))
         val catalog = PackageCatalog(reader, profile)
-        val importer = ArchiveImporter(releasePem, profile)
+        val importer = ArchiveImporter(releasePem, profile, capabilityPem)
         Log.i(
             TAG,
             "CP5B: 扩展包服务已加载 profile=${profile.id} support=${support.files.size} 个文件",
