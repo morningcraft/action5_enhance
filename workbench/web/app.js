@@ -13,7 +13,7 @@ const names = {
 const FULL_CAPABILITIES = {
   flash: true, edl: true, edlRead: false, edlWrite: false, adb: true, packageImport: true, packageInstall: true,
   nativeExtension: true, shutdown: true, fileImport: true, diagnosticsExport: true,
-  download: true, clipboard: true, screenAlwaysOn: false, usbPermissionPrompt: false,
+  download: true, clipboard: true, screenAlwaysOn: false, usbPermissionPrompt: false, cloud: true,
 };
 let platform = { contract_version: 1, platform: "macos", app_version: "", capabilities: { ...FULL_CAPABILITIES } };
 function cap(name) { return platform.capabilities?.[name] === true; }
@@ -36,6 +36,10 @@ let operationActive = false;
 let operationStarted = 0;
 let operationTimer;
 let operationGeneration = 0;
+let cloud = null;
+let cloudChecking = false;
+let cloudImporting = null;
+let cloudStatusLoaded = false;
 
 function packageName(id) { return names[id]?.[0] || id; }
 function nativeState() { return state?.native || {}; }
@@ -158,6 +162,8 @@ function applyCapabilities() {
     const section = document.querySelector(selector);
     if (section) section.hidden = !cap("packageImport");
   }
+  const cloudPanel = $("cloud-panel");
+  if (cloudPanel) cloudPanel.hidden = !cap("cloud");
   const diagnostics = $("diagnostics");
   if (diagnostics) diagnostics.hidden = !cap("diagnosticsExport");
   const bootLine = $("prepare-boot");
@@ -713,6 +719,111 @@ function refreshConnection() {
     : usbReady ? "connected" : "";
 }
 
+function cloudErrorText(error) {
+  return String(error?.message || error || "在线目录不可用").replace(/^Error:\s*/, "");
+}
+
+function renderCloud() {
+  const panel = $("cloud-panel");
+  if (!panel) return;
+  panel.hidden = !cap("cloud") || !extensionsReady() || !state;
+  if (panel.hidden) return;
+  const status = $("cloud-status"), updates = $("cloud-updates");
+  const button = $("cloud-check");
+  button.disabled = busy || cloudChecking;
+  button.textContent = cloudChecking ? "检查中…" : "检查更新";
+  status.classList.remove("error");
+  updates.replaceChildren();
+  if (cloudChecking) {
+    status.textContent = "正在从 GitHub 读取签名目录…";
+    return;
+  }
+  if (!cloudStatusLoaded) {
+    status.textContent = "正在读取本地目录缓存…";
+    return;
+  }
+  if (!cloud || cloud.ok === false) {
+    status.textContent = cloud ? `在线目录不可用：${cloudErrorText(cloud.error)}。本地包仍可使用。` : "尚未检查在线目录。";
+    if (cloud) status.classList.add("error");
+    return;
+  }
+  const source = cloud.source ? `来源 ${cloud.source}` : "在线目录";
+  if (cloud.expired) {
+    status.textContent = `${source} 的目录已过期；本地包仍可使用。请检查更新。`;
+    status.classList.add("error");
+    return;
+  }
+  if (cloud.stale) {
+    status.textContent = `${source} 暂不可达，正在使用上次缓存${cloud.error ? `（${cloudErrorText(cloud.error)}）` : ""}。`;
+  } else if (cloud.fetched_at) {
+    status.textContent = `${source} · ${new Date(cloud.fetched_at).toLocaleString()}`;
+  } else {
+    status.textContent = source;
+  }
+  const list = Array.isArray(cloud.updates) ? cloud.updates : [];
+  if (!list.length) {
+    status.textContent += " · 已是最新";
+    return;
+  }
+  for (const entry of list) {
+    const info = entry.package || {};
+    const row = make("div", { className: "cloud-row" });
+    const main = make("div", { className: "cloud-row-main" });
+    main.append(
+      make("strong", {}, `${packageName(entry.id)} ${entry.version}`),
+      make("span", {}, `在线版本${info.profile ? ` · ${info.profile}` : ""}${info.size ? ` · ${info.size} B` : ""}`),
+    );
+    const install = make("button", { type: "button", className: "primary" }, cloudImporting === entry.id ? "下载中…" : "下载并导入");
+    install.disabled = busy || !!cloudImporting;
+    install.addEventListener("click", () => void importCloud(entry.id));
+    row.append(main, install);
+    updates.append(row);
+  }
+}
+
+async function loadCloudStatus() {
+  cloudStatusLoaded = false;
+  try {
+    const result = await request("cloud/status");
+    if (result?.ok) cloud = result;
+    else cloud = null;
+  } catch { cloud = null; }
+  cloudStatusLoaded = true;
+  renderCloud();
+}
+
+async function checkCloud() {
+  if (cloudChecking || busy) return;
+  cloudChecking = true;
+  renderCloud();
+  try {
+    cloud = await post("cloud/check", {});
+    cloudStatusLoaded = true;
+  } catch (error) {
+    cloud = { ok: false, error: cloudErrorText(error) };
+    cloudStatusLoaded = true;
+  } finally {
+    cloudChecking = false;
+    renderCloud();
+  }
+}
+
+async function importCloud(id) {
+  if (!id || cloudImporting || busy) return;
+  cloudImporting = id;
+  renderCloud();
+  try {
+    const result = await post("cloud/import", { id });
+    await refresh();
+    packageFeedback(`已下载并导入 ${packageName(result.id)} ${result.version}；请在左侧勾选后安装。`);
+  } catch (error) {
+    packageFeedback(`在线能力包导入失败：${friendlyError(error)}`, true);
+  } finally {
+    cloudImporting = null;
+    renderCloud();
+  }
+}
+
 function render() {
   const list = $("packages");
   list.replaceChildren();
@@ -751,6 +862,7 @@ function render() {
   $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
   renderPrepare();
+  renderCloud();
   renderModes();
 }
 
@@ -1491,6 +1603,8 @@ for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "
   }, "正在验证随包能力…"));
 }
 
+$("cloud-check").addEventListener("click", () => void checkCloud());
+
 // A normal-USB camera is a valid starting state for preparation, but package
 // status requires Root ADB. Do not turn that expected state into a red API
 // error banner; the preparation panel owns the next action.
@@ -1506,6 +1620,7 @@ try {
 }
 await refreshPrepare();
 render();
+void loadCloudStatus();
 chooseInitialMode();
 applyCapabilities();
 renderModes();

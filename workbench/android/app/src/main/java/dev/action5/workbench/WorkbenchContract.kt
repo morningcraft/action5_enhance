@@ -42,6 +42,10 @@ object WorkbenchContract {
         "fileImport" to true,
         "diagnosticsExport" to true,
         "download" to false,
+        // 0.5 online catalog is shared with macOS; the native fetch/import
+        // implementation lands in the next Android phase. Keep it false until
+        // the route has a real handler, so the UI never exposes a dead button.
+        "cloud" to false,
         "clipboard" to false,
         "screenAlwaysOn" to true,
         "usbPermissionPrompt" to true,
@@ -72,6 +76,10 @@ object WorkbenchContract {
         ContractRoute("POST", "/api/adb/verify", listOf("adb")),
         ContractRoute("POST", "/api/plan", listOf("packageInstall")),
         ContractRoute("POST", "/api/apply", listOf("packageInstall")),
+        ContractRoute("GET", "/api/cloud/status", listOf("cloud")),
+        ContractRoute("POST", "/api/cloud/check", listOf("cloud")),
+        ContractRoute("POST", "/api/cloud/import", listOf("cloud", "packageImport")),
+        ContractRoute("POST", "/api/cloud/clear-cache", listOf("cloud")),
         ContractRoute("POST", "/api/import", listOf("packageImport")),
         ContractRoute("POST", "/api/import-bundled", listOf("packageImport")),
         ContractRoute("POST", "/api/engineering", listOf("packageInstall")),

@@ -236,6 +236,14 @@
             <section class="panel packages-panel" aria-labelledby="packages-title">
               <header class="panel-head"><div><h2 id="packages-title">选择安装内容</h2></div></header>
               <div id="packages"></div>
+              <section id="cloud-panel" class="cloud-panel" hidden aria-labelledby="cloud-title">
+                <header class="cloud-head">
+                  <div><p class="panel-kicker">在线能力包</p><h3 id="cloud-title">GitHub 版本目录</h3></div>
+                  <button id="cloud-check" type="button">检查更新</button>
+                </header>
+                <p id="cloud-status" class="selection-hint" role="status" aria-live="polite">尚未检查在线目录。</p>
+                <div id="cloud-updates"></div>
+              </section>
               <div id="native-section" hidden>
                 <header class="subhead"><h3>Native 能力包（离线 SDK）</h3><p>仅显示本机导入、验证和运行时状态；不代表真实相机管线能力。</p></header>
                 <div id="native-packages"></div>

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { parseArgs, isDeepStrictEqual } from "node:util";
 import { runPrepProcess, PrepProcessError, logRequestFailure } from "./prep-process.mjs";
+import { createCloudSource } from "./cloud-source.mjs";
 import {
   CONTRACT_VERSION, capabilitiesFor, capabilitiesPayload, missingCapabilities,
   platformName, routeEntry,
@@ -61,6 +62,8 @@ try {
   if (typeof manifest.web_dist_sha256 === "string") webDist = manifest.web_dist_sha256;
 } catch { /* A source tree without a built web-dist has no hash to report. */ }
 const diagnosticsDir = resolve(values["diagnostics-dir"] ?? join(prepState, "diagnostics"));
+const cloudCacheDir = join(prepState, "cloud");
+const profile = JSON.parse(await readFile(join(root, "foundation/runtime/profile.json"), "utf8")).id;
 let releaseKey = null, releasePem = null;
 const releaseSignature = join(bundles, "build.json.sig");
 let signedDefaults = false;
@@ -408,6 +411,60 @@ function compareVersions(left, right) {
  * bootstrap the signed bundle into the local imports directory when it is
  * newer than what the user already has.
  */
+async function cloudSelectionState() {
+  try {
+    const current = await bridge("state");
+    const local = {};
+    const installed = {};
+    for (const [id, entry] of Object.entries(current.available || {})) {
+      if (entry?.version) local[id] = entry.version;
+    }
+    for (const [id, entry] of Object.entries(current.installed || {})) {
+      const version = typeof entry === "string" ? entry : entry?.version;
+      if (version) installed[id] = version;
+    }
+    return { local, installed };
+  } catch {
+    return { local: {}, installed: {} };
+  }
+}
+
+async function cloudImportArchive({ contents, signature }) {
+  const sha256 = createHash("sha256").update(contents).digest("hex");
+  const directory = await mkdtemp(join(tmpdir(), "a5-cloud-import-"));
+  const file = join(directory, "capability.tar.gz");
+  try {
+    await writeFile(file, contents, { mode: 0o600, flag: "wx" });
+    return await bridge("import", { file, sha256, signature });
+  } finally {
+    await unlink(file).catch(() => {});
+    await rmdir(directory).catch(() => {});
+  }
+}
+
+const cloudSource = createCloudSource({
+  profile,
+  publicKeyPem: await readFile(join(root, "workbench/capability-release-public.pem")),
+  cacheDir: cloudCacheDir,
+  importArchive: cloudImportArchive,
+});
+
+async function cloudCheck() {
+  const selection = await cloudSelectionState();
+  return cloudSource.check({ local: selection.local, installed: selection.installed });
+}
+
+async function cloudStatus() {
+  const selection = await cloudSelectionState();
+  return cloudSource.status(selection.local, selection.installed);
+}
+
+async function cloudImport(id) {
+  if (typeof id !== "string" || !id) throw new Error("缺少能力包 id");
+  const selection = await cloudSelectionState();
+  return cloudSource.importPackage(id, selection);
+}
+
 async function bootstrapBundledOptional() {
   // Fixture acceptance deliberately starts with an empty import set; real
   // camera sessions get the DMG-shipped optional packages directly.
@@ -509,7 +566,11 @@ const server = createServer(async (req, res) => {
   if (mutating) writing = true;
   try {
     if (targetTest && ["engineering","native-log"].includes(action)) throw new Error("Phase A permits only four-package migration/rollback");
-    const result = action === "import" ? await importPackage(req) :
+    const result = action === "cloud/status" ? await cloudStatus() :
+      action === "cloud/check" ? await cloudCheck() :
+      action === "cloud/import" ? await cloudImport((await readJson(req)).id) :
+      action === "cloud/clear-cache" ? (await cloudSource.clear(), { ok: true }) :
+      action === "import" ? await importPackage(req) :
       action === "import-bundled" ? await importBundledOptional(req) :
       action === "apply" ? await applyPlan(await readJson(req)) :
       action === "diagnostics" ? await saveDiagnostics(req) :

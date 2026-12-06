@@ -106,11 +106,10 @@ commit `0ac4907` 导入：
 
 ### 3.4 签名材料
 
-- 项目能力包/catalog 身份：`~/.config/action5-enhance/signing/release-ed25519-v1`；
-- 公钥：`workbench/capability-release-public.pem`（SPKI SHA-256 `a3c603...`）；
-- 私钥本机 0600，不进 Git/CI；
-- 2026-12-05 已用该私钥签测试数据，并用上述公钥验证通过；这是 **key pair 可用性 smoke**，不代表包构建已完成；
-- `workbench/release-public.pem`（`75ab52...`）是另一个 release 身份，不用于 catalog/能力包签名。
+- 0.5 catalog/新包身份：`~/.config/action5-enhance/signing/release-ed25519-v1`；公钥 `workbench/capability-release-public.pem`（SPKI SHA-256 `a3c603...`）；私钥本机 0600，不进 Git/CI；
+- 旧包信任身份：`workbench/release-public.pem`（SPKI SHA-256 `a2c95f...`），现有 Foundation/photo-enhance/devtools-ui/a5CLI 0.4.0 的签名使用它；**私钥当前不在本机**；
+- 0.5.0 客户端必须同时信任两把公钥：旧包继续用旧 key，新的 catalog 和 a5CLI 0.4.1 用 capability key；不能把旧包重新打包/换签名；
+- 2026-12-05 已用 capability 私钥签测试数据并验证；真实 a5CLI 包构建仍是 Phase 4 验收项。
 
 ## 4. 架构
 
@@ -351,12 +350,14 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 
 ### E6 包与 P1（P0/P1）
 
-- **PKG-01 a5CLI 0.4.1**
-  - **ID 规则**：catalog 保留真实 `a5CLI`；解析器允许大小写混合但 exact 比较；不归一化；
+- **PKG-01 a5CLI 0.4.1（随包，不走在线 catalog）**
+  - **ID 规则**：包 manifest 保留真实 `a5CLI`；catalog parser 允许大小写混合但 exact 比较；不归一化；
+  - **导入边界**：现有 `import_archive` 只接受 optional 包（photo-enhance/devtools-ui），因此 a5CLI 0.4.1 作为 Workbench 随包默认包发布，不出现在在线 catalog；
   - **CLI_LEGACY 精确为 11 项**（不是 9）：`a5CLI`、`c5_camera_control.py`、`c5_diagnostics.py`、`c5_power.py`、`c5_screen_capture`、`c5_status.sh`、`c5_touch.py`、`c5_ui_scene.py`、`bin/a5cli`、`bin/c5`、`c5`；
   - **CLI_041 精确为 12 项**：上述 11 项 + `c5_ui_control.py`；`c5_screen_capture` 路径不变，只重新构建；
   - `layout_for('a5CLI', <0.4.1)` 用 `CLI_LEGACY`；`>=0.4.1` 用 `CLI_041`；`ALL_LAYOUTS` 同时包含两者；
-  - 真实构建 a5CLI 0.4.1 tar.gz，签名并用 `capability-release-public.pem` 验证；真实 `dist/a5CLI-0.4.0-...tar.gz` 和新建 0.4.1 包都 `load_archive` 通过；
+  - 真实构建 a5CLI 0.4.1 tar.gz，使用 capability 私钥签名，并用 `capability-release-public.pem` 验证；真实 `dist/a5CLI-0.4.0-...tar.gz` 和新建 0.4.1 包都 `load_archive` 通过；
+  - 同步更新本地默认包信任：旧包继续用 `release-public.pem`，新 a5CLI 用 `capability-release-public.pem`；Android/macOS 都必须同时校验两把 key；
   - 验收：真实包（不是测试数据）可导入/安装；`ui-render` 不打包。
 - **PKG-02 包集合锁定**
   - Foundation 0.4.2、a5CLI 0.4.1、photo-enhance 0.4.4、devtools-ui 0.4.0；
@@ -531,3 +532,14 @@ Phase 5 REL-03..08 + 发布
 - [ ] 客户端/API/UI、Release、PKG-01..07 尚未开始。
 
 Phase 1 只改了解析器/生成器，没有接相机、没有发布、没有改包布局。
+
+
+### 2026-12-07 Phase 1/2/3 macOS 基础
+
+- [x] Node `cloud-source.mjs`：主/备源成对拉取、签名先于解析、手动重定向/allowlist、缓存、过期、镜像、下载/导入回调；7/7 tests；
+- [x] Node local server 增加 `/api/cloud/status|check|import|clear-cache`；
+- [x] 共享前端增加最小在线能力包面板；macOS `cloud` capability 开启；
+- [x] contract 增加 `cloud` 能力/4 条 route；Android 先保留 `cloud:false`，等原生实现再接；
+- [x] `CLI_LEGACY` 11 项 / `CLI_041` 12 项版本化布局；真实 a5CLI 0.4.0 `load_archive` 11 项通过；
+- [x] catalog builder 默认只收 optional 包（含 `--include-default` 仅 fixture）；
+- [ ] Android `CloudSource`/路由/UI、双 key 信任、最终 catalog、设备验收尚未完成。

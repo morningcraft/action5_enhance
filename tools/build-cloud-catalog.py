@@ -42,6 +42,7 @@ def main() -> int:
     parser.add_argument("--github-repo", default=None, help="owner/repo for GitHub Release asset URLs")
     parser.add_argument("--release-tag", default=None, help="release tag, e.g. v0.5.0")
     parser.add_argument("--mirror-base", default=None, help="optional R2 mirror base URL")
+    parser.add_argument("--include-default", action="store_true", help="include bundled default packages (not importable online)")
     args = parser.parse_args()
     if args.expires_days < 1 or args.expires_days > 365:
         raise SystemExit("expires-days must be 1..365")
@@ -59,10 +60,14 @@ def main() -> int:
     package_dir.mkdir(parents=True, exist_ok=True)
 
     candidates = []
-    for name in build.get("artifacts", {}):
-        path = args.bundles / name
-        if path.is_file():
-            candidates.append(path)
+    # foundation/a5CLI are bundled defaults, not online-importable optional
+    # capabilities. The normal catalog must contain only optional packages;
+    # --include-default is for explicit offline/fixture testing only.
+    if args.include_default:
+        for name in build.get("artifacts", {}):
+            path = args.bundles / name
+            if path.is_file():
+                candidates.append(path)
     optional = args.bundles / "optional"
     if optional.is_dir():
         candidates.extend(sorted(optional.glob("*.tar.gz")))

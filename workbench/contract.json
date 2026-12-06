@@ -16,7 +16,8 @@
       "download": true,
       "clipboard": true,
       "screenAlwaysOn": false,
-      "usbPermissionPrompt": false
+      "usbPermissionPrompt": false,
+      "cloud": true
     },
     "linux": {
       "flash": true,
@@ -33,7 +34,8 @@
       "download": true,
       "clipboard": true,
       "screenAlwaysOn": false,
-      "usbPermissionPrompt": false
+      "usbPermissionPrompt": false,
+      "cloud": true
     },
     "android": {
       "flash": false,
@@ -50,7 +52,8 @@
       "download": false,
       "clipboard": false,
       "screenAlwaysOn": true,
-      "usbPermissionPrompt": true
+      "usbPermissionPrompt": true,
+      "cloud": false
     }
   },
   "capabilities": [
@@ -68,7 +71,8 @@
     "download",
     "clipboard",
     "screenAlwaysOn",
-    "usbPermissionPrompt"
+    "usbPermissionPrompt",
+    "cloud"
   ],
   "routes": [
     {
@@ -253,6 +257,39 @@
       "mutating": false,
       "requires": [
         "shutdown"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cloud/status",
+      "mutating": false,
+      "requires": [
+        "cloud"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cloud/check",
+      "mutating": false,
+      "requires": [
+        "cloud"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cloud/import",
+      "mutating": true,
+      "requires": [
+        "cloud",
+        "packageImport"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cloud/clear-cache",
+      "mutating": true,
+      "requires": [
+        "cloud"
       ]
     }
   ],

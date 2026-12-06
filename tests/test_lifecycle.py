@@ -129,6 +129,8 @@ device.change(after_write=interrupt, **change)
         _, payload = load_archive(PACKAGES[1])
         entry = f'{BASE}/a5CLI/a5CLI'
         payload[entry] = File(payload[entry].data + b'\n# update fixture\n', payload[entry].mode)
+        control = f'{BASE}/a5CLI/c5_ui_control.py'
+        payload[control] = File(b'# reviewed UI action helper fixture\n', 0o644)
         newer = self.folder / 'update.tar.gz'
         build_archive(newer, 'a5CLI', '0.4.1', payload)
         previous = {name: (self.root / name).read_bytes() for name in ALLOWED

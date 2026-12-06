@@ -1214,3 +1214,15 @@ body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }
 .post-write-guide ol { margin: 0; padding-left: 1.25em; }
 .post-write-guide li + li { margin-top: 3px; }
 .post-write-guide .post-write-hint { margin: 8px 0 0; color: var(--muted); font-size: 0.78rem; }
+
+/* 0.5 online capability catalog: intentionally small, shares the existing panel language. */
+.cloud-panel { margin: 14px 0; padding: 14px; border: 1px solid var(--line, #d9dee7); border-radius: 12px; background: var(--surface-soft, rgba(247, 249, 252, .8)); }
+.cloud-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cloud-head h3 { margin: 2px 0 0; font-size: 1rem; }
+.cloud-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line, #e3e7ee); }
+.cloud-row:first-child { border-top: 0; }
+.cloud-row-main { min-width: 0; }
+.cloud-row-main strong { display: block; }
+.cloud-row-main span { display: block; margin-top: 2px; font-size: .82rem; color: var(--muted, #667085); overflow-wrap: anywhere; }
+.cloud-row button { white-space: nowrap; }
+#cloud-status.error { color: var(--danger, #b42318); }

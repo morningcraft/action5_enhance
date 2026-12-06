@@ -41,14 +41,20 @@ FOUNDATION_051 = {**FOUNDATION_050, **{f'{BASE}/foundation/{name}':0o644 for nam
 
 FOUNDATION={**FOUNDATION_051,**{f'{BASE}/foundation/{name}':0o644 for name in ('capability_renderer.py','preview_session.py','release-policy-public.pem')}}
 
-CLI = {
+CLI_LEGACY = {
     f'{BASE}/a5CLI/{name}': mode for name, mode in {
         'a5CLI': 0o755, 'c5_status.sh': 0o755,
         'c5_diagnostics.py': 0o644, 'c5_ui_scene.py': 0o644, 'c5_touch.py': 0o644,
         'c5_camera_control.py': 0o644, 'c5_power.py': 0o644, 'c5_screen_capture': 0o755,
     }.items()
 }
-CLI.update({f'{BASE}/{name}': 0o755 for name in ('c5', 'bin/a5cli', 'bin/c5')})
+CLI_LEGACY.update({f'{BASE}/{name}': 0o755 for name in ('c5', 'bin/a5cli', 'bin/c5')})
+
+# 0.4.1 adds the reviewed UI-action helper; 0.4.0 archives must remain
+# independently loadable.  Historical 0.5.x CLI payloads stay on the legacy
+# layout until a new package version explicitly adds a layout branch.
+CLI_041 = {**CLI_LEGACY, f'{BASE}/a5CLI/c5_ui_control.py': 0o644}
+CLI = CLI_LEGACY
 PHOTO_FILES = {
     'photo_boot.py': 'photo_boot.py',
     'lut_catalog.py': 'lut_catalog/catalog.py',
@@ -67,11 +73,11 @@ PHOTO[f'{BASE}/preview-detail.enabled'] = 0o644
 DEVTOOLS_LIB = f'{BASE}/devtools-ui/liba5_devtools_gui.so'
 DEVTOOLS_SETTING = f'{BASE}/devtools-ui/show-engineering-ui'
 DEVTOOLS = {DEVTOOLS_LIB: 0o644}
-LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI, 'photo-enhance': PHOTO,
+LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI_041, 'photo-enhance': PHOTO,
            'devtools-ui': DEVTOOLS}
 ALL_LAYOUTS = {
     'foundation': {**FOUNDATION_LEGACY, **FOUNDATION},
-    'a5CLI': CLI,
+    'a5CLI': {**CLI_LEGACY, **CLI_041},
     'photo-enhance': PHOTO,
     'devtools-ui': DEVTOOLS,
 }
@@ -94,6 +100,14 @@ def layout_for(package, version):
     if package not in LAYOUTS:
         raise ValueError('invalid package identity')
     if package != 'foundation':
+        if package == 'a5CLI':
+            if version < (0, 4, 1):
+                return CLI_LEGACY
+            if version == (0, 4, 1):
+                return CLI_041
+            # Preserve historical 0.5.x CLI archives until a new capability
+            # package explicitly introduces another layout.
+            return CLI_LEGACY
         return LAYOUTS[package]
     if version < (0, 5, 0):
         return FOUNDATION_LEGACY
