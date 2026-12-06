@@ -53,7 +53,7 @@
       "clipboard": false,
       "screenAlwaysOn": true,
       "usbPermissionPrompt": true,
-      "cloud": false
+      "cloud": true
     }
   },
   "capabilities": [

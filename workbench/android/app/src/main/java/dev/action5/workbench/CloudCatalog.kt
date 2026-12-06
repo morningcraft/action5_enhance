@@ -203,7 +203,7 @@ object CloudCatalog {
         return urls
     }
 
-    private fun validateUrl(value: String, label: String, allowRelative: Boolean): String {
+    internal fun validateUrl(value: String, label: String, allowRelative: Boolean): String {
         if (value.length > MAX_URL_LENGTH) throw IllegalArgumentException("$label 过长")
         if (value.contains("..") || value.contains("\\")) {
             throw IllegalArgumentException("$label 路径不安全")

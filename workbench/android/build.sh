@@ -206,6 +206,8 @@ cp "$ROOT_DIR/workbench/runtime/warm_launch.py" "$A5_HOST_DIR/warm_launch.py"
 cp "$ROOT_DIR/workbench/runtime/liba5_warm_reload.so" "$A5_HOST_DIR/liba5_warm_reload.so"
 [[ -f "$ROOT_DIR/workbench/release-public.pem" ]] || fail "缺少 Ed25519 发布公钥 workbench/release-public.pem"
 cp "$ROOT_DIR/workbench/release-public.pem" "$A5_HOST_DIR/release-public.pem"
+[[ -f "$ROOT_DIR/workbench/capability-release-public.pem" ]] || fail "缺少 capability 发布公钥 workbench/capability-release-public.pem"
+cp "$ROOT_DIR/workbench/capability-release-public.pem" "$A5_HOST_DIR/capability-release-public.pem"
 cat > "$A5_HOST_DIR/NOTICE-cp5b.txt" <<'NOTICE'
 Action 5 Workbench CP5B camera-side support payload - NOTICE
 ============================================================
@@ -219,6 +221,7 @@ target-profile.json
   with CP6.
 
 assets/a5-host/release-public.pem
+assets/a5-host/capability-release-public.pem
   Ed25519 public key used to verify imported capability archives.  Public key
   only; the private signing key is never in the APK.
 
@@ -465,7 +468,7 @@ else
   fail "APK dex 中缺少 CP5 ADB client 类（AdbClient/AdbRootVerification/AndroidAdbRunner）"
 fi
 
-A5_HOST_CHECK="$(unzip -l "$OUT" | grep -E 'assets/a5-host/(workbench_device.py|target-profile.json|warm_launch.py|liba5_warm_reload.so|release-public.pem|NOTICE-cp5b.txt)' | wc -l | tr -d ' ')"
+A5_HOST_CHECK="$(unzip -l "$OUT" | grep -E 'assets/a5-host/(workbench_device.py|target-profile.json|warm_launch.py|liba5_warm_reload.so|release-public.pem|capability-release-public.pem|NOTICE-cp5b.txt)' | wc -l | tr -d ' ')"
 echo
 echo "== CP5B 相机侧支持资产检查 =="
 if [[ "$A5_HOST_CHECK" == "6" ]]; then

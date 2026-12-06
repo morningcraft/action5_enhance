@@ -102,6 +102,24 @@ class MainActivity : Activity() {
                 null
             }
         }
+        val packages = runCatching { AndroidPackageRuntime.create(this, usbMonitor) }
+            .onFailure { error ->
+                Log.e(TAG, "CP5B 扩展包服务初始化失败；包管理路由将返回可读错误", error)
+            }
+            .getOrNull()
+        val cloud = packages?.let { service ->
+            runCatching {
+                val profile = TargetProfile.parse(assets.open("a5-host/target-profile.json").use { it.readBytes() })
+                CloudSource(
+                    profile = profile,
+                    publicKeyPem = assets.open("a5-host/capability-release-public.pem").use { it.readBytes() },
+                    cacheDir = File(filesDir, "cloud"),
+                    packageApi = service,
+                )
+            }.onFailure { error ->
+                Log.e(TAG, "0.5 在线能力包服务初始化失败；在线目录路由将返回可读错误", error)
+            }.getOrNull()
+        }
         val workbench = WorkbenchServer(
             assets = WorkbenchServer.Assets { path -> assets.open(path).use { it.readBytes() } },
             usbDevices = usbMonitor,
@@ -122,11 +140,8 @@ class MainActivity : Activity() {
             // fixed remote commands + receipt polling).  A broken/missing asset
             // set disables only these routes with a readable error; the rest of
             // the workbench (including CP5A verification) keeps working.
-            packages = runCatching { AndroidPackageRuntime.create(this, usbMonitor) }
-                .onFailure { error ->
-                    Log.e(TAG, "CP5B 扩展包服务初始化失败；包管理路由将返回可读错误", error)
-                }
-                .getOrNull(),
+            packages = packages,
+            cloud = cloud,
             // CP5B: software display wake for the camera AOD safety gate.
             displayWake = AndroidDisplayWake(this, usbMonitor),
         ) {

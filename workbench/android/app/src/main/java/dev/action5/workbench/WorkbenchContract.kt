@@ -42,10 +42,8 @@ object WorkbenchContract {
         "fileImport" to true,
         "diagnosticsExport" to true,
         "download" to false,
-        // 0.5 online catalog is shared with macOS; the native fetch/import
-        // implementation lands in the next Android phase. Keep it false until
-        // the route has a real handler, so the UI never exposes a dead button.
-        "cloud" to false,
+        // 0.5 online catalog: native CloudSource/import/status routes.
+        "cloud" to true,
         "clipboard" to false,
         "screenAlwaysOn" to true,
         "usbPermissionPrompt" to true,

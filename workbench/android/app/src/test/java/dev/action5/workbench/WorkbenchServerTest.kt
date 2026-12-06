@@ -193,9 +193,10 @@ class WorkbenchServerTest {
             "clipboard" to false,
             "screenAlwaysOn" to true,
             "usbPermissionPrompt" to true,
+            "cloud" to true,
         )
         val capabilities = json.getAsJsonObject("capabilities")
-        assertEquals(15, capabilities.size())
+        assertEquals(16, capabilities.size())
         for ((name, value) in expected) {
             assertEquals("capability $name", value, capabilities.get(name).asBoolean)
         }

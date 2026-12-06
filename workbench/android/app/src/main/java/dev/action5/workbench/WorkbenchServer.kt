@@ -56,6 +56,7 @@ class WorkbenchServer(
     private val edlWrite: EdlWriteRunner? = null,
     private val adbVerify: AdbVerifyRunner? = null,
     private val packages: PackageApi? = null,
+    private val cloud: CloudApi? = null,
     private val displayWake: (() -> JsonValue)? = null,
     private val onShutdownRequested: () -> Unit,
 ) {
@@ -265,6 +266,13 @@ class WorkbenchServer(
             "/api/adb/verify" -> adbVerifyReply(request)
             "/api/plan" -> planReply(request)
             "/api/apply" -> applyReply(request)
+            "/api/cloud/status" -> jsonReply(requireCloud().status())
+            "/api/cloud/check" -> jsonReply(requireCloud().check())
+            "/api/cloud/import" -> jsonReply(requireCloud().importPackage(stringField(jsonBody(request), "id")))
+            "/api/cloud/clear-cache" -> {
+                requireCloud().clearCache()
+                jsonReply(jsonObject("ok" to true))
+            }
             "/api/import" -> importReply(request)
             "/api/import-bundled" -> importBundledReply(request)
             "/api/engineering" -> engineeringReply(request)
@@ -729,6 +737,13 @@ class WorkbenchServer(
     )
 
     // ------------------------------------------------------- package lifecycle
+
+    private fun requireCloud(): CloudApi = cloud
+        ?: throw HttpError(
+            503,
+            "capability_unavailable",
+            "在线能力包服务未初始化（APK 内缺少能力包目录或公钥）。",
+        )
 
     private fun requirePackages(): PackageApi = packages
         ?: throw HttpError(
