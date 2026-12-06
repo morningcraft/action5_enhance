@@ -5,7 +5,7 @@
 - 在线目录只包含可导入的可选包：photo-enhance、devtools-ui；Foundation/a5CLI 保持随包默认。
 - Android 原生 `/api/cloud/*` 与在线面板；外网仅 HTTPS，明文仅 loopback。
 - 新增 `CLI_LEGACY`（11 项）/`CLI_041`（12 项）版本化布局。
-- 0.5.0 APK `cf4e47fa…`，DMG `2b41d78c…`；macOS smoke PASS，Android JVM 238 项通过。
+- 0.5.0 APK `cf4e47fa…`，DMG `2b41d78c…`；macOS smoke PASS，Android JVM 239 项通过。
 - a5CLI 仍 0.4.0：旧 release 私钥不在本机，0.4.1 留待后续。
 
 # Changelog

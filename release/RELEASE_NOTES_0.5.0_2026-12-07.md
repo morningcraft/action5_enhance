@@ -44,7 +44,7 @@ Foundation 和 a5CLI 是随包默认能力，不通过在线 catalog 导入。
 
 - Node catalog/source tests: 17/17；
 - contract: 28 routes / 16 capabilities；
-- Android JVM: 238 tests，0 failures/errors；
+- Android JVM: 239 tests，0 failures/errors；
 - Android `CloudSourceTest`：4/4；
 - 真实 a5CLI 0.4.0 `load_archive`：11 项通过；
 - macOS smoke：PASS；
