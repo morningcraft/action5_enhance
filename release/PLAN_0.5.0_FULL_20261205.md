@@ -285,7 +285,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 - **REL-03 最终 catalog**
   - 在 PKG-01/02 锁定包集合后，用真实 Release URL 生成；
   - `--mirror-base` 可选：有 R2 凭据才写入 R2 URL；无凭据只写 Release URL，不写空值/占位值；
-  - 签名、验证、SHA；catalog 中 `a5CLI` 保持真实大小写。
+  - 签名、验证、SHA；catalog 只含 `photo-enhance`/`devtools-ui`，a5CLI 随包但不进入 catalog。
 - **REL-04 Draft Release + 上传**
   - 创建 draft `v0.5.0`；先传包，再传 catalog/sig/SHA；上传后校验资产；
   - 失败可重试；不允许部分上传后直接发布。
@@ -355,7 +355,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
   - **导入边界**：现有 `import_archive` 只接受 optional 包（photo-enhance/devtools-ui），因此 a5CLI 0.4.1 作为 Workbench 随包默认包发布，不出现在在线 catalog；
   - **CLI_LEGACY 精确为 11 项**（不是 9）：`a5CLI`、`c5_camera_control.py`、`c5_diagnostics.py`、`c5_power.py`、`c5_screen_capture`、`c5_status.sh`、`c5_touch.py`、`c5_ui_scene.py`、`bin/a5cli`、`bin/c5`、`c5`；
   - **CLI_041 精确为 12 项**：上述 11 项 + `c5_ui_control.py`；`c5_screen_capture` 路径不变，只重新构建；
-  - `layout_for('a5CLI', <0.4.1)` 用 `CLI_LEGACY`；`>=0.4.1` 用 `CLI_041`；`ALL_LAYOUTS` 同时包含两者；
+  - `layout_for('a5CLI', <0.4.1)` 用 `CLI_LEGACY`；`==0.4.1` 用 `CLI_041`；历史 `>0.4.1` 暂用 legacy，未来新包必须显式加布局；`ALL_LAYOUTS` 同时包含两者；
   - 真实构建 a5CLI 0.4.1 tar.gz，使用 capability 私钥签名，并用 `capability-release-public.pem` 验证；真实 `dist/a5CLI-0.4.0-...tar.gz` 和新建 0.4.1 包都 `load_archive` 通过；
   - 同步更新本地默认包信任：旧包继续用 `release-public.pem`，新 a5CLI 用 `capability-release-public.pem`；Android/macOS 都必须同时校验两把 key；
   - 验收：真实包（不是测试数据）可导入/安装；`ui-render` 不打包。
@@ -487,7 +487,7 @@ https://download.morningcraft.cc/action_enhance/0.5.0/<asset>
 
 1. R2 仅可选镜像，不作为 0.5.0 发布 gate；生产 catalog 只在有凭据时写 R2 URL。
 2. 无 Developer ID，0.5.0 未公证发布；release notes 写 `notarization=not-performed`。
-3. a5CLI 0.4.1 纳入；catalog 保留 `a5CLI` 大小写；必须兼容已有 0.4.0 包。
+3. a5CLI 0.4.1 作为随包默认包纳入，不进入在线 catalog；包 manifest 保留 `a5CLI` 大小写，必须兼容已有 0.4.0 包。
 4. Foundation/photo-enhance/devtools-ui 保持原字节/原签名，只新增 a5CLI。
 5. catalog 有效期 30 天。
 
