@@ -1,6 +1,7 @@
 # Action 5 Workbench 0.5.1
 
-日期：2026-12-07（**候选，尚未外发**；GitHub Release/在线目录发布见 [CLOUD_RELEASE_CHECKLIST_0.5.1_2026-12-07.md](CLOUD_RELEASE_CHECKLIST_0.5.1_2026-12-07.md)）
+发布日期：2026-12-08（已发布）  
+Release：https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.1
 
 ## 下载
 

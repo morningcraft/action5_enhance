@@ -1,3 +1,5 @@
+> **2026-12-08 0.5.1 发布**：[GitHub Release v0.5.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.1)。v3.2 hybrid 正式签名（EC P-384 + ML-DSA-65）、Android 17/小米 14 真机验证、共享前端界面优化；旧 debug 版需卸载后安装。详见 [发布说明](release/RELEASE_NOTES_0.5.1_2026-12-07.md)。
+>
 > **2026-12-07 0.5.0 发布**：[GitHub Release v0.5.0](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.0)。能力包在线目录改为 GitHub Release + raw fallback，不再依赖个人站；a5CLI 继续 0.4.0。
 
 > **2026-12-03 0.4.1 发布**：[GitHub Release v0.4.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.4.1)（APK + macOS DMG，SHA-256 见 release notes）。本轮修复 LUT 名称/Off、前屏 GUI/QS 语音、Android 包生命周期重连。
