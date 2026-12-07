@@ -1,3 +1,16 @@
+## 0.5.1 — 2026-12-07
+
+- 修复 Android 全新 Root 后首次安装扩展失败的两个独立问题（粉丝 0.4.1 诊断包定位）：
+  1. `能力包缺少签名：foundation`：`apply()` 现在允许随包默认包（foundation/a5CLI，按 `assets/a5-packages/build.json` SHA-256 固定、无单独 Ed25519 签名）直接安装，其他包仍必须验签。
+  2. `随包能力包验签失败`：0.4.1 APK 缺 `a5-host/capability-release-public.pem`，而 photo-enhance 0.4.4 的随包签名由 capability 私钥签发；0.5.1 同时打包双公钥并逐把尝试验签。
+- 构建期防回归（0.5.1 审计后加固）：Android 构建强制重建 `dist/web-dist`；`A5_VERSION`/`A5_RELEASE_DATE` 必填并断言 APK versionName/versionCode；同名产物默认拒绝覆盖；Node Ed25519 门禁 `tools/verify-bundled-packages.mjs` 校验 build.json.sig、默认包 release 签名、可选包双钥任一签名与素材 SHA（不依赖 OpenSSL 3、不静默跳过）。`PackageCatalog` 校验 protocol=2 与默认包齐全；`installSignature()` 改为包自带签名优先，旧 profile 导入记录不再阻断随包 optional。
+- 版本：versionName `0.5.1` / versionCode `202612071`；前端标识同步“0.5.1 技术预览”，共享 `web-dist` 重建（`328983e6…`）。
+- 回归：新增 `PackageDefaultsInstallTest`（6 项）；全量 JVM **245 tests，0 failures / 0 errors**。
+- 候选 APK：`dist/android/Action5Workbench-0.5.1-2026-12-07-public.apk`，SHA-256 `a129a6e0a26847392c3825442025c9b020c9f508d9edf9ef8c34c397c2255572`，证书同 0.4.1/0.5.0，可覆盖安装。
+- macOS 0.5.1 已重建并验证：DMG `680c8edf840320e841881350ec581f650353f403aca693933c0b1e9bb521ccce`（106,911,416 B），smoke（app + 挂载 DMG）PASS、verify-release 20 pass/4 warn/0 fail、Node cloud 17/17；记录见 `release/MACOS_0.5.1_VALIDATION_2026-12-07.md`。
+- 在线能力包：0.5.0 的 GitHub 目录/下载/导入机制原样继承；0.5.1 Release 需同时上传 `catalog.json(+.sig)` 与两个可选包(+.sig) 并刷新 raw fallback，清单见 `release/CLOUD_RELEASE_CHECKLIST_0.5.1_2026-12-07.md`（资产预览已生成，未上传）。
+- 支持记录 / 发布说明：`release/SUPPORT_ANDROID_INSTALL_2026-12-07.md`、`release/RELEASE_NOTES_0.5.1_2026-12-07.md`。
+
 ## 0.5.0 — 2026-12-07
 
 - 能力包版本检查/安装切换到 GitHub Release + raw fallback，不再依赖个人站。

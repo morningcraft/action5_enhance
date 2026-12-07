@@ -43,7 +43,9 @@ const DEFAULTS = {
     "/Users/raven/dev/FG2508WB-connect/research/private/tools/runtime/android-sdk",
   ].filter(Boolean),
   javaCandidates: [
+    process.env.A5_APKSIGNER_JAVA_HOME,
     process.env.JAVA_HOME,
+    `${process.env.HOME ?? ""}/tools/jdk-25.0.5.1+2/Contents/Home`,
     "/Users/raven/tools/jdk-21.0.12.1+1/Contents/Home",
   ].filter(Boolean),
 };
@@ -383,21 +385,42 @@ async function inspectApk(apkPath, { role, contract, contractRoutes, buildToolsD
     const signed = run(apksigner, ["verify", "--print-certs", "-v", absolute], { env: { JAVA_HOME: javaHome } });
     const output = `${signed.stdout}\n${signed.stderr}`;
     artifact.signature.verified = /Verifies\n/.test(output) || signed.ok;
-    for (const scheme of ["v1", "v2", "v3", "v3.1", "v4"]) {
+    for (const scheme of ["v1", "v2", "v3", "v3.1", "v3.2", "v4"]) {
       const match = new RegExp(`Verified using ${scheme} scheme[^:]*: (true|false)`).exec(output);
       artifact.signature.schemes[scheme] = match ? match[1] === "true" : null;
     }
-    const dn = /Signer #1 certificate DN: (.+)/.exec(output);
-    const certSha = /Signer #1 certificate SHA-256 digest: ([0-9a-f]+)/.exec(output);
+    const pqcDn = /V3\.2 Hybrid PQC Signer:[^\n]*certificate DN: (.+)/.exec(output);
+    const classicalDn = /V3\.2 Hybrid Classical Signer:[^\n]*certificate DN: (.+)/.exec(output);
+    const legacyDn = /V3\.0 Signer:[^\n]*certificate DN: (.+)/.exec(output);
+    const singleDn = /Signer #1 certificate DN: (.+)/.exec(output);
+    const pqcSha = /V3\.2 Hybrid PQC Signer:[^\n]*certificate SHA-256 digest: ([0-9a-f]+)/.exec(output);
+    const classicalSha = /V3\.2 Hybrid Classical Signer:[^\n]*certificate SHA-256 digest: ([0-9a-f]+)/.exec(output);
+    const legacySha = /V3\.0 Signer:[^\n]*certificate SHA-256 digest: ([0-9a-f]+)/.exec(output);
+    const dn = pqcDn || classicalDn || legacyDn || singleDn;
     artifact.signature.signer = dn?.[1]?.trim() ?? null;
-    artifact.signature.certSha256 = certSha?.[1] ?? null;
-    artifact.signature.debug = /CN=Android Debug/.test(artifact.signature.signer ?? "");
+    artifact.signature.certSha256 = pqcSha?.[1] ?? classicalSha?.[1] ?? legacySha?.[1] ?? null;
+    artifact.signature.hybrid = {
+      pqc: pqcDn?.[1]?.trim() ?? null,
+      pqcSha256: pqcSha?.[1] ?? null,
+      classical: classicalDn?.[1]?.trim() ?? null,
+      classicalSha256: classicalSha?.[1] ?? null,
+      legacy: legacyDn?.[1]?.trim() ?? null,
+      legacySha256: legacySha?.[1] ?? null,
+    };
+    artifact.signature.debug = /CN=Android Debug/.test(dn?.[1] ?? "");
     if (!signed.ok || artifact.signature.verified !== true) {
       artifactChecks.push(check("fail", "apk.signature", `apksigner 未通过：${output.split("\n")[0] || "无输出"}`));
     } else if (artifact.signature.debug) {
       artifactChecks.push(check("warn", "apk.signature", "APK 为 Android Debug 签名（非发布签名；公开分发需用户确认发布密钥策略）"));
     } else {
       artifactChecks.push(check("pass", "apk.signature", `APK 签名有效：${artifact.signature.signer}`));
+    }
+    if (artifact.signature.schemes.v3_2 === true || artifact.signature.schemes["v3.2"] === true) {
+      artifactChecks.push(check(
+        "pass",
+        "apk.signature.hybrid",
+        `APK 使用 v3.2 hybrid 签名：PQC=${artifact.signature.hybrid?.pqc ?? "?"}，classical=${artifact.signature.hybrid?.classical ?? "?"}`,
+      ));
     }
     if (artifact.signature.schemes.v2 !== true) {
       artifactChecks.push(check("warn", "apk.signature.scheme", "APK 未使用 v2 签名方案（Android 7+ 推荐 v2+）"));

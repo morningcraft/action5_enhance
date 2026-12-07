@@ -145,6 +145,14 @@ async function loadCapabilities() {
   } catch { /* Older backend: keep the macOS capability table. */ }
 }
 
+function renderAppVersion() {
+  const node = $("footer-version");
+  if (!node) return;
+  const raw = String(platform.app_version || "");
+  const match = raw.match(/\d+\.\d+(?:\.\d+)?/);
+  node.textContent = match ? "v" + match[0] : (raw || "—");
+}
+
 function applyCapabilities() {
   document.body.dataset.platform = platform.platform;
   const extensionsTab = $("mode-extensions");
@@ -158,7 +166,7 @@ function applyCapabilities() {
     const section = document.querySelector(selector);
     if (section) section.hidden = !cap("edl");
   }
-  for (const selector of ["#import", ".bundled-optional"]) {
+  for (const selector of ["#import"]) {
     const section = document.querySelector(selector);
     if (section) section.hidden = !cap("packageImport");
   }
@@ -179,14 +187,17 @@ function applyCapabilities() {
     if (preview) preview.hidden = true;
     const advanced = document.querySelector("details.advanced-actions");
     if (advanced) advanced.hidden = true;
+    const edlCapable = cap("edlRead") || cap("edlWrite");
     const modeFlash = $("mode-flash");
     if (modeFlash) modeFlash.textContent = "设备状态";
     const prepareTitle = $("prepare-title");
-    if (prepareTitle) prepareTitle.textContent = "设备连接";
+    if (prepareTitle) prepareTitle.textContent = edlCapable ? "设备准备" : "设备连接";
     const prepareKicker = document.querySelector(".prepare-head .panel-kicker");
     if (prepareKicker) prepareKicker.textContent = "设备状态";
     const prepareHelp = document.querySelector(".prepare-head > div > p:last-child");
-    if (prepareHelp) prepareHelp.textContent = "当前版本只读取这台设备的 USB 连接状态；不会写入相机。";
+    if (prepareHelp) prepareHelp.textContent = edlCapable
+      ? "支持 9008 只读备份与写入解锁；扩展包安装也可用。写入会先备份并校验，失败自动回滚。"
+      : "当前版本只读取这台设备的 USB 连接状态；不会写入相机。";
   }
   const reconnectNote = $("usb-reconnect-note");
   if (reconnectNote) {
@@ -212,6 +223,7 @@ function applyCapabilities() {
     note.hidden = !text;
     note.textContent = text;
   }
+  renderAppVersion();
   renderModes();
 }
 
@@ -355,28 +367,46 @@ function renderPrepare() {
       guidanceText = "相机已 Root 且 ADB 就绪；扩展包安装将在后续版本开放。";
     }
   } else if (usb.state === "edl-9008") {
-    summaryText = cap("edl") ? "9008 相机已连接，可以开始备份并解锁" : "9008/EDL 已连接（只读）";
-    guidanceText = cap("edl")
-      ? "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。"
-      : "已检测到 9008。现在可以松开深刷线按钮；可点“读取并备份（只读）”，不会写入相机。";
+    if (cap("edl")) {
+      summaryText = "9008 相机已连接，可以开始备份并解锁";
+      guidanceText = "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。";
+    } else if (cap("edlWrite")) {
+      summaryText = "9008/EDL 已连接，可备份或写入解锁";
+      guidanceText = "可先点“读取并备份（只读）”；写入解锁会先备份 ABL/devinfo、回读校验，失败自动回滚，不写 userdata。";
+    } else {
+      summaryText = "9008/EDL 已连接（只读）";
+      guidanceText = "已检测到 9008。现在可以松开深刷线按钮；可点“读取并备份（只读）”，不会写入相机。";
+    }
   } else if (usb.state === "qdl-900e") {
     summaryText = "相机停在 900e 中间态";
     guidanceText = "请拔掉相机、长按电源，再重新进入 9008；不要在这个状态重复操作。";
+  } else if (usb.state === "multiple") {
+    summaryText = "发现多台 USB 设备";
+    guidanceText = "只保留要操作的相机，断开其他 USB 设备后点“刷新”。";
   } else if (usb.state === "dji-normal-no-adb") {
-    summaryText = cap("edl") ? "普通 USB 已连接，等待进入 9008" : "相机已连接（普通 USB）";
-    guidanceText = cap("edl")
-      ? "要刷机或解锁，请用深刷线进入 9008。已 Root 的相机可以直接切到“扩展包”。"
-      : "当前版本只读取连接状态，不会写入相机；9008/EDL 将在后续版本开放。";
+    if (cap("edl")) {
+      summaryText = "普通 USB 已连接，等待进入 9008";
+      guidanceText = "要刷机或解锁，请用深刷线进入 9008。已 Root 的相机可以直接切到“扩展包”。";
+    } else if (cap("edlRead") || cap("edlWrite")) {
+      summaryText = "相机已连接（普通 USB）";
+      guidanceText = "扩展包可直接使用；刷机或解锁请用深刷线进入 9008。";
+    } else {
+      summaryText = "相机已连接（普通 USB）";
+      guidanceText = "当前版本只读取连接状态，不会写入相机。";
+    }
   } else if (!usb.state || usb.state === "absent" || usb.state === "usb-other") {
     summaryText = "等待相机连接";
-    guidanceText = cap("edl")
-      ? "普通 USB 用于查看和扩展包；刷机请用深刷线进入 9008。"
-      : "把相机用 USB 连接到这台设备；若要进入 9008，请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开。";
+    if (cap("edl")) {
+      guidanceText = "普通 USB 用于查看和扩展包；刷机请用深刷线进入 9008。";
+    } else if (cap("edlRead") || cap("edlWrite")) {
+      guidanceText = "把相机用 USB 连接到这台设备；若要进入 9008，请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开。";
+    } else {
+      guidanceText = "把相机用 USB 连接到这台设备。";
+    }
   } else {
     summaryText = "设备已连接，请查看当前状态";
     guidanceText = "按当前提示继续；复杂细节在“诊断信息”里。";
   }
-  if (!cap("edl")) guidanceText = "把相机用 USB 连接到这台设备；当前版本只读取连接状态，不会写入相机。";
   summary.textContent = summaryText;
   summary.title = summaryText;
   const guidance = $("prepare-guidance");
@@ -418,8 +448,8 @@ function renderPrepare() {
   $("prepare-materials").textContent = materialRows.join(" · ");
   const usbWords = { "adb-ready": "ADB 已就绪", "fastboot-ready": "Fastboot 已就绪（本流程不用）",
     "dji-normal-no-adb": cap("adb") ? "DJI 普通 USB，ADB 未就绪" : "DJI 普通 USB（只读状态）", "edl-9008": cap("edl") ? "9008/EDL 已就绪" : "9008/EDL 已连接",
-    "qdl-900e": "900e/QDL 中间态", absent: "未发现相机 USB", "usb-other": "发现其他 USB 设备" };
-  $("prepare-usb").textContent = `USB 状态：${usbWords[usb.state] || usb.state || "未检测"}${cap("edl") && usb.message ? " · " + usb.message : ""}${usb.authorization_hint ? " · " + usb.authorization_hint : ""}`;
+    "qdl-900e": "900e/QDL 中间态", multiple: "发现多台设备", absent: "未发现相机 USB", "usb-other": "发现其他 USB 设备" };
+  $("prepare-usb").textContent = `USB 状态：${usbWords[usb.state] || usb.state || "未检测"}${usb.message ? " · " + usb.message : ""}${usb.authorization_hint ? " · " + usb.authorization_hint : ""}`;
   $("prepare-usb").dataset.state = usb.state || "";
   const guard = prepare.data_guard || {};
   const extensions = prepare.extensions_installed;
@@ -664,8 +694,9 @@ function renderModes() {
       const action = $("switch-flash");
       if (kicker) kicker.textContent = root ? "Root ADB 已连接" : "需要先完成解锁";
       if (title) title.textContent = root ? "正在读取扩展包状态" : "这台相机还没有 Root ADB";
+      const authHint = prepare?.usb_state?.authorization_hint ? " 请在手机弹窗允许 USB 访问。" : "";
       if (detail) detail.textContent = root
-        ? (prepare?.error ? "读取扩展包状态失败：" + prepare.error : "已识别 Root ADB，正在读取相机上的能力包状态。请稍候，或点下方刷新。")
+        ? (prepare?.error ? "读取扩展包状态失败：" + prepare.error : "已识别 Root ADB，正在读取相机上的能力包状态。请稍候，或点下方刷新。" + authHint)
         : "扩展包安装要求相机已经完成刷机、解锁并通过启动验收。先回到“刷机与解锁”。";
       if (action) {
         action.textContent = root ? "刷新状态" : "去刷机与解锁";
@@ -684,6 +715,10 @@ function renderModes() {
     button.setAttribute("aria-selected", String(activeMode === mode));
     button.dataset.active = String(activeMode === mode);
   }
+  // EDL/9008 notes belong to the device-preparation page only; the extensions
+  // page never performs EDL operations.
+  const capabilityNote = $("capability-note");
+  if (capabilityNote) capabilityNote.hidden = activeMode !== "flash" || !capabilityNote.textContent.trim();
 }
 
 function chooseInitialMode() {
@@ -709,18 +744,39 @@ function refreshConnection() {
   connection.textContent = state?.mode === "fixture" ? "模拟设备"
     : prepare?.error ? "等待相机连接"
     : rootReady() ? "相机已 Root"
+    : usb.authorization_hint ? "等待 USB 授权"
     : usb.state === "edl-9008" ? "9008/EDL 已连接"
     : usb.state === "dji-normal-no-adb" ? "普通 USB 已连接"
     : usb.state === "qdl-900e" ? "900e 中间态"
+    : usb.state === "multiple" ? "发现多台设备"
     : usb.state === "adb-ready" ? "ADB 已连接"
     : "等待设备";
   connection.dataset.tone = state?.mode === "fixture" ? "demo"
-    : ["qdl-900e", "multiple"].includes(usb.state) ? "warn"
+    : ["qdl-900e", "multiple"].includes(usb.state) || usb.authorization_hint ? "warn"
     : usbReady ? "connected" : "";
 }
 
 function cloudErrorText(error) {
   return String(error?.message || error || "在线目录不可用").replace(/^Error:\s*/, "");
+}
+
+function versionParts(value) {
+  return String(value ?? "").split(/[^0-9]+/).filter(Boolean).map(Number);
+}
+
+function versionNewer(online, local) {
+  const a = versionParts(online), b = versionParts(local);
+  if (!a.length) return false;
+  if (!b.length) return true;
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const left = a[i] ?? 0, right = b[i] ?? 0;
+    if (left !== right) return left > right;
+  }
+  return false;
+}
+
+function localPackageVersion(id) {
+  return state?.available?.[id]?.version || state?.installed?.[id] || null;
 }
 
 function renderCloud() {
@@ -760,18 +816,26 @@ function renderCloud() {
   } else {
     status.textContent = source;
   }
-  const list = Array.isArray(cloud.updates) ? cloud.updates : [];
+  // Defensive filter: a catalog entry only deserves an action when it is
+  // actually newer than the APK-bundled/installed version.  This also keeps an
+  // older backend from rendering redundant "download and import" rows.
+  const list = (Array.isArray(cloud.updates) ? cloud.updates : []).filter(entry => {
+    const local = localPackageVersion(entry.id);
+    return !local || versionNewer(entry.version, local);
+  });
   if (!list.length) {
-    status.textContent += " · 已是最新";
+    status.textContent += " · 本地已是最新";
     return;
   }
+  status.textContent += ` · 发现 ${list.length} 个更新`;
   for (const entry of list) {
     const info = entry.package || {};
+    const local = localPackageVersion(entry.id);
     const row = make("div", { className: "cloud-row" });
     const main = make("div", { className: "cloud-row-main" });
     main.append(
       make("strong", {}, `${packageName(entry.id)} ${entry.version}`),
-      make("span", {}, `在线版本${info.profile ? ` · ${info.profile}` : ""}${info.size ? ` · ${info.size} B` : ""}`),
+      make("span", {}, `在线版本${local ? `（本机 ${local}）` : ""}${info.profile ? ` · ${info.profile}` : ""}${info.size ? ` · ${info.size} B` : ""}`),
     );
     const install = make("button", { type: "button", className: "primary" }, cloudImporting === entry.id ? "下载中…" : "下载并导入");
     install.disabled = busy || !!cloudImporting;
@@ -815,7 +879,7 @@ async function importCloud(id) {
   try {
     const result = await post("cloud/import", { id });
     await refresh();
-    packageFeedback(`已下载并导入 ${packageName(result.id)} ${result.version}；请在左侧勾选后安装。`);
+    packageFeedback(`已下载并导入 ${packageName(result.id)} ${result.version}；请在列表中勾选后安装。`);
   } catch (error) {
     packageFeedback(`在线能力包导入失败：${friendlyError(error)}`, true);
   } finally {
@@ -845,21 +909,15 @@ function render() {
     if (!installed && !available) status.append(make("div", {}, "未导入"));
     const row = make("div", { className: "feature" });
     row.append(checkbox, label, status);
+    if (id === "devtools-ui" && installed && !state?.targetTest) {
+      row.append(makeEngineeringInline());
+    }
     list.append(row);
-  }
-  // Bundled optional packages are already in state.available. Hide the old
-  // "import bundled" detour; it remains available only as a fallback when the
-  // APK asset was not recognized.
-  for (const [id, buttonId] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {
-    const button = $(buttonId);
-    if (button) button.hidden = !!state?.available?.[id];
   }
   renderNative();
   const targetBanner=$("target-test-banner");
   if (targetBanner) {targetBanner.hidden=!state?.targetTest;targetBanner.textContent="TARGET TEST / NOT FOR PUBLICATION · Phase A · ADAPTERS DISABLED";}
   refreshConnection();
-  $("engineering").hidden = !!state?.targetTest || !state?.installed?.["devtools-ui"];
-  $("engineering-toggle").checked = !!state?.engineeringEnabled;
   controls();
   renderPrepare();
   renderCloud();
@@ -904,6 +962,43 @@ function renderNative() {
   }
 }
 
+function makeEngineeringInline() {
+  const box = make("div", { className: "engineering-inline" });
+  const copy = make("div", { className: "engineering-copy" });
+  copy.append(
+    make("strong", {}, "工程界面显示"),
+    make("span", {}, "安装完成后可启用机身 FactoryMode 与二次下拉调试页。"),
+  );
+  const label = make("label", { className: "engineering-switch" });
+  const toggle = make("input", { type: "checkbox", id: "engineering-toggle" });
+  toggle.checked = !!state?.engineeringEnabled;
+  toggle.disabled = busy || !!state?.pending;
+  toggle.addEventListener("change", () => void setEngineering(toggle.checked, toggle));
+  label.append(toggle, "显示 FactoryMode 和工程调试页");
+  box.append(copy, label);
+  return box;
+}
+
+async function setEngineering(enabled, checkbox) {
+  if (!state) {
+    if (checkbox) checkbox.checked = false;
+    return;
+  }
+  const previous = !!state.engineeringEnabled;
+  state.engineeringEnabled = enabled;
+  await perform(async () => {
+    try {
+      await post("engineering", { enabled });
+    } catch (error) {
+      state.engineeringEnabled = previous;
+      if (checkbox) checkbox.checked = previous;
+      throw error;
+    }
+    await refresh();
+    return enabled ? "工程界面已启用。" : "工程界面已隐藏。";
+  }, "正在更新机身工程界面…");
+}
+
 function controls() {
   const native = nativeState(), mixed = selectedKinds().size > 1;
   const blocked = busy || !state || state.pending || native.pending || !selected.size || mixed;
@@ -915,7 +1010,8 @@ function controls() {
   $("recover").disabled = busy;
   $("refresh").disabled = busy;
   $("import-submit").disabled = busy;
-  $("engineering-toggle").disabled = busy || !!state?.pending;
+  const engineeringToggle = document.querySelector(".engineering-inline input[type=checkbox]");
+  if (engineeringToggle) engineeringToggle.disabled = busy || !!state?.pending;
   const hint = $("selection-hint");
   hint.hidden = !mixed;
   hint.textContent = mixed ? "四包与 native 能力包使用不同安装账本；请一次只选择一个分组。" : "";
@@ -1264,21 +1360,8 @@ $("confirm").addEventListener("click", () => {
   }, "正在处理能力包…");
 });
 
-$("engineering-toggle").addEventListener("change", event => {
-  const enabled = event.target.checked;
-  const previous = state.engineeringEnabled;
-  state.engineeringEnabled = enabled;
-  void perform(async () => {
-    try {
-      await post("engineering", { enabled });
-    } catch (error) {
-      state.engineeringEnabled = previous;
-      throw error;
-    }
-    await refresh();
-    return enabled ? "工程界面已启用。" : "工程界面已隐藏。";
-  }, "正在更新机身工程界面…");
-});
+// The engineering toggle is created per devtools row in makeEngineeringInline()
+// and only exists after that package is installed.
 $("recover").addEventListener("click", () => perform(async () => {
   await request("recover", { method: "POST" });
   await refresh();
@@ -1593,14 +1676,6 @@ function startUsbWatch() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && prepare && !prepare.error) void refreshUsbState();
   });
-}
-
-for (const [id, button] of [["photo-enhance", "import-photo"], ["devtools-ui", "import-devtools"]]) {
-  $(button).addEventListener("click", () => perform(async () => {
-    const result = await post("import-bundled", { id });
-    await refresh();
-    return `已导入随包能力 ${packageName(result.id)} ${result.version}。`;
-  }, "正在验证随包能力…"));
 }
 
 $("cloud-check").addEventListener("click", () => void checkCloud());

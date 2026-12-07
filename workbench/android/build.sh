@@ -25,8 +25,8 @@ GRADLE_BIN="${GRADLE_BIN:-/Users/raven/dev/lumix_reverse/vendor/android-toolchai
 VENDOR_GRADLE_HOME="${VENDOR_GRADLE_HOME:-/Users/raven/dev/lumix_reverse/vendor/android-toolchain/gradle-user-home}"
 OFFLINE="${A5_GRADLE_OFFLINE:-1}"
 SKIP_TESTS="${A5_SKIP_TESTS:-0}"
-WORKBENCH_VERSION="${A5_VERSION:-0.4.0}"
-RELEASE_DATE="${A5_RELEASE_DATE:-2026-12-01}"
+WORKBENCH_VERSION="${A5_VERSION:-}"
+RELEASE_DATE="${A5_RELEASE_DATE:-}"
 export JAVA_HOME
 export ANDROID_HOME
 
@@ -40,6 +40,14 @@ fail() {
   echo "错误：$*" >&2
   exit 1
 }
+
+# Version and date are release inputs; never guess them (a stale default used
+# to overwrite the already-published 0.4.0 artifact with a mislabelled APK).
+[[ -n "$WORKBENCH_VERSION" && -n "$RELEASE_DATE" ]] \
+  || fail "必须显式设置 A5_VERSION 与 A5_RELEASE_DATE（例：A5_VERSION=0.5.1 A5_RELEASE_DATE=2026-12-07）"
+if ! command -v node >/dev/null 2>&1; then
+  fail "找不到 node（共享前端重建与随包签名校验需要 node）"
+fi
 
 [[ -x "$JAVA_HOME/bin/java" ]] || fail "找不到 JDK：$JAVA_HOME/bin/java"
 [[ -x "$GRADLE_BIN" ]] || fail "找不到 Gradle：$GRADLE_BIN"
@@ -71,16 +79,22 @@ echo "GRADLE           : $GRADLE_BIN"
 echo "GRADLE_USER_HOME : ${GRADLE_USER_HOME:-<default>}"
 echo "offline          : $OFFLINE"
 
-# 1. Copy the platform-neutral frontend into APK assets.
-WEB_DIST="${A5_WEB_DIST:-$ROOT_DIR/dist/web-dist}"
-if [[ -f "$WEB_DIST/index.html" ]]; then
-  WEB_SOURCE="$WEB_DIST"
-  WEB_ORIGIN="dist/web-dist"
-elif [[ -f "$ROOT_DIR/workbench/web/index.html" ]]; then
-  WEB_SOURCE="$ROOT_DIR/workbench/web"
-  WEB_ORIGIN="workbench/web"
+# 1. Rebuild the shared frontend first (same rule as the macOS build): never
+#    package a stale dist/web-dist that no longer matches workbench/web.
+if [[ -n "${A5_WEB_DIST:-}" ]]; then
+  WEB_DIST="$A5_WEB_DIST"
+  [[ -f "$WEB_DIST/index.html" ]] || fail "A5_WEB_DIST 缺少 index.html：$WEB_DIST"
+  echo "web 前端来源    : A5_WEB_DIST=$WEB_DIST（跳过重建）"
 else
-  fail "找不到共享前端：$WEB_DIST 或 $ROOT_DIR/workbench/web"
+  WEB_DIST="$ROOT_DIR/dist/web-dist"
+  echo "重新生成共享前端: $WEB_DIST"
+  node "$ROOT_DIR/workbench/build-web-dist.mjs" "$WEB_DIST" \
+    || fail "重建 dist/web-dist 失败"
+fi
+WEB_SOURCE="$WEB_DIST"
+WEB_ORIGIN="dist/web-dist"
+if [[ ! -f "$WEB_SOURCE/index.html" ]]; then
+  fail "找不到共享前端：$WEB_SOURCE"
 fi
 ASSET_WEB="$SCRIPT_DIR/app/src/main/assets/web"
 rm -rf "$ASSET_WEB"
@@ -332,6 +346,21 @@ with open(path, "w") as out:
 PY
 fi
 
+# 1g. Release-integrity gate (Node Ed25519; no OpenSSL dependency):
+#     - dist build.json + every default package must be signed by release key
+#     - every optional package must be signed by release or capability key
+#     - generated assets build.json protocol/SHA-256 and optional .sig must pass
+#     The gate fails when the optional set is empty (a release APK without the
+#     optional packages is not publishable) and never silently skips.
+A5_HOST_DIR="$SCRIPT_DIR/app/src/main/assets/a5-host"
+echo "== 随包能力包/签名校验（node Ed25519）=="
+node "$ROOT_DIR/tools/verify-bundled-packages.mjs" \
+  --bundles "$BUNDLES" \
+  --assets "$A5_PACKAGE_DIR" \
+  --release-key "$ROOT_DIR/workbench/release-public.pem" \
+  --capability-key "$ROOT_DIR/workbench/capability-release-public.pem" \
+  || fail "随包能力包/签名校验失败"
+
 # 2. Point AGP at the pinned SDK.
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$SCRIPT_DIR/local.properties"
 
@@ -359,21 +388,76 @@ if [[ "$SKIP_TESTS" != "1" ]]; then
   fi
 fi
 
-# 4. Build the debug APK.
-echo "== gradle assembleDebug =="
-if ! "$GRADLE_BIN" "${GRADLE_ARGS[@]}" assembleDebug 2>&1 | tee -a "$LOG"; then
+# 4. Build the APK. A5_ANDROID_SIGN=hybrid builds a non-debuggable release APK
+#    signed with Android 17+ APK Signature Scheme v3.2 (EC P-384 + ML-DSA-65).
+#    The default remains the local debug APK for tests and non-release builds.
+ANDROID_SIGN_MODE="${A5_ANDROID_SIGN:-debug}"
+case "$ANDROID_SIGN_MODE" in
+  debug)
+    BUILD_TASK="assembleDebug"
+    APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+    ;;
+  hybrid)
+    BUILD_TASK="assembleRelease"
+    APK="$SCRIPT_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
+    ;;
+  *)
+    fail "A5_ANDROID_SIGN 只支持 debug 或 hybrid（当前：$ANDROID_SIGN_MODE）"
+    ;;
+esac
+echo "== gradle $BUILD_TASK =="
+if ! "$GRADLE_BIN" "${GRADLE_ARGS[@]}" "$BUILD_TASK" 2>&1 | tee -a "$LOG"; then
   echo "构建失败。若为依赖缺失，去掉 --offline 重试：A5_GRADLE_OFFLINE=0 $0" >&2
   echo "gradle 日志：$LOG" >&2
   exit 1
 fi
-
-APK="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-[[ -f "$APK" ]] || fail "assembleDebug 成功但找不到 APK：$APK"
+[[ -f "$APK" ]] || fail "$BUILD_TASK 成功但找不到 APK：$APK"
 
 # 5. Publish the versioned artifact.
 mkdir -p "$ROOT_DIR/dist/android"
 OUT="$ROOT_DIR/dist/android/Action5Workbench-${WORKBENCH_VERSION}-${RELEASE_DATE}-public.apk"
-cp "$APK" "$OUT"
+if [[ -f "$OUT" && "${A5_OVERWRITE:-0}" != "1" ]]; then
+  fail "目标产物已存在：$OUT（如确需覆盖，设置 A5_OVERWRITE=1）"
+fi
+if [[ "$ANDROID_SIGN_MODE" == "hybrid" ]]; then
+  SIGN_DIR="${A5_SIGNING_DIR:-$HOME/.config/action5-enhance/signing/android-release-v1}"
+  SIGN_APKSIGNER="${A5_APKSIGNER:-$ANDROID_HOME/build-tools/37.0.0/apksigner}"
+  SIGN_JAVA_HOME="${A5_SIGNING_JAVA_HOME:-$HOME/tools/jdk-25.0.5.1+2/Contents/Home}"
+  LEGACY_KS="$SIGN_DIR/classical-keystore.p12"
+  HYBRID_KS="$SIGN_DIR/hybrid-ec.p12"
+  PQC_KS="$SIGN_DIR/pqc-keystore.p12"
+  LEGACY_PASS_FILE="$SIGN_DIR/classical-keystore.pass"
+  HYBRID_PASS_FILE="$SIGN_DIR/hybrid-keystore.pass"
+  PQC_PASS_FILE="$SIGN_DIR/pqc-keystore.pass"
+  LINEAGE_CLASSICAL="$SIGN_DIR/lineage-classical.bin"
+  LINEAGE_PQC="$SIGN_DIR/lineage-pqc.bin"
+  for required in "$SIGN_APKSIGNER" "$SIGN_JAVA_HOME/bin/java" "$LEGACY_KS" "$HYBRID_KS" "$PQC_KS" \
+                  "$LEGACY_PASS_FILE" "$HYBRID_PASS_FILE" "$PQC_PASS_FILE" "$LINEAGE_CLASSICAL" "$LINEAGE_PQC"; do
+    [[ -e "$required" ]] || fail "缺少 hybrid 签名材料：$required（先按 release/ANDROID_SIGNING.md 生成）"
+  done
+  LEGACY_PASS="$(cat "$LEGACY_PASS_FILE")"
+  HYBRID_PASS="$(cat "$HYBRID_PASS_FILE")"
+  PQC_PASS="$(cat "$PQC_PASS_FILE")"
+  echo "== apksigner hybrid v3.2（EC P-384 + ML-DSA-65）=="
+  JAVA_HOME="$SIGN_JAVA_HOME" "$SIGN_APKSIGNER" sign \
+    --ks "$LEGACY_KS" --ks-key-alias action5-classical --ks-pass "pass:$LEGACY_PASS" \
+    --next-signer \
+      --ks "$HYBRID_KS" --ks-key-alias action5-hybrid-ec --ks-pass "pass:$HYBRID_PASS" \
+      --signer-lineage "$LINEAGE_CLASSICAL" --hybrid-signer-role classical \
+    --next-signer \
+      --ks "$PQC_KS" --ks-key-alias action5-pqc --ks-pass "pass:$PQC_PASS" \
+      --signer-lineage "$LINEAGE_PQC" --hybrid-signer-role pqc \
+    --hybrid-min-sdk-version 37 \
+    --out "$OUT" "$APK"
+  VERIFY_TXT="$ROOT_DIR/dist/android/verify-${WORKBENCH_VERSION}-${RELEASE_DATE}.txt"
+  JAVA_HOME="$SIGN_JAVA_HOME" "$SIGN_APKSIGNER" verify --verbose --print-certs "$OUT" | tee "$VERIFY_TXT"
+  grep -q "Verified using v3.2 scheme (APK Signature Scheme v3.2): true" "$VERIFY_TXT" \
+    || fail "APK 未包含 v3.2 hybrid 签名"
+  grep -q "V3.2 Hybrid PQC Signer" "$VERIFY_TXT" \
+    || fail "APK 缺少 v3.2 Hybrid PQC Signer"
+else
+  cp "$APK" "$OUT"
+fi
 
 if command -v shasum >/dev/null 2>&1; then
   DIGEST="$(shasum -a 256 "$OUT" | awk '{print $1}')"
@@ -403,6 +487,14 @@ echo
 echo "== aapt badging（节选） =="
 printf '%s\n' "$BADGING" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity|uses-feature)" | head -n 12
 grep -q "package: name='dev.action5.workbench'" <<<"$BADGING" || fail "APK package 名不是 dev.action5.workbench"
+GRADLE_VERSION_NAME="$(grep -oE 'versionName = "[^"]+"' "$SCRIPT_DIR/app/build.gradle.kts" | head -1 | sed 's/.*= "//; s/"$//')"
+GRADLE_VERSION_CODE="$(grep -oE 'versionCode = [0-9]+' "$SCRIPT_DIR/app/build.gradle.kts" | head -1 | grep -oE '[0-9]+')"
+[[ "$GRADLE_VERSION_NAME" == "$WORKBENCH_VERSION" ]] \
+  || fail "build.gradle versionName（${GRADLE_VERSION_NAME}）与 A5_VERSION（${WORKBENCH_VERSION}）不一致"
+grep -q "versionName='$WORKBENCH_VERSION'" <<<"$BADGING" \
+  || fail "APK versionName 与 A5_VERSION（${WORKBENCH_VERSION}）不一致"
+grep -q "versionCode='$GRADLE_VERSION_CODE'" <<<"$BADGING" \
+  || fail "APK versionCode（${GRADLE_VERSION_CODE}）与 build.gradle 不一致"
 grep -q "launchable-activity: name='dev.action5.workbench.MainActivity'" <<<"$BADGING" \
   || fail "APK 缺少 MainActivity 启动入口"
 

@@ -1,5 +1,9 @@
 # CURRENT_STATE
 
+## 0.5.1 候选（2026-12-07，未发布）
+
+修复 Android 全新 Root 后首次安装扩展失败（foundation 免签边界、0.4.1 缺 capability 公钥）；构建链按独立审计加固；全量卸载四包的 GUI 健康门修复；macOS 新增宿主 ADB 冲突预检。APK `90297a8f…`（2,113,520 B，v3.2 hybrid 正式签名：EC P-384 + ML-DSA-65）/ DMG `4a41737d…`；共享前端已做界面优化轮（设备状态/扩展包提示分流、检查更新只显示真实更新、工程界面开关内联、文案与状态修复），web `e4e19876…`；JVM 245、macOS smoke + verify **22 pass/3 warn/0 fail** 通过。签名密钥备份在 `/Users/raven/dev/backups/action5_enhance/keys-2026-12-08/`（见 [签名说明](release/ANDROID_SIGNING.md)）。剩余：GitHub Release/在线目录上传。Android 小米 14（Android 17）真机已完成 hybrid 安装、云目录与四包全量生命周期测试（证据 `action5/notes/evidence/2026-12-08_android17_hybrid_package_test/RESULT.md`）。
+
 ## 0.5.0（2026-12-07）
 
 GitHub 在线能力包目录：Release catalog + raw fallback；Android/macOS 已接入，在线目录只含 photo-enhance/devtools-ui。a5CLI 继续 0.4.0（旧 release 私钥缺失）。详见 [发布说明](release/RELEASE_NOTES_0.5.0_2026-12-07.md)。

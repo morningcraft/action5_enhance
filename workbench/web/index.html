@@ -15,7 +15,18 @@
   <header class="topbar">
     <div class="wrap bar">
       <a class="brand" href="/" aria-label="Action 5 工作台首页">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <svg class="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+          <rect class="brand-body" x="171" y="308" width="166" height="7" rx="3.5"/>
+          <rect class="brand-body" x="105" y="315" width="814" height="500" rx="52"/>
+          <rect class="brand-screen" x="157" y="367" width="382" height="382" rx="30"/>
+          <circle class="brand-body" cx="747" cy="490" r="196"/>
+          <circle class="brand-lens-edge" cx="747" cy="490" r="194"/>
+          <circle class="brand-body" cx="747" cy="490" r="105.6"/>
+          <circle class="brand-lens" cx="747" cy="490" r="89.6"/>
+          <circle class="brand-body" cx="747" cy="490" r="57.6"/>
+          <circle class="brand-body" cx="747" cy="490" r="35.2"/>
+          <circle class="brand-glint" cx="709.4" cy="451.6" r="13.6"/>
+        </svg>
         <span class="brand-copy"><strong>Action 5</strong><small>Workbench</small></span>
       </a>
       <div class="bar-meta">
@@ -44,7 +55,7 @@
     </div>
     <div id="status-details" class="status-details wrap" hidden>
       <p><span>USB</span><strong id="status-detail-usb">—</strong></p>
-      <p><span>准备阶段</span><strong id="status-detail-phase">—</strong></p>
+      <p><span>序列号</span><strong id="status-detail-phase">—</strong></p>
       <pre id="status-detail-raw" hidden></pre>
     </div>
   </header>
@@ -73,12 +84,8 @@
 
     <div class="notice-stack">
       <section id="public-preview-note" class="public-preview-note" role="note" aria-label="公开发布边界">
-        <strong>0.4 技术预览</strong>
+        <strong>0.5.1 技术预览</strong>
         <span>面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。操作前请阅读支持范围和恢复说明。</span>
-      </section>
-      <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="相机重启后未连接提示">
-        <strong>刷新后没有连接？</strong>
-        <span>重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电”，再点“刷新状态”；不要据此判断系统未启动。</span>
       </section>
     </div>
 
@@ -226,15 +233,19 @@
         <p id="extensions-gate-detail">扩展包安装要求相机已经完成刷机、解锁并通过启动验收。先回到“刷机与解锁”。</p>
         <button id="switch-flash" class="primary" type="button">去刷机与解锁</button>
       </div>
+      <section id="usb-reconnect-note" class="usb-reconnect-note" role="note" aria-label="扩展包页 USB 连接提示">
+        <strong>刷新后没有连接？</strong>
+        <span>重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电”，再点“刷新状态”；不要据此判断系统未启动。</span>
+      </section>
       <div id="extensions-content">
         <p class="extension-wait-note">安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒。若相机已进入系统但仍未连接，请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”。不要重复点击操作。</p>
         <section class="workspace-section" aria-labelledby="workspace-title">
           <header class="section-head">
-            <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装或维护的本地能力包。安装、卸载和回退都会先显示方案，再等待你确认。</p></div>
+            <div><p class="panel-kicker">安装与回退</p><h2 id="workspace-title">扩展包</h2><p>选择要安装、更新或维护的能力包（本地与在线）。安装、卸载和回退都会先显示方案，再等待你确认。</p></div>
           </header>
           <div class="workspace">
             <section class="panel packages-panel" aria-labelledby="packages-title">
-              <header class="panel-head"><div><h2 id="packages-title">选择安装内容</h2></div></header>
+              <header class="panel-head"><div><h2 id="packages-title">选择要管理的内容</h2></div></header>
               <div id="packages"></div>
               <section id="cloud-panel" class="cloud-panel" hidden aria-labelledby="cloud-title">
                 <header class="cloud-head">
@@ -250,35 +261,29 @@
               </div>
               <p id="selection-hint" class="selection-hint" hidden></p>
               <footer class="panel-foot actions">
-                <button id="install" class="primary" type="button" disabled title="安装左侧勾选的能力包">安装所选项</button>
-                <button id="uninstall" type="button" disabled title="卸载左侧勾选的已安装能力包">卸载所选项</button>
+                <button id="install" class="primary" type="button" disabled title="安装列表中勾选的能力包">安装所选项</button>
+                <button id="uninstall" type="button" disabled title="卸载列表中勾选的已安装能力包">卸载所选项</button>
                 <button id="rollback" type="button" disabled title="回退到所选能力包上一次已安装版本；卸载后不能回退">回退到上次版本</button>
                 <button id="uninstall-all" type="button" disabled title="一次生成卸载全部已安装扩展的方案">清理全部扩展</button>
                 <button id="recover" type="button" hidden>恢复中断操作</button>
               </footer>
-              <p class="package-action-help">这些按钮只作用于左侧勾选的能力包。回退是恢复到该包上一次安装的版本；只要历史上存在安装/卸载记录就可以尝试。没有历史时会给出明确提示，不是静默无反应。</p>
+              <p class="package-action-help">这些按钮只作用于列表中勾选的能力包。回退是恢复到该包上一次安装的版本；只要历史上存在安装/卸载记录就可以尝试。没有历史时会给出明确提示，不是静默无反应。</p>
               <p id="package-feedback" class="package-feedback" role="status" aria-live="polite" hidden></p>
             </section>
             <aside class="sidebar">
               <form id="import" class="panel import-panel" aria-labelledby="import-title">
                 <header class="panel-head"><div><p class="panel-kicker">本地文件</p><h2 id="import-title">导入可选能力</h2></div></header>
-                <p class="import-help">用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入左侧列表，勾选后再点“安装所选项”，不会立即安装。</p>
-                <label for="archive">能力包（.tar.gz）</label>
-                <input id="archive" type="file" accept=".gz,.tar.gz" required>
-                <label for="signature">签名（.sig）</label>
-                <input id="signature" type="file" accept=".sig" required>
+                <p class="import-help">用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入列表，勾选后再点“安装所选项”，不会立即安装。</p>
+                <label class="file-field" for="archive">
+                  <span>能力包（.tar.gz）</span>
+                  <input id="archive" type="file" accept=".gz,.tar.gz" required>
+                </label>
+                <label class="file-field" for="signature">
+                  <span>签名（.sig）</span>
+                  <input id="signature" type="file" accept=".sig" required>
+                </label>
                 <button id="import-submit" class="primary" type="submit">验证并导入</button>
               </form>
-              <div class="bundled-optional panel compact-actions">
-                <span>随包可选能力</span>
-                <button id="import-photo" type="button">导入照片强化</button>
-                <button id="import-devtools" type="button">导入工程界面</button>
-              </div>
-              <section id="engineering" class="panel engineering-panel" hidden>
-                <header class="panel-head"><div><p class="panel-kicker">运行时设置</p><h2>工程界面开关</h2></div></header>
-                <p class="import-help">这是安装后的运行时显示开关，不是安装包。安装/卸载请在左侧选择“工程界面能力包”。</p>
-                <label class="switch"><input id="engineering-toggle" type="checkbox"> 显示 FactoryMode 和工程调试页</label>
-              </section>
             </aside>
           </div>
         </section>
@@ -287,7 +292,7 @@
 
     <footer class="page-footer">
       <span>本机运行 · 不上传设备数据</span>
-      <span class="page-footer-actions"><span>Action 5 Pro · 本地工作台</span><button id="shutdown" class="quiet" type="button">退出工作台</button></span>
+      <span class="page-footer-actions"><span>Action 5 Pro · 本地工作台</span><span id="footer-version" class="footer-version">—</span><button id="shutdown" class="quiet" type="button">退出工作台</button></span>
     </footer>
 
     <dialog id="review" aria-labelledby="review-title">

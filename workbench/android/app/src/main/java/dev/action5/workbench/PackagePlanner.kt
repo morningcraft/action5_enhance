@@ -12,6 +12,8 @@ package dev.action5.workbench
  */
 object PackagePlanner {
     val KNOWN_PACKAGES = listOf("foundation", "a5CLI", "photo-enhance", "devtools-ui")
+    /** Bundled defaults: shipped inside the APK, pinned by build.json SHA-256, not individually signed. */
+    val DEFAULT_PACKAGES = listOf("foundation", "a5CLI")
     val OPTIONAL_PACKAGES = setOf("photo-enhance", "devtools-ui")
     val ACTIONS = setOf("install", "uninstall", "rollback")
 

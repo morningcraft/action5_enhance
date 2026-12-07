@@ -516,8 +516,13 @@ class PackageCatalog(
         } catch (error: Exception) {
             throw PackageException(500, "asset_invalid", "APK 内缺少包清单 assets/a5-packages/build.json。")
         }
-        parsed as? JsonValue.Obj
+        val obj = parsed as? JsonValue.Obj
             ?: throw PackageException(500, "asset_invalid", "APK 内包清单不是 JSON 对象。")
+        val protocol = (obj.values["protocol"] as? JsonValue.Num)?.value?.toInt()
+        if (protocol != 2) {
+            throw PackageException(500, "asset_invalid", "APK 内包清单 protocol 不是 2：$protocol")
+        }
+        obj
     }
 
     private val artifacts: Map<String, String> by lazy {
@@ -531,8 +536,16 @@ class PackageCatalog(
     }
 
     /** Bundled default packages (`foundation`, `a5CLI`) — integrity by build.json SHA. */
-    fun defaults(): Map<String, Entry> = loadEntries { name ->
-        (name.startsWith("a5-foundation-") || name.startsWith("a5CLI-")) && name.endsWith(".a5pkg")
+    fun defaults(): Map<String, Entry> {
+        val entries = loadEntries { name ->
+            (name.startsWith("a5-foundation-") || name.startsWith("a5CLI-")) && name.endsWith(".a5pkg")
+        }
+        val missing = PackagePlanner.DEFAULT_PACKAGES.filterNot { it in entries }
+        if (missing.isNotEmpty()) {
+            val missingText = missing.joinToString(", ")
+            throw PackageException(500, "asset_invalid", "APK 内默认能力包缺失：$missingText")
+        }
+        return entries
     }
 
     /** Bundled optional capabilities (photo-enhance, devtools-ui) with signatures. */

@@ -346,6 +346,14 @@ class CameraDevice(PackageDevice):
         while True:
             try:
                 result = self.observe(packages)
+                if not packages:
+                    # Unmanaged/stock target: the OEM front GUI only mounts its
+                    # page after the display-ready phase that runs after
+                    # start_target, which can be minutes after the service
+                    # restart (observed 2026-12-07: sub_gui reached GUI_PAGE long
+                    # after a 15 s window).  Commit the stock state on the core
+                    # service/SDK gate instead of failing a successful uninstall.
+                    return result
                 self.ensure_front_gui(result['generation'])
                 return self.observe(packages)
             except (OSError, RuntimeError) as error:

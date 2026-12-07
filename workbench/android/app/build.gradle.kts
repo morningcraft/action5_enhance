@@ -18,8 +18,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Monotonic internal build code; the user-visible version is semantic.
-        versionCode = 202612070
-        versionName = "0.5.0"
+        versionCode = 202612071
+        versionName = "0.5.1"
     }
 
     buildTypes {

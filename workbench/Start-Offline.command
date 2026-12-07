@@ -7,7 +7,7 @@ folder=$(mktemp -d "${TMPDIR:-/tmp}/a5-workbench-preview.XXXXXXXX")
 python3 -B tools/lifecycle.py --fixture "$folder/camera" init >/dev/null
 node workbench/local-server.mjs --fixture "$folder/camera" --imports "$folder/imports" \
   --bundles dist/workbench-acceptance --trust-key workbench/review-public.pem --trust-key workbench/capability-release-public.pem \
-  --public $A5_RELEASE_ARGS --label "0.4 技术预览 · 模拟设备" >"$folder/server.out" &
+  --public $A5_RELEASE_ARGS --label "0.5.1 技术预览 · 模拟设备" >"$folder/server.out" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT INT TERM
 round=0

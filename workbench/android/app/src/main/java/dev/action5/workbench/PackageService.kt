@@ -22,10 +22,11 @@ interface DeviceConnector {
  * Package lifecycle orchestration for the loopback `/api` routes.
  *
  * Everything device-independent is injected ([PackageCatalog], [ImportsStore],
- * [ArchiveImporter], [DeviceConnector], [SupportAssets]) so the whole import →
- * plan → apply → engineering → recover flow is exercised in JVM tests with a
- * scripted shell; the Android build wires the real USB ADB connector in
- * [AndroidPackageRuntime].
+ * [ArchiveImporter], [DeviceConnector], [SupportAssets]). Pure policy helpers
+ * (signature selection, catalog, planner) are unit-tested; the device-bound
+ * apply()/engineering()/recover() paths still require a scripted transport and
+ * are covered by release/manual acceptance, not by the current JVM suite. The
+ * Android build wires the real USB ADB connector in [AndroidPackageRuntime].
  */
 class PackageService(
     val profile: TargetProfile,
@@ -325,19 +326,20 @@ class PackageService(
                     val entry = currentAvailable[id]
                         ?: throw PackageException(400, "not_imported", "请先导入所选能力包：$id")
                     val stored = imported[id]
-                    val signature = stored?.signature ?: entry.signature
-                        ?: throw PackageException(400, "import_invalid", "能力包缺少签名：$id")
+                    val signature = installSignature(id, entry, stored)
                     // macOS applyPlan re-verifies every archive right before
                     // apply. Bundled optional packages are signed assets too;
                     // never install one just because it is in the APK.
-                    try {
-                        importer.verifySignature(entry.archive, signature)
-                    } catch (error: PackageImportException) {
-                        throw PackageException(
-                            400,
-                            "import_invalid",
-                            if (stored != null) "安装前验签失败。请重新导入能力包。" else "随包能力包验签失败。",
-                        )
+                    if (signature != null) {
+                        try {
+                            importer.verifySignature(entry.archive, signature)
+                        } catch (error: PackageImportException) {
+                            throw PackageException(
+                                400,
+                                "import_invalid",
+                                if (entry.bundled) "随包能力包验签失败。" else "安装前验签失败。请重新导入能力包。",
+                            )
+                        }
                     }
                     entry.archive
                 }
@@ -400,6 +402,35 @@ class PackageService(
             for ((id, version) in values.values) {
                 put(id, (version as? JsonValue.Str)?.value ?: "")
             }
+        }
+    }
+
+    companion object {
+        /**
+         * Signature to verify before installing [id], or `null` for a bundled default.
+         *
+         * The APK carries `foundation`/`a5CLI` as bundled defaults; their integrity
+         * is pinned by `assets/a5-packages/build.json` SHA-256 when
+         * [PackageCatalog] loads them, and they are not individually signed (the
+         * packaging host has no release private key). Every other package must
+         * carry a signature before it may be installed.
+         */
+        internal fun installSignature(
+            id: String,
+            entry: PackageCatalog.Entry,
+            stored: StoredImport?,
+        ): ByteArray? {
+            // The signature that belongs to entry.archive always wins: a stale
+            // app-private import record from another profile must never be
+            // paired with the bundled archive (it would fail verification and
+            // block reinstalling the bundled optional package forever).
+            val bundledDefault = entry.bundled && id in PackagePlanner.DEFAULT_PACKAGES
+            val signature = entry.signature ?: if (bundledDefault) null else stored?.signature
+            if (signature != null) return signature
+            if (!bundledDefault) {
+                throw PackageException(400, "import_invalid", "能力包缺少签名：$id")
+            }
+            return null
         }
     }
 

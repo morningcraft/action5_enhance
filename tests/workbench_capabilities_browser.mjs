@@ -112,6 +112,9 @@ try {
       assert.equal(await page.locator("#prepare-repair").isVisible(), false);
       assert.equal(await page.locator("#prepare-reset").isVisible(), false);
       assert.equal(await page.locator(".restore-flow").isVisible(), false);
+      // EDL/9008 guidance belongs to the device-status tab; the initial mode
+      // may be extensions, so switch back explicitly before asserting it.
+      await page.locator("#mode-flash").click();
       assert.equal(await page.locator("#capability-note").isVisible(), true);
       assert.match(await page.locator("#capability-note").innerText(), /9008 只读备份/);
       assert.equal(await page.locator("#shutdown").isVisible(), true);

@@ -40,3 +40,14 @@
 选择已安装的包，点击「检查卸载方案」可以独立卸载。工程包安装后可启用机身 FactoryMode 和二次下拉调试页。CUBE、媒体及用户设置留在数据目录。中断时用页面上的恢复入口。
 
 真实相机入口以已具备 Root ADB 的受支持机型为前提。在 macOS 上从源码候选运行 workbench/Start.command，传入 --camera 加机身八位标识，并通过 --trust-key 指定独立核对的 Ed25519 公钥。设备端入口与模块映射待实际相机验收。
+
+## 启动时报“ADB native USB backend is required”
+
+0.5.1 起 macOS 应用会在启动相机模式前自动检查宿主 adb 环境。如果机器上已有其他 adb server（例如其他 Android SDK、旧版 platform-tools、或你之前手动启动的 adb）占用 5037，弹窗会列出：
+
+- 当前 ADB server 的路径与版本；
+- `USB backend`（工作台需要 `NATIVE`，常见冲突值是 `LIBADBUSB`）；
+- 占用 5037 的 PID 与真实 adb 进程。
+
+点「结束并重启内置 ADB」即可结束冲突 server、用应用内置 adb 重新启动；点「继续」可能仍连接失败；点「退出」不启动工作台。若你正在使用其他 adb 工具（Android Studio 等），先保存工作再结束，或选择继续后自行处理。
+

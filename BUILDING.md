@@ -35,7 +35,7 @@ then builds the Swift app and DMG. A local Python environment is not needed by
 end users.
 
 ```sh
-A5_VERSION=2026-12-01 bash workbench/macos/build.sh
+A5_VERSION=0.5.1 A5_RELEASE_DATE=2026-12-07 bash workbench/macos/build.sh
 ```
 
 The optional EDL path needs a Firehose loader. Put it outside the repository and
@@ -50,12 +50,42 @@ Set the Android toolchain explicitly or have it on `PATH`:
 export JAVA_HOME=/path/to/jdk-21
 export ANDROID_HOME=/path/to/android-sdk
 export GRADLE_BIN=/path/to/gradle
+export A5_VERSION=0.5.1
+export A5_RELEASE_DATE=2026-12-07
 ./workbench/android/build.sh
 ```
+
+Version and date are required (no defaults): the output name, the APK
+`versionName` and the source tree must agree, and an existing artifact is never
+overwritten silently (`A5_OVERWRITE=1` to force). The build also rebuilds
+`dist/web-dist` from `workbench/web`, then verifies the bundled package set
+with Node Ed25519 (release key signs default packages and `build.json`;
+optional packages may be signed by release or capability key). Node is required.
 
 The Firehose loader used for EDL is optional at build time. When it is absent,
 the APK must not silently claim EDL write support; the build and release checks
 fail closed for features that require it.
+
+### Release signing (v3.2 hybrid)
+
+The default build is a local debug APK. For the public release artifact build a
+non-debuggable APK and sign it with APK Signature Scheme v3.2 hybrid
+(EC P-384 + ML-DSA-65):
+
+```sh
+export A5_ANDROID_SIGN=hybrid
+export A5_SIGNING_JAVA_HOME="$HOME/tools/jdk-25.0.5.1+2/Contents/Home"
+export A5_APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+export A5_SIGNING_DIR="$HOME/.config/action5-enhance/signing/android-release-v1"
+./workbench/android/build.sh
+```
+
+Requirements: JDK 24+ for ML-DSA key handling, Android build-tools 37.0.0+ for
+v3.2 signing, and the legacy/hybrid/PQC keystores, password files and lineage
+files under `A5_SIGNING_DIR`. Key generation, fingerprints, backup rules and
+migration (old debug builds cannot be upgraded in place) are documented in
+`release/ANDROID_SIGNING.md`. The build fails if the v3.2 block or the hybrid
+PQC signer is missing.
 
 ## Release verification
 

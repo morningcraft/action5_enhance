@@ -102,6 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     private func startServer(camera: String) {
+        if !options.smokeMode, !ensureAdbEnvironment() {
+            NSApp.terminate(nil)
+            return
+        }
         lastCameraSerial = camera
         let server = makeServer()
         self.server = server
@@ -113,6 +117,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             case .failure(let error):
                 self.presentServerFailure(message: error.description)
             }
+        }
+    }
+
+    /// Host ADB preflight: a stale/third-party adb server on 5037 makes the
+    /// backend fail with "ADB native USB backend is required".  Show what is
+    /// running and let the user terminate it, then restart the bundled adb.
+    private func ensureAdbEnvironment() -> Bool {
+        let diagnosis = AdbEnvironment.inspect(resourceRoot: resourceRoot)
+        guard diagnosis.needsFix else { return true }
+        let choice = showAlert(
+            title: "检测到其他 ADB 服务",
+            message: "工作台需要内置 adb 的 NATIVE USB backend。当前检测到：\n\n"
+                + diagnosis.summary
+                + "\n\n结束其他 ADB 服务并重启内置 adb 吗？（可能影响正在使用 adb 的其他应用）",
+            buttons: ["结束并重启内置 ADB", "继续（可能连接失败）", "退出"]
+        )
+        switch choice {
+        case 0:
+            let (ok, detail) = AdbEnvironment.fix(resourceRoot: resourceRoot)
+            if ok { return true }
+            let retry = showAlert(
+                title: "ADB 修复未完成",
+                message: "结束后仍然检测到异常：\n\n" + detail,
+                buttons: ["重试", "退出"]
+            )
+            return retry == 0 ? ensureAdbEnvironment() : false
+        case 1:
+            return true
+        default:
+            return false
         }
     }
 
@@ -451,7 +485,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     // MARK: - Termination
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        // During startup the only window may be the ADB preflight NSAlert.  A
+        // closed modal must not quit the app before the backend/main window
+        // exists; only a closed main window ends the app.
+        window != nil
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

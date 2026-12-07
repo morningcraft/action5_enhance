@@ -111,7 +111,7 @@ try {
   await page.locator("#package-foundation").uncheck();
   await page.locator("#package-devtools-ui").check();
   await operation("uninstall", ["工程界面"]);
-  await page.locator("#engineering").waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".engineering-inline").count(), 0);
   assert.ok(await status("photo-enhance").getByText("已安装 0.4.1").isVisible());
   assert.ok(await status("a5CLI").getByText("已安装 0.4.0").isVisible());
 
@@ -121,7 +121,7 @@ try {
   assert.equal(await page.locator("#engineering-toggle").isChecked(), true);
   await page.locator("#package-devtools-ui").check();
   await operation("rollback", ["工程界面"]);
-  await page.locator("#engineering").waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".engineering-inline").count(), 0);
   await page.locator("#package-photo-enhance").check();
   await operation("uninstall", ["照片强化"]);
   assert.equal(await readFile(userFile, "utf8"), "fixture CUBE to preserve");
