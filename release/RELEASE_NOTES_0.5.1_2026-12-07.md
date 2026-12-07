@@ -10,6 +10,10 @@ Release：https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.1
   - 大小 2,113,520 B；versionName `0.5.1` / versionCode `202612071`
   - **正式发布签名（非 Debug）**：APK Signature Scheme v3.2 hybrid（EC P-384 + ML-DSA-65），非 debuggable 的 release 构建
   - 旧 0.4.x / 0.5.0 / 0.5.1-debug 版本使用 Android Debug 证书，**不能覆盖升级**；首次安装需先卸载旧版（app 私有导入记录会丢，相机侧扩展不受影响）
+  - Cloudflare R2 镜像（Cloudflare 自定义域）：
+    - APK：https://download.morningcraft.cc/action_enhance/Action5Workbench-0.5.1-2026-12-07-public.apk
+    - DMG：https://download.morningcraft.cc/action_enhance/Action5-Workbench-0.5.1-2026-12-07-macOS.dmg
+    - SHA-256：https://download.morningcraft.cc/action_enhance/SHA256SUMS-0.5.1.txt
 - `Action5-Workbench-0.5.1-2026-12-07-macOS.dmg`
   - SHA-256: `4a41737d64f1906ce235af0c4950a1941959fedb9c9c938a273b598b7712c37f`
   - 大小 106,743,036 B；0.5.1 重建并通过 macOS smoke（构建 app + 挂载 DMG 两种形态）、verify-release（22 pass/3 warn/0 fail）
@@ -107,6 +111,8 @@ Release：https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.1
 - 真机验证范围：macOS 在 A535E1B8 完成扩展包生命周期；Android 17（小米 14）完成安装、云目录、全量卸载/干净安装；未覆盖所有 Android 版本与全部拍摄模式。
 
 ## 已知边界（发布前请读）
+
+> **发布决策（2026-12-08）**：保留 APK 内 Firehose loader；macOS 保持 ad-hoc 签名，暂不做 Developer ID/公证。两项均按现状发布，后续如需改变再重打产物。
 
 - **Firehose loader**：APK 含 Qualcomm 签名材料 `RedMagicCommon_8Gen2_devprg`，用于 9008/EDL；该材料再分发许可由发布方承担。若用于公开分发，请确认你有权再分发，或从公开 APK 移除 loader（EDL 功能将不可用）。
 - **macOS 公证**：DMG 为 ad-hoc 签名、未 notarize（spctl rejected 属预期）；用户首次打开需右键“打开”或按 README 处理 Gatekeeper。若希望普通用户双击无警告，需要 Apple Developer ID + notarization。

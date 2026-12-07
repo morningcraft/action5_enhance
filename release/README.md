@@ -3,6 +3,7 @@
 ## 当前版本
 
 - **Workbench 0.5.1（已发布，2026-12-08）**：APK `90297a8f…`（v3.2 hybrid 签名）/ DMG `4a41737d…`；[GitHub Release v0.5.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.1)
+- Cloudflare R2 镜像（2026-12-08 已上传）：APK/DMG/SHA256SUMS 在 https://download.morningcraft.cc/action_enhance/
 - 0.5.1 修复 Android 全新 Root 首装扩展失败（foundation 免签边界 + 0.4.1 缺 capability 公钥），构建链按审计加固；APK 已改为 v3.2 hybrid 正式签名（EC P-384 + ML-DSA-65）
 - 签名密钥备份：`/Users/raven/dev/backups/action5_enhance/keys-2026-12-08/`；说明见 [ANDROID_SIGNING.md](ANDROID_SIGNING.md)
 - GitHub：https://github.com/morningcraft/action5_enhance
