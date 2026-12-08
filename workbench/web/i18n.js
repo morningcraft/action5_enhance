@@ -85,6 +85,7 @@ const EN = {
   "版本目录": "Version catalog",
   "GitHub 版本目录": "GitHub version catalog",
   "0.5.1 技术预览": "0.5.1 Technical preview",
+  "0.5.2 技术预览": "0.5.2 Technical preview",
   "检查更新": "Check for updates",
   "尚未检查在线目录。": "Online catalog not checked yet.",
   "能力包（离线 SDK）": "Capability packages (offline SDK)",

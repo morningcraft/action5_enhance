@@ -1,3 +1,11 @@
+## 2026-12-09 — Workbench 0.5.2（中英文 + Cloudflare 兜底）
+
+- 首次支持 Workbench 英文 UI：系统语言自动识别 + 顶栏 EN/ZH 切换；macOS/Android 实机通过。
+- 在线扩展目录增加 Cloudflare catalog 兜底：GitHub Release → Cloudflare → GitHub raw；Android 实测 GitHub 失败时 source=download.morningcraft.cc。
+- 发布路径规范化：Workbench 与各扩展在 GitHub/Cloudflare 使用独立版本目录；catalog 生成器加入 Cloudflare URL 与独立扩展 tag。
+- 现有已签 0.5.1 catalog 和可选包已镜像到 Cloudflare；0.5.2 产物 APK f66e20bf… / DMG 2d7972bd…，verify-release pass=22 warn=3 fail=0。
+- 未改相机侧 Foundation/a5CLI/photo-enhance/devtools-ui 版本；未实现 Workbench 自身自动更新。
+
 ## 0.5.1 — 2026-12-07
 
 - 修复 Android 全新 Root 后首次安装扩展失败的两个独立问题（粉丝 0.4.1 诊断包定位）：
