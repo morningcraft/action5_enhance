@@ -52,8 +52,9 @@ static inline int a5_eligible(void) {
     if(fd>=0){if(read(fd,&c,1)!=1)c=0;close(fd);}
     return access(A5_ACTIVE,F_OK)==0&&c=='1';
 }
-/* Crop choices may select factory L (4:3) from another factory size.
- * The active crop still requires the full L single-shot eligibility. */
+/* 1:1/2.39:1 choices may select factory L (4:3) from another factory size.
+ * The active crop still requires the full L single-shot eligibility.  L 16:9
+ * 2x uses the same eligible gate but a distinct source geometry. */
 static inline char a5_photo_crop_status(void) {
     if(!a5_photo_feature(A5_FEATURE_CROP))return 0;
     char status=0;
@@ -76,18 +77,27 @@ static inline A5PhotoCrop a5_photo_aspect(void) {
     if(value[0]=='w')return A5_PHOTO_SCOPE;
     return A5_PHOTO_FULL;
 }
-static inline A5PhotoCrop a5_job_crop(const A5Job *job) {
-    if(job->reserved&A5_JOB_SQUARE)return A5_PHOTO_SQUARE;
-    if(job->reserved&A5_JOB_SCOPE)return A5_PHOTO_SCOPE;
-    return job->zoom==2?A5_PHOTO_2X:A5_PHOTO_FULL;
-}
 static inline A5PhotoLutFormat a5_job_input_format(const A5Job *job) {
     unsigned code=(job->reserved&A5_JOB_FORMAT_MASK)>>A5_JOB_FORMAT_SHIFT;
     return code?(A5PhotoLutFormat)code:A5_PHOTO_LUT_L43;
 }
+static inline A5PhotoCrop a5_job_crop(const A5Job *job) {
+    if(job->reserved&A5_JOB_SQUARE)return A5_PHOTO_SQUARE;
+    if(job->reserved&A5_JOB_SCOPE)return A5_PHOTO_SCOPE;
+    if(job->zoom==2)
+        return a5_job_input_format(job)==A5_PHOTO_LUT_L169?
+            A5_PHOTO_L169_2X:A5_PHOTO_2X;
+    return A5_PHOTO_FULL;
+}
+static inline A5PhotoGeometry a5_photo_input_geometry(A5PhotoLutFormat format) {
+    return a5_photo_lut_geometry(format);
+}
 static inline A5PhotoGeometry a5_job_geometry(const A5Job *job) {
     A5PhotoLutFormat format=a5_job_input_format(job);
-    return format==A5_PHOTO_LUT_L43 ? a5_photo_geometry(a5_job_crop(job)) : a5_photo_lut_geometry(format);
+    if(format==A5_PHOTO_LUT_L43)return a5_photo_geometry(a5_job_crop(job));
+    if(format==A5_PHOTO_LUT_L169&&a5_job_crop(job)==A5_PHOTO_L169_2X)
+        return a5_photo_geometry(A5_PHOTO_L169_2X);
+    return a5_photo_lut_geometry(format);
 }
 static inline int a5_zoom(void) {
     if(!a5_photo_feature(A5_FEATURE_ZOOM)||!a5_eligible())return 1;
@@ -182,8 +192,13 @@ static inline int a5_job_read(A5Job *job) {
        job->raw[sizeof(job->raw)-1])return -1;
     if(job->reserved&A5_JOB_FORMAT_MASK) {
         A5PhotoLutFormat format=a5_job_input_format(job);
-        if(format<=A5_PHOTO_LUT_L43||format>A5_PHOTO_LUT_L169||job->zoom!=1||
-           a5_job_crop(job)!=A5_PHOTO_FULL||!job->lut_id)return -1;
+        if(format<=A5_PHOTO_LUT_L43||format>A5_PHOTO_LUT_L169)return -1;
+        if(format==A5_PHOTO_LUT_L169) {
+            /* Stock L 16:9 may be cropped without a LUT; a LUT job must also
+             * carry an id and still use this exact input format. */
+            if(job->reserved&A5_JOB_ASPECT)return -1;
+        } else if(job->zoom!=1||a5_job_crop(job)!=A5_PHOTO_FULL||!job->lut_id||
+                  a5_photo_lut_format()!=format) return -1;
     }
     char wanted[192];snprintf(wanted,sizeof(wanted),A5_RUN "/%llu.nv12",(unsigned long long)job->token);
     if(strcmp(wanted,job->raw)||a5_clock_ns()<job->token||a5_clock_ns()-job->token>8000000000ULL)return -1;

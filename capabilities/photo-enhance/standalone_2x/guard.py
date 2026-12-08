@@ -169,12 +169,15 @@ class NativeCameraStatus:
         single_shot=d==0 and (burst_ms,burst_count)==(0,1)
         jpeg_output=storage.value==1 or (storage.value==2 and single_shot and
                                          bool(self.photo_features & PHOTO_JPEG_RAW))
-        # Do not broaden the established 2x/geometry gate.  LUT format
-        # support is deliberately separate so stock M and 16:9 still reset
-        # 2x while retaining their independently validated photo-LUT route.
+        # 2x is a stock L-path crop.  L 4:3 and L 16:9 share the same
+        # single-shot JPEG path; the native side picks the matching geometry
+        # from the observed input size.  Extra crops (1:1/2.39:1) remain an
+        # L 4:3-only feature and are deliberately not broadened here.
         eligible=(a==0 and b==0 and c==0 and mode.value==5 and
-                  fields==[0,0,4] and jpeg_output)
-        crop_supported = photo and b==0 and c==0 and single_shot and jpeg_output and bool(self.photo_features & PHOTO_CROP)
+                  fields in ([0,0,4],[1,0,4]) and jpeg_output)
+        crop_supported = (photo and b==0 and c==0 and single_shot and
+                          jpeg_output and fields==[0,0,4] and
+                          bool(self.photo_features & PHOTO_CROP))
         photo_lut_format=PHOTO_LUT_FORMATS.get(tuple(fields),0) if (photo and b==0 and c==0 and single_shot and jpeg_output) else 0
         lut_supported=bool(photo_lut_format) and bool(self.photo_features & PHOTO_LUT)
         current={'mode':mode.value,'picture_format':fields,'storage':storage.value,

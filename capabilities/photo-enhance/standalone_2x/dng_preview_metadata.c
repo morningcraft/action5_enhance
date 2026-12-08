@@ -181,7 +181,8 @@ static int parse_preview_ifd(const uint8_t *tiff, size_t size, int little_endian
     if (!have_subfile || !have_width || !have_height || !have_compression ||
         !have_strip_offset || !have_strip_count ||
         (require_cfa && (!have_cfa_dims || !have_cfa_pattern))) return 0;
-    if (require_cfa && (width != 7296U || height != 5472U)) return 0;
+    if (require_cfa && !((width == 7296U && height == 5472U) ||
+                         (width == 8000U && height == 4512U))) return 0;
     if (out) {
         out->ifd_offset = offset; out->ifd_end = entries_end + 4U;
         out->jpeg_offset = strip_offset; out->jpeg_size = strip_count;

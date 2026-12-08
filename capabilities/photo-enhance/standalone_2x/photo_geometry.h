@@ -9,6 +9,7 @@ typedef enum {
     A5_PHOTO_2X,
     A5_PHOTO_SQUARE,
     A5_PHOTO_SCOPE,
+    A5_PHOTO_L169_2X,
 } A5PhotoCrop;
 
 typedef enum {
@@ -26,17 +27,30 @@ typedef struct {
 
 static inline A5PhotoGeometry a5_photo_geometry(A5PhotoCrop crop) {
     static const A5PhotoGeometry geometries[] = {
-        [A5_PHOTO_FULL]   = {{0, 0, 7296, 5472}, 160, 120, 960, 720},
-        [A5_PHOTO_2X]    = {{1824, 1368, 3648, 2736}, 160, 120, 960, 720},
-        [A5_PHOTO_SQUARE]= {{912, 0, 5472, 5472}, 160, 160, 720, 720},
-        [A5_PHOTO_SCOPE] = {{0, 1210, 7296, 3052}, 158, 66, 960, 402},
+        [A5_PHOTO_FULL]    = {{0, 0, 7296, 5472}, 160, 120, 960, 720},
+        [A5_PHOTO_2X]      = {{1824, 1368, 3648, 2736}, 160, 120, 960, 720},
+        [A5_PHOTO_SQUARE]  = {{912, 0, 5472, 5472}, 160, 160, 720, 720},
+        [A5_PHOTO_SCOPE]   = {{0, 1210, 7296, 3052}, 158, 66, 960, 402},
+        [A5_PHOTO_L169_2X] = {{2000, 1128, 4000, 2256}, 160, 90, 1280, 720},
     };
     return (unsigned)crop < sizeof(geometries) / sizeof(geometries[0])
         ? geometries[crop] : (A5PhotoGeometry){0};
 }
 
+static inline int a5_photo_is_2x(A5PhotoCrop crop) {
+    return crop == A5_PHOTO_2X || crop == A5_PHOTO_L169_2X;
+}
+
+/* Source frame that a crop was derived from.  The stock L 16:9 JPEG is
+ * 8000x4512; its central 2x JPEG is 4000x2256 (same orientation tag). */
+static inline void a5_photo_source_size(A5PhotoCrop crop, unsigned *width, unsigned *height) {
+    if (crop == A5_PHOTO_L169_2X) { *width = 8000; *height = 4512; }
+    else { *width = 7296; *height = 5472; }
+}
+
 /* Native JPEG main and companion sizes. Native stock modes keep the entire
- * frame and its EXIF/DCF geometry. Only L (4:3) can pick a crop above. */
+ * frame and its EXIF/DCF geometry. L (4:3) and L (16:9) can pick a crop
+ * above; the 16:9 crop preserves the stock orientation tag. */
 static inline A5PhotoGeometry a5_photo_lut_geometry(A5PhotoLutFormat format) {
     static const A5PhotoGeometry formats[] = {
         [A5_PHOTO_LUT_M43]  = {{0, 0, 3648, 2736}, 160, 120, 960, 720},

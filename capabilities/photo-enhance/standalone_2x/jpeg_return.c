@@ -118,9 +118,9 @@ static void *packet_buffer(const char *stock,const char *main,void *original,
  if(b&&token&&(crop!=A5_PHOTO_FULL||description)) {
   int registered=a5_processed_register_result&&
       a5_processed_register_result(token,jpeg,newn,crop,w,h,description);
-  if(!registered&&crop!=A5_PHOTO_FULL&&crop!=A5_PHOTO_2X){unref(b);b=NULL;rc=42;}
+  if(!registered&&crop!=A5_PHOTO_FULL&&!a5_photo_is_2x(crop)){unref(b);b=NULL;rc=42;}
  }
- note("RETURN_PACKET result=%d crop2x=%d bytes=%zu main=%zu original=%zu crop=%u",rc,crop==A5_PHOTO_2X,n,newn,oldn,(unsigned)crop);
+ note("RETURN_PACKET result=%d crop2x=%d bytes=%zu main=%zu original=%zu crop=%u",rc,a5_photo_is_2x(crop),n,newn,oldn,(unsigned)crop);
  free(old);free(jpeg);free(thumb);free(screen);free(packed);return b;
 }
 static int source_ready(const A5Job *j) {
@@ -161,8 +161,24 @@ static int applied_lut_description(const A5Job *job,char *out,size_t capacity) {
  int n=snprintf(out,capacity,"照片 LUT · %s · %u%%",entry.name,job->lut_strength);
  return n>0&&(size_t)n<capacity;
 }
-static int encode(const char *raw,const char *jpeg,double deadline,int crop2x) {
- char *argv[]={"/usr/bin/python3",A5_HOME "/encode_frame.py",(char*)raw,(char*)jpeg,crop2x?"--crop-2x":NULL,NULL};
+static int encode(const char *raw,const char *jpeg,double deadline,int crop2x,
+                  unsigned width,unsigned height,const A5PhotoGeometry *geometry) {
+ char width_text[16],height_text[16],tw[16],th[16],sw[16],sh[16];
+ snprintf(width_text,sizeof(width_text),"%u",width);
+ snprintf(height_text,sizeof(height_text),"%u",height);
+ snprintf(tw,sizeof(tw),"%u",geometry->thumb_width);
+ snprintf(th,sizeof(th),"%u",geometry->thumb_height);
+ snprintf(sw,sizeof(sw),"%u",geometry->screen_width);
+ snprintf(sh,sizeof(sh),"%u",geometry->screen_height);
+ char *argv[24];unsigned argc=0;
+ argv[argc++]="/usr/bin/python3";argv[argc++]=A5_HOME "/encode_frame.py";
+ argv[argc++]=(char*)raw;argv[argc++]=(char*)jpeg;
+ if(crop2x) {
+  argv[argc++]="--crop-2x";argv[argc++]="--width";argv[argc++]=width_text;
+  argv[argc++]="--height";argv[argc++]=height_text;
+ }
+ argv[argc++]="--companions";argv[argc++]=tw;argv[argc++]=th;
+ argv[argc++]=sw;argv[argc++]=sh;argv[argc]=NULL;
  char *env[]={"PATH=/usr/bin:/bin","HOME=/tmp","LD_LIBRARY_PATH=/usr/lib:/lib","GST_REGISTRY=" A5_RUN "/encoder.registry.bin",NULL};
  pid_t pid;int r=posix_spawn(&pid,argv[0],NULL,NULL,argv,env);if(r)return r;
  while(now()<deadline) {
@@ -203,7 +219,7 @@ void *a5_jpeg_return(void *sample,void *original) {
  double begin=now(),deadline=begin+4.0;
  int got=a5_job_read(&j);
  if(got!=1){note("RETURN_FALLBACK pending job=%d",got);goto done;}
- A5PhotoGeometry input=a5_photo_lut_geometry(a5_job_input_format(&j));
+ A5PhotoGeometry input=a5_photo_input_geometry(a5_job_input_format(&j));
  if(w!=(int)input.window.width||h!=(int)input.window.height) {
   note("RETURN_DEFER token=%llu callback=%dx%d expected-input=%ux%u",
        (unsigned long long)j.token,w,h,input.window.width,input.window.height);
@@ -220,7 +236,9 @@ void *a5_jpeg_return(void *sample,void *original) {
  snprintf(stock,sizeof(stock),"%s.stock.jpg",j.raw);
  rc=backup_original(stock,original);if(rc)goto failed;
  snprintf(jpeg,sizeof(jpeg),"%s.return.jpg",j.raw);
- rc=(j.reserved&A5_JOB_EARLY)?wait_early(&j,deadline):encode(j.raw,jpeg,deadline,1);if(rc)goto failed;
+ rc=(j.reserved&A5_JOB_EARLY)?wait_early(&j,deadline):
+     encode(j.raw,jpeg,deadline,1,input.window.width,input.window.height,
+             &geometry);if(rc)goto failed;
  char description[160];
  const char *applied=applied_lut_description(&j,description,sizeof(description))?description:NULL;
  result=packet_buffer(stock,jpeg,original,geometry,1,j.token,crop,applied);

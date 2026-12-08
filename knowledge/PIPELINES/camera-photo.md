@@ -2,7 +2,7 @@
 
 > 证据等级：实现细节为源码复核；既有离线/同机结论按EVIDENCE标注，不表示本轮新设备测试。
 
-适用普通拍照路径（非录像、非相册编辑）。当前LUT已覆盖已验M/L的4:3、16:9普通单拍；2x/1:1/2.39:1由L(4:3)派生，JPEG+RAW按已验L路径保留全幅DNG。所有结果都通过原厂保存/相册链路落盘；扩展不直接写媒体数据库。
+适用普通拍照路径（非录像、非相册编辑）。当前LUT已覆盖已验M/L的4:3、16:9普通单拍；2x支持L(4:3)与L(16:9)，1:1/2.39:1仍由L(4:3)派生，JPEG+RAW按已验L路径保留全幅DNG。所有结果都通过原厂保存/相册链路落盘；扩展不直接写媒体数据库。
 
 ## 1. 用户可见路径
 
@@ -87,28 +87,30 @@ EXIF UserComment(0x9286)及XMP描述记录实际说明；裁切尺寸与2x的数
 
 ## 4. 几何
 
-`photo_geometry.h` 的实测窗口（原图 7296×5472）：
+`photo_geometry.h` 的实测窗口（L 4:3 原图 7296×5472；L 16:9 原图 8000×4512）：
 
 | 模式 | 窗口 (x,y,w,h) | 输出 JPEG | 预览缩略/回看 |
 | --- | --- | --- | --- |
 | 1x 全幅 | 0,0,7296,5472 | 7296×5472 | 160×120 / 960×720 |
-| 2x | 1824,1368,3648,2736 | 3648×2736 | 160×120 / 960×720 |
+| L 4:3 2x | 1824,1368,3648,2736 | 3648×2736 | 160×120 / 960×720 |
+| L 16:9 2x | 2000,1128,4000,2256 | 4000×2256 | 160×90 / 1280×720 |
 | 1:1 | 912,0,5472,5472 | 5472×5472 | 160×160 / 720×720 |
 | 2.39:1 | 0,1210,7296,3052 | 7296×3052 | 158×66 / 960×402 |
 
-- 2x 是中央逐像素裁切，不插值；DNG 仍全幅。
+- 2x 是中央逐像素裁切，不插值；DNG 仍全幅。L 16:9 2x 的原图是 8000×4512，输出 4000×2256，保留原厂方向标签。
 - 1:1/2.39:1 只改变 JPEG 输出与预览窗口，DNG 全幅。
 - 当前B路径的ROI/画幅窗口由lv_hook选样本，旧2x另有preview_hook viewport适配，见 [取景管线](camera-preview.md)。
 
 ## 5. 前置条件与失败边界
 
 - 仅支持已验普通拍照 profile/格式；不满足时走原厂路径。
-- `photo-features` 位决定是否允许 JPEG 返回处理；新增1:1/2.39:1要求photo-crop.supported为2及metadata-enabled；2x使用ZOOM/eligible门，不能把两者混同。
+- `photo-features` 位决定是否允许 JPEG 返回处理；新增1:1/2.39:1要求photo-crop.supported为2及metadata-enabled；2x使用ZOOM/eligible门（L4:3 或 L16:9），不能把两者混同。
 - `/run` 空间不足、LUT 缓存失效、编码超时、writer ABI 不匹配时回退原厂；回调等待有上限；不能将降级策略当作绝对稳定性保证。
 - 不处理录像、Burst 增补、相册编辑；这些是独立边界。
 
 ## 6. 证据与限制
 
-- 同机已验：1x/2x/1:1/2.39:1 实拍、JPEG+RAW、全解码、EXIF/XMP、相册索引（E01/E02/E09）。
+- 同机已验：1x/2x/1:1/2.39:1 实拍、JPEG+RAW、全解码、EXIF/XMP、相册索引（E01/E02/E09）；其中 2x 的既有同机证据是 L4:3。
+- L16:9 2x 本轮完成离线几何/元数据验证；同机出片、竖拍方向与 4:3 回归待另行授权。
 - 本轮未重做 rc.27 主观色彩对照；不同固件/画幅/模式不外推。
 - 源码：[camera_hook.c](../../capabilities/photo-enhance/standalone_2x/camera_hook.c)、[jpeg_return.c](../../capabilities/photo-enhance/standalone_2x/jpeg_return.c)、[native_jpeg_probe.c](../../capabilities/photo-enhance/standalone_2x/native_jpeg_probe.c)、[photo_geometry.h](../../capabilities/photo-enhance/standalone_2x/photo_geometry.h)

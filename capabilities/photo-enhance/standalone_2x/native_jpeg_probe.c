@@ -158,22 +158,35 @@ static int publish_job(A5Job *job) {
  int rc=write(fd,job,sizeof(*job))!=sizeof(*job)||fsync(fd);close(fd);
  if(!rc)rc=link(tmp,A5_JOB);unlink(tmp);return rc;
 }
+static A5PhotoLutFormat observed_format(uint32_t width,uint32_t height) {
+ /* The JPEG node sees the factory L/M main buffers.  L 16:9 is 8000x4512;
+  * its central 2x is 4000x2256, the same size as factory M 16:9, so the
+  * format must be selected from the observed input before any crop. */
+ if(width==7296&&height==5472)return A5_PHOTO_LUT_L43;
+ if(width==8000&&height==4512)return A5_PHOTO_LUT_L169;
+ if(width==3648&&height==2736)return A5_PHOTO_LUT_M43;
+ if(width==4000&&height==2256)return A5_PHOTO_LUT_M169;
+ return A5_PHOTO_LUT_UNSUPPORTED;
+}
 static void copy_native_once(uintptr_t image,const uint32_t fmt[32],uint64_t frame,uint32_t sequence) {
  /* Accept only the observed main capture buffers, never companion streams
   * or sequence 0 (dependencies not satisfied). */
+ A5PhotoLutFormat observed=observed_format(fmt[0],fmt[1]);
+ if(observed==A5_PHOTO_LUT_UNSUPPORTED||sequence!=1||fmt[3]!=3||access(FLAG,F_OK))return;
  A5PhotoLutFormat format=a5_photo_lut_format();
- if(format==A5_PHOTO_LUT_UNSUPPORTED&&a5_eligible())format=A5_PHOTO_LUT_L43;
+ if(format==A5_PHOTO_LUT_UNSUPPORTED)format=observed;
+ if(format!=observed)return;
  A5PhotoGeometry input=a5_photo_lut_geometry(format);
- if(format==A5_PHOTO_LUT_UNSUPPORTED||sequence!=1||fmt[0]!=input.window.width||
-    fmt[1]!=input.window.height||fmt[3]!=3||access(FLAG,F_OK))return;
+ if(fmt[0]!=input.window.width||fmt[1]!=input.window.height)return;
  A5Job job={.magic=A5_JOB_MAGIC,.version=2,.token=a5_clock_ns(),.frame=frame,.zoom=a5_zoom(),.lut_matrix=601,.lut_limited=0};
  A5PhotoCrop aspect=format==A5_PHOTO_LUT_L43?a5_photo_aspect():A5_PHOTO_FULL;
- if(format!=A5_PHOTO_LUT_L43)job.zoom=1;
+ if(format!=A5_PHOTO_LUT_L43&&format!=A5_PHOTO_LUT_L169)job.zoom=1;
  int format_confirmed;
  A5LutSetting lut=lut_snapshot(job.token,format,&format_confirmed);
  if(!format_confirmed) {
-  if(format!=A5_PHOTO_LUT_L43)return;
-  aspect=A5_PHOTO_FULL;job.zoom=1;lut.id=0;
+  if(format==A5_PHOTO_LUT_L43){aspect=A5_PHOTO_FULL;job.zoom=1;lut.id=0;}
+  else if(format==A5_PHOTO_LUT_L169)lut.id=0;
+  else return;
  }
  if(aspect==A5_PHOTO_SQUARE||aspect==A5_PHOTO_SCOPE) {
   job.zoom=1;
@@ -185,8 +198,10 @@ static void copy_native_once(uintptr_t image,const uint32_t fmt[32],uint64_t fra
  if(format!=A5_PHOTO_LUT_L43)job.reserved|=(uint32_t)format<<A5_JOB_FORMAT_SHIFT;
  A5PhotoCrop crop=a5_job_crop(&job);
  A5PhotoGeometry geometry=a5_job_geometry(&job);
+ if(crop==A5_PHOTO_FULL&&!job.lut_id)return;
  if(crop!=A5_PHOTO_FULL||job.lut_id)job.reserved|=A5_JOB_EARLY;
- if(format!=A5_PHOTO_LUT_L43&&(!job.lut_id||a5_photo_lut_format()!=format))return;
+ if((format==A5_PHOTO_LUT_M43||format==A5_PHOTO_LUT_M169)&&
+    (!job.lut_id||a5_photo_lut_format()!=format))return;
  snprintf(job.raw,sizeof(job.raw),A5_RUN "/%llu.nv12",(unsigned long long)job.token);
  if(publish_job(&job)){logline("JOB_COLLISION_OR_IO frame=%llu; disarm instead of cross-pairing",(unsigned long long)frame);a5_disarm();return;}
  logline("JOB_BEGIN token=%llu frame=%llu format=%u zoom=%u lut=%u strength=%u matrix=601 range=full crop=%u",(unsigned long long)job.token,(unsigned long long)frame,(unsigned)format,job.zoom,job.lut_id,job.lut_strength,(unsigned)crop);

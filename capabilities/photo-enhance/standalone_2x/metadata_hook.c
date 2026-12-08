@@ -312,7 +312,7 @@ static void put32(unsigned char *p, uint32_t v, int le) { if (le) {p[0]=v;p[1]=v
 static int patch_tiff(const uint8_t *src, size_t n, uint8_t *dst, A5PhotoCrop crop) {
     A5Nv12Window window=a5_photo_geometry(crop).window;
     if(crop==A5_PHOTO_FULL||!window.width)return 0;
-    int zoom=crop==A5_PHOTO_2X;
+    int zoom=a5_photo_is_2x(crop);
     if (n < 8 || !((src[0]=='I'&&src[1]=='I') || (src[0]=='M'&&src[1]=='M'))) return 0;
     int le = src[0] == 'I'; if (scalar16(src+2,le) != 42) return 0;
     uint32_t root = scalar32(src+4,le); if (root > n-2) return 0;
@@ -426,8 +426,9 @@ static int patch_export_summary(void *out, int do_write, uint32_t *old_w, uint32
         !readmem((void *)blob,local,sizeof(local))) return 0;
     memcpy(old_w,local+36,4); memcpy(old_h,local+40,4);
     A5Nv12Window window=a5_photo_geometry(crop).window;
+    unsigned source_w=0,source_h=0;a5_photo_source_size(crop,&source_w,&source_h);
     if(*old_w==window.width&&*old_h==window.height)return 1;
-    if(!do_write||*old_w!=7296||*old_h!=5472)return 0;
+    if(!do_write||*old_w!=source_w||*old_h!=source_h)return 0;
     memcpy((void *)(blob+36),&window.width,4);
     memcpy((void *)(blob+40),&window.height,4);
     return 1;
