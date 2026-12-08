@@ -58,3 +58,12 @@
 - Rebuilt/copied final web-dist and backend files into the macOS app; toggled EN.
 - Visible English: header, workflow, notice, device preparation, USB status, data protection, boot verification; no obvious remaining Chinese in the tested view.
 - Native macOS window title label fixed from "macOS 应用版" to "macOS" in AppDelegate and rebuilt; final English screenshot macos-final-en.webp.
+
+### Package mirror (same authorization)
+
+- Mirrored existing signed optional packages to the new versioned layout:
+  - action_enhance/extensions/devtools-ui/0.4.0/<archive> and latest/
+  - action_enhance/extensions/photo-enhance/0.4.4/<archive> and latest/
+  - each with .sig
+- Public verification: HTTP 200; photo-enhance 0.4.4 SHA-256 94de0113… matches catalog/source.
+- The existing signed catalog still points package URLs at GitHub; Cloudflare package URLs become authoritative only in the next release/catalog regeneration.
