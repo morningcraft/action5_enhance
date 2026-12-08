@@ -85,8 +85,6 @@ def main():
         photo_inputs.update({f'{BASE}/{key}': (output / key).read_bytes() for key in PHOTO_BINARIES})
         photo_inputs[f'{BASE}/preview-detail.enabled'] = b'a5-preview-detail-v1\n'
         photo_layout = layout_for('photo-enhance', VERSIONS['photo-enhance'])
-        if f'{BASE}/crop_dng_2x.py' in photo_layout:
-            photo_inputs[f'{BASE}/crop_dng_2x.py'] = (PHOTO_SOURCE / 'standalone_2x/crop_dng_2x.py').read_bytes()
         photo = payload(photo_layout, photo_inputs)
         developer_library = output / 'liba5_devtools_gui.so'
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',

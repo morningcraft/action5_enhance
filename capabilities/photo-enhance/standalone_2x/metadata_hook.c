@@ -269,7 +269,7 @@ static void crop_dng_2x(const char *name) {
         !a5_photo_feature(A5_FEATURE_ZOOM) || a5_zoom() != 2 ||
         a5_photo_aspect() != A5_PHOTO_FULL) return;
     pid_t pid;
-    char *argv[] = {"/usr/bin/python3", A5_HOME "/crop_dng_2x.py", (char *)name, NULL};
+    char *argv[] = {"/usr/bin/python3", A5_HOME "/encode_frame.py", "--crop-dng", (char *)name, NULL};
     char *envp[] = {"PATH=/usr/bin:/bin", "HOME=/tmp", "LD_LIBRARY_PATH=/usr/lib:/lib", NULL};
     if (posix_spawn(&pid, argv[0], NULL, NULL, argv, envp)) {
         logline("DNG_CROP_2X spawn_failed path=%s", name);

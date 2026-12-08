@@ -1,11 +1,12 @@
 ## 2026-12-09 — photo-enhance 0.4.14：DNG 2x 裁切
 
-- 新增 JPEG+RAW 2x 的 DNG CFA 中央裁切：L 4:3 7296×5472→3648×2736，L 16:9 8000×4512→4000×2256；窗口与 JPEG 一致（1824,1368 / 2000,1128）。
+- 新增 JPEG+RAW 2x 的 DNG CFA 中央裁切：本轮只覆盖 L 16:9，8000×4512→4000×2256（窗口 2000,1128）；L 4:3 DNG 继续全幅，未改。
 - DNG 更新 ImageWidth/ImageLength、ActiveArea、DefaultCropOrigin/Size、StripByteCounts/RowsPerStrip，CFA 相位保持；Exif DigitalZoomRatio=2、35mm=24mm。
 - 实现为 stock DNG writer 返回后的原子后处理：复制到同目录临时文件 → 裁 CFA/改 TIFF 标签 → fsync → rename；失败保留原 DNG。
-- 1x 与 1:1/2.39:1 不裁 DNG；1:1/2.39:1 仍只处理 JPEG/取景。
-- 包布局新增 PHOTO_0414，保持 0.4.4/0.4.13 旧包可安装/回退；tools/build.py 同步新布局。
+- 1x、L4:3 与 1:1/2.39:1 不裁 DNG；1:1/2.39:1 仍只处理 JPEG/取景。
+- 包布局保持原 PHOTO 20 文件，DNG 裁切逻辑并入 encode_frame.py，不新增包内文件，Workbench 0.5.2 可直接安装。
 - 验证：离线样本裁切后 CFA 行字节比对通过；相机端 Python 脚本在 SD 样本上通过；C hook 编译通过；**2026-12-09 真机 L16:9 2x+JPEG+RAW 拍摄通过**：DNG 0888 为 4000×2256、ActiveArea 0 0 2256 4000、DigitalZoom=2、35mm=24，日志 DNG_CROP_2X result=0；回执 release/evidence/2026-12-09_dng_2x/RESULT.md。
+- 发布包：SHA-256 db03149c5c0d68d12a97df58bb3d327b5b5b16bb5131e54ce492228ad2537780；GitHub ext-photo-enhance-v0.4.14 / Cloudflare / action_enhance/catalog/v1；小米 14 Workbench 0.5.2 在线检查、导入、安装已验证。
 
 ## 2026-12-08 — photo-enhance：L 16:9 2x 裁切（离线 + 真机）
 

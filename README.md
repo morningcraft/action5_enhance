@@ -63,7 +63,7 @@ The Action 5 has **no in-camera real-time LUT**: you can only apply a LUT in Mim
 - **in-camera LUT preview, switching and direct output**: import a `.cube`, choose a look, adjust strength, and shoot with it applied;
 - **2x zoom**: center crop from the CMOS for an equivalent 2x lossless zoom at 24mm; not optical zoom;
 - **new aspect ratios**: 1:1 and 2.39:1 for photos;
-- **JPEG+RAW**: keep the JPEG and save a DNG; with 2x active the DNG CFA is cropped to the same L 4:3 / L 16:9 2x window (1x keeps the full sensor frame);
+- **JPEG+RAW**: keep the JPEG and save a DNG; with 2x active in L 16:9 the DNG CFA is cropped to the same 4000×2256 window (L 4:3 and 1x keep the full sensor frame);
 - LUT catalog management, photo metadata and failure recovery.
 
 > Photo LUTs are currently implemented in **software**; QNN/DSP/GPU hardware acceleration has not been brought up yet and may come later. Video LUTs are still research.

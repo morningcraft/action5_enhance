@@ -25,7 +25,6 @@ TAG_FOCAL_35 = 41989
 
 CROPS = {
     (8000, 4512): (2000, 1128, 4000, 2256),
-    (7296, 5472): (1824, 1368, 3648, 2736),
 }
 
 
@@ -68,9 +67,9 @@ def find_raw_ifd(data, entries, endian):
             continue
         width = sub[256][2]
         height = sub[257][2]
-        if sub[259][2] == 1 and (width, height) in CROPS:
+        if sub[259][2] == 1:
             return sub, width, height
-    raise ValueError("no supported full-size CFA IFD")
+    raise ValueError("no full-size CFA IFD")
 
 
 def write_inline(file, entry, kind, value, endian):
@@ -143,6 +142,9 @@ def crop_file(path):
         raise ValueError("not a TIFF/DNG")
     entries = read_entries(data, u32(data, 4, endian), endian)
     raw, width, height = find_raw_ifd(data, entries, endian)
+    if (width, height) not in CROPS:
+        # 0.4.14 scope is L16:9 only; L4:3 DNG stays full-frame.
+        return
     x, y, crop_width, crop_height = CROPS[(width, height)]
     raw_offset = raw[TAG_STRIP_OFFSETS][2]
     raw_bytes = raw[TAG_STRIP_BYTE_COUNTS][2]

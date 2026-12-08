@@ -70,9 +70,6 @@ PHOTO_BINARIES = ('liba5_2x_native.so', 'liba5_2x_camera.so', 'liba5_2x_gui.so',
 PHOTO = {f'{BASE}/{name}': 0o644 for name in (*PHOTO_FILES, *PHOTO_BINARIES)}
 PHOTO[f'{BASE}/qmmf_recorder_ready'] = 0o755
 PHOTO[f'{BASE}/preview-detail.enabled'] = 0o644
-# 0.4.14 adds the post-write DNG 2x cropper.  Older archives keep the
-# historical PHOTO layout so already-installed 0.4.4/0.4.13 remain loadable.
-PHOTO_0414 = {**PHOTO, f'{BASE}/crop_dng_2x.py': 0o644}
 DEVTOOLS_LIB = f'{BASE}/devtools-ui/liba5_devtools_gui.so'
 DEVTOOLS_SETTING = f'{BASE}/devtools-ui/show-engineering-ui'
 DEVTOOLS = {DEVTOOLS_LIB: 0o644}
@@ -81,7 +78,7 @@ LAYOUTS = {'foundation': FOUNDATION, 'a5CLI': CLI_041, 'photo-enhance': PHOTO,
 ALL_LAYOUTS = {
     'foundation': {**FOUNDATION_LEGACY, **FOUNDATION},
     'a5CLI': {**CLI_LEGACY, **CLI_041},
-    'photo-enhance': {**PHOTO, **PHOTO_0414},
+    'photo-enhance': PHOTO,
     'devtools-ui': DEVTOOLS,
 }
 REQUIRES = {'foundation': {}, 'a5CLI': {'foundation': '>=0.5.1,<0.6.0'},
@@ -111,8 +108,6 @@ def layout_for(package, version):
             # Preserve historical 0.5.x CLI archives until a new capability
             # package explicitly introduces another layout.
             return CLI_LEGACY
-        if package == 'photo-enhance' and version >= (0, 4, 14):
-            return PHOTO_0414
         return LAYOUTS[package]
     if version < (0, 5, 0):
         return FOUNDATION_LEGACY
