@@ -1,3 +1,5 @@
+import { initI18n } from "./i18n.js";
+
 const $ = id => document.getElementById(id);
 const sessionMeta = document.querySelector('meta[name="a5-session"]');
 let session = sessionMeta?.content || "";
@@ -1683,6 +1685,7 @@ $("cloud-check").addEventListener("click", () => void checkCloud());
 // A normal-USB camera is a valid starting state for preparation, but package
 // status requires Root ADB. Do not turn that expected state into a red API
 // error banner; the preparation panel owns the next action.
+initI18n();
 await loadCapabilities();
 applyCapabilities();
 try {

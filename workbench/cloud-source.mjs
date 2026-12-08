@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   CLOUD_CATALOG_FALLBACK_URL,
   CLOUD_CATALOG_URL,
+  CLOUDFLARE_CATALOG_URL,
   catalogIsExpired,
   parseCloudCatalog,
   resolveCloudCatalog,
@@ -56,7 +57,7 @@ export function createCloudSource({
   profile,
   publicKeyPem,
   cacheDir,
-  catalogUrls = [CLOUD_CATALOG_URL, CLOUD_CATALOG_FALLBACK_URL],
+  catalogUrls = [CLOUD_CATALOG_URL, CLOUDFLARE_CATALOG_URL, CLOUD_CATALOG_FALLBACK_URL],
   fetchImpl = globalThis.fetch,
   importArchive,
   now = () => Date.now(),

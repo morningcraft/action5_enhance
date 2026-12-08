@@ -16,6 +16,8 @@ object CloudCatalog {
     const val SCHEMA = 1
     const val DEFAULT_URL =
         "https://github.com/morningcraft/action5_enhance/releases/latest/download/catalog.json"
+    const val DEFAULT_CLOUDFLARE_URL =
+        "https://download.morningcraft.cc/action_enhance/catalog/v1/catalog.json"
     const val DEFAULT_FALLBACK_URL =
         "https://raw.githubusercontent.com/morningcraft/action5_enhance/main/capability-catalog/v1/catalog.json"
 

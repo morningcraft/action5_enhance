@@ -9,6 +9,7 @@ import { createCloudSource } from "./cloud-source.mjs";
 const profile = "ac204-b4deabe-5.15.123-ab602";
 const primary = "https://github.com/morningcraft/action5_enhance/releases/latest/download/catalog.json";
 const fallback = "https://raw.githubusercontent.com/morningcraft/action5_enhance/main/capability-catalog/v1/catalog.json";
+const cloudflare = "https://download.morningcraft.cc/action_enhance/catalog/v1/catalog.json";
 const keyPair = generateKeyPairSync("ed25519");
 const publicKeyPem = keyPair.publicKey.export({ type: "spki", format: "pem" });
 
@@ -166,6 +167,19 @@ test("package SHA mismatch is rejected and next mirror can succeed", async () =>
   ]);
   const cloud = source({ fixture, cacheDir: null });
   const result = await cloud.importPackage("photo-enhance", { local: { "photo-enhance": "0.4.4" } });
+  assert.equal(result.ok, true);
+  assert.equal(result.source, "download.morningcraft.cc");
+});
+
+test("GitHub failure falls back to the Cloudflare catalog before raw GitHub", async () => {
+  const catalog = signedCatalog([]);
+  const fixture = new Map([
+    [primary, new Error("github unavailable")],
+    [cloudflare, { body: catalog.bytes }],
+    [cloudflare + ".sig", { body: catalog.signature }],
+  ]);
+  const cloud = source({ fixture, cacheDir: null });
+  const result = await cloud.check();
   assert.equal(result.ok, true);
   assert.equal(result.source, "download.morningcraft.cc");
 });

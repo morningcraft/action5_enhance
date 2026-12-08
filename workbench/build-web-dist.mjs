@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const source = resolve(process.env.A5_WEB_SOURCE ?? join(root, "workbench/web"));
 const output = resolve(process.argv[2] ?? process.env.A5_WEB_DIST ?? join(root, "dist/web-dist"));
 
-const required = ["index.html", "app.js", "style.css"];
+const required = ["index.html", "app.js", "i18n.js", "style.css"];
 
 async function walk(directory, prefix = "") {
   const entries = await readdir(directory, { withFileTypes: true });

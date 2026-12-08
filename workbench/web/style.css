@@ -1255,3 +1255,11 @@ body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }
 .cloud-row-main span { display: block; margin-top: 2px; font-size: .82rem; color: var(--muted, #667085); overflow-wrap: anywhere; }
 .cloud-row button { white-space: nowrap; }
 #cloud-status.error { color: var(--danger, #b42318); }
+
+.lang-toggle {
+  min-width: 2.6rem;
+  padding: 0.28rem 0.55rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}

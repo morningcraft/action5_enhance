@@ -76,7 +76,7 @@ class CloudSource(
     private val packageApi: PackageApi,
     private val transport: CloudTransport = HttpCloudTransport(),
     private val now: () -> Long = { System.currentTimeMillis() },
-    private val catalogUrls: List<String> = listOf(CloudCatalog.DEFAULT_URL, CloudCatalog.DEFAULT_FALLBACK_URL),
+    private val catalogUrls: List<String> = listOf(CloudCatalog.DEFAULT_URL, CloudCatalog.DEFAULT_CLOUDFLARE_URL, CloudCatalog.DEFAULT_FALLBACK_URL),
     private val cacheTtlMs: Long = 24 * 60 * 60 * 1000,
 ) : CloudApi {
     private data class Cached(

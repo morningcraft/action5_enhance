@@ -1,5 +1,11 @@
 # Action 5 工作台 · 0.4 技术预览
 
+## 多语言与在线目录兜底（2026-12-09）
+
+- 前端默认按系统语言选择中文或英文；顶栏 EN/ZH 按钮可手动切换并持久化到 localStorage。词典在 workbench/web/i18n.js；静态文案已全覆盖，动态诊断文案持续补。
+- 扩展在线目录顺序：GitHub Release → Cloudflare catalog → GitHub raw；三者都要求 catalog 与 .sig 同源且验签通过，全部失败才退回本地缓存并标记 stale。
+- 发布路径与双发准则见 [RELEASE_ARTIFACT_PATHS_AND_FALLBACK_2026-12-09.md](../release/RELEASE_ARTIFACT_PATHS_AND_FALLBACK_2026-12-09.md)。本轮不发布。
+
 ## 双平台发布与校验（CP6，2026-12-02；未公开发布）
 
 同一份 `dist/web-dist`（`contract_version=1`，当前 `web_dist_sha256=8f629c78…`）同时打进：

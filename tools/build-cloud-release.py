@@ -23,6 +23,8 @@ def main() -> int:
     parser.add_argument("--public-key", type=Path, default=ROOT / "workbench/capability-release-public.pem")
     parser.add_argument("--github-repo", default="morningcraft/action5_enhance")
     parser.add_argument("--mirror-base", default=None)
+    parser.add_argument("--cloudflare-base", default="https://download.morningcraft.cc/action_enhance",
+                        help="Cloudflare/R2 base for per-extension paths")
     parser.add_argument("--apk", type=Path, action="append", default=[])
     parser.add_argument("--dmg", type=Path, action="append", default=[])
     parser.add_argument("--expires-days", type=int, default=30)
@@ -43,6 +45,8 @@ def main() -> int:
     ]
     if args.mirror_base:
         command += ["--mirror-base", args.mirror_base]
+    if args.cloudflare_base:
+        command += ["--cloudflare-base", args.cloudflare_base]
     subprocess.run(command, check=True)
     for source in [*args.apk, *args.dmg]:
         source = source.resolve()

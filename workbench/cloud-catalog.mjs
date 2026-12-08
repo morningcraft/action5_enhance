@@ -5,6 +5,10 @@ export const CLOUD_CATALOG_URL =
   "https://github.com/morningcraft/action5_enhance/releases/latest/download/catalog.json";
 export const CLOUD_CATALOG_FALLBACK_URL =
   "https://raw.githubusercontent.com/morningcraft/action5_enhance/main/capability-catalog/v1/catalog.json";
+export const CLOUDFLARE_CATALOG_URL =
+  "https://download.morningcraft.cc/action_enhance/catalog/v1/catalog.json";
+export const CLOUDFLARE_BASE_URL =
+  "https://download.morningcraft.cc/action_enhance";
 export const CLOUD_CATALOG_ALLOWED_HOSTS = Object.freeze([
   "github.com",
   "objects.githubusercontent.com",

@@ -1,0 +1,326 @@
+// Workbench UI language: browser/system language by default, with a persisted
+// Chinese/English toggle.  This module translates both the static shell and
+// dynamically inserted Chinese text through a MutationObserver, so app.js
+// does not need a second rendering path.
+const STORAGE_KEY = "a5-workbench-lang";
+
+const EN = {
+  "工作台": "Workbench",
+  "跳到主要内容": "Skip to main content",
+  "工作台首页": "Workbench home",
+  "设备连接状态": "Device connection status",
+  "正在读取设备": "Reading device",
+  "当前准备状态": "Preparation status",
+  "正在读取设备准备状态…": "Reading device preparation status…",
+  "详情": "Details",
+  "导出诊断": "Export diagnostics",
+  "刷新状态": "Refresh status",
+  "正在处理能力包…": "Processing capability package…",
+  "请不要拔线或关机。": "Do not unplug or power off the camera.",
+  "序列号": "Serial number",
+  "本地工作台": "Local workbench",
+  "相机工作台": "Camera workbench",
+  "刷机、解锁、扩展包安装。先看当前状态，再做下一步。": "Flashing, unlocking and extension package installation. Check the current state first, then take the next step.",
+  "操作流程": "Workflow",
+  "连接相机": "Connect camera",
+  "普通 USB 或 9008": "Normal USB or 9008",
+  "备份并解锁": "Back up and unlock",
+  "保留数据": "Keep data",
+  "启动验收": "Boot verification",
+  "工作模式": "Work mode",
+  "设备状态": "Device status",
+  "扩展包": "Extensions",
+  "公开发布边界": "Public release boundary",
+  "技术预览": "Technical preview",
+  "面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。操作前请阅读支持范围和恢复说明。": "For prepared/Rooted Action 5 Pro only; supported models and firmware only. Read the support matrix and recovery notes before operating.",
+  "刷机与解锁": "Flash and unlock",
+  "设备准备": "Device preparation",
+  "默认保留 /data 与扩展配置。写入成功后还需要启动验收。": "Keeps /data and extension configuration by default. Boot verification is still required after a successful write.",
+  "刷新": "Refresh",
+  "写入后的操作步骤": "Steps after writing",
+  "写入完成后的操作": "What to do after flashing",
+  "备份并解锁相机": "Back up and unlock camera",
+  "重新检测启动状态": "Re-check boot status",
+  "只读：读取 GPT 并备份 ABL/devinfo，用于核对分区几何与当前镜像；不会写入任何分区。": "Read-only: reads GPT and backs up ABL/devinfo to verify partition geometry and current images; writes no partition.",
+  "读取并备份（只读）": "Read and back up (read-only)",
+  "验证 Root：通过 USB ADB 执行只读命令（id / cmdline / 服务状态），不会改动相机。": "Verify Root: runs read-only USB ADB commands (id / cmdline / service state); does not modify the camera.",
+  "验证 Root 状态": "Verify Root status",
+  "写入：先备份 ABL/devinfo，生成解锁 devinfo，并把候选工程 ABL 写入需要更新的槽；每次写入都回读校验，失败自动回滚。不会写 userdata。": "Write: backs up ABL/devinfo, generates unlock devinfo and writes the candidate engineering ABL to the required slot; every write is read back and verified, with automatic rollback on failure. userdata is not written.",
+  "写入解锁并重启（CP4）": "Write unlock and reboot (CP4)",
+  "诊断信息": "Diagnostics",
+  "路径、版本、SHA-256 与操作回执": "Paths, versions, SHA-256 and operation receipts",
+  "准备路线": "Preparation route",
+  "仅用于开发/恢复；普通用户保持默认即可。": "For development/recovery only; normal users should keep the default.",
+  "本次准备与启动证据": "Preparation and boot evidence",
+  "尚无写入回执。": "No write receipt yet.",
+  "在普通 USB 下重新绑定相机（可选）": "Re-bind camera in normal USB mode (optional)",
+  "复制诊断信息": "Copy diagnostics",
+  "更多操作": "More actions",
+  "恢复": "Recovery",
+  "恢复原厂或回滚本次准备": "Restore stock or roll back this preparation",
+  "支持与边界": "Support and boundaries",
+  "边界": "Boundaries",
+  "支持范围": "Support scope",
+  "已记录固件 profile。非官方工具，不承诺跨机型、跨固件或全部拍摄模式。": "Recorded firmware profiles only. Unofficial tool; no guarantee across models, firmware or all shooting modes.",
+  "恢复与数据安全": "Recovery and data safety",
+  "工程准备默认保留 userdata；诊断文件只在本机生成，不自动上传。异常时先保留回执，不要重复提交。": "Engineering preparation keeps userdata by default; diagnostics are generated locally and never uploaded automatically. Preserve receipts on errors and do not retry blindly.",
+  "操作原则": "Operating principles",
+  "先备份，再写入": "Back up before writing",
+  "确认目标是这台 Action 5 Pro。": "Confirm the target is this Action 5 Pro.",
+  "写入前自动备份，失败不会留下半写状态。": "Automatically backs up before writing; failures do not leave a half-written state.",
+  "写入后必须完成启动验收。": "Boot verification is mandatory after writing.",
+  "需要先完成解锁": "Unlock required first",
+  "这台相机还没有 Root ADB": "This camera does not have Root ADB yet",
+  "扩展包安装要求相机已经完成刷机、解锁并通过启动验收。先回到“刷机与解锁”。": "Extension installation requires a flashed, unlocked camera with a passed boot verification. Go back to Flash and unlock first.",
+  "去刷机与解锁": "Go to Flash and unlock",
+  "扩展包页 USB 连接提示": "Extension page USB connection hint",
+  "刷新后没有连接？": "No connection after refresh?",
+  "重新插拔 USB 数据线，并在相机 USB 菜单选择“仅充电”，再点“刷新状态”；不要据此判断系统未启动。": "Replug the USB cable, choose Charge only in the camera USB menu, then press Refresh status. Do not infer that the system failed to boot from this alone.",
+  "安装、卸载或回退后，相机会重启。页面会自动等待相机重新连接；通常需要 10–60 秒。若相机已进入系统但仍未连接，请拔掉 USB 线重新插入，并在相机 USB 菜单选择“仅充电”。不要重复点击操作。": "The camera reboots after install, uninstall or rollback. The page waits for it to reconnect, usually within 10–60 seconds. If it has booted but is still not connected, replug the USB cable and choose Charge only in the camera USB menu. Do not repeatedly click the operation.",
+  "安装与回退": "Install and rollback",
+  "选择要安装、更新或维护的能力包（本地与在线）。安装、卸载和回退都会先显示方案，再等待你确认。": "Choose capability packages to install, update or maintain (local and online). Install, uninstall and rollback show a plan and wait for confirmation.",
+  "选择要管理的内容": "Choose what to manage",
+  "在线能力包": "Online capability packages",
+  "版本目录": "Version catalog",
+  "GitHub 版本目录": "GitHub version catalog",
+  "0.5.1 技术预览": "0.5.1 Technical preview",
+  "检查更新": "Check for updates",
+  "尚未检查在线目录。": "Online catalog not checked yet.",
+  "能力包（离线 SDK）": "Capability packages (offline SDK)",
+  "仅显示本机导入、验证和运行时状态；不代表真实相机管线能力。": "Shows only local import, verification and runtime state; does not represent real camera pipeline capability.",
+  "安装列表中勾选的能力包": "Install the checked packages",
+  "安装所选项": "Install selected",
+  "卸载列表中勾选的已安装能力包": "Uninstall checked installed packages",
+  "卸载所选项": "Uninstall selected",
+  "回退到所选能力包上一次已安装版本；卸载后不能回退": "Roll back to the previous installed version of the selected package; rollback is unavailable after uninstall",
+  "回退到上次版本": "Roll back to previous version",
+  "一次生成卸载全部已安装扩展的方案": "Generate a plan to uninstall all installed extensions",
+  "清理全部扩展": "Remove all extensions",
+  "恢复中断操作": "Recover interrupted operation",
+  "这些按钮只作用于列表中勾选的能力包。回退是恢复到该包上一次安装的版本；只要历史上存在安装/卸载记录就可以尝试。没有历史时会给出明确提示，不是静默无反应。": "These buttons apply only to checked packages. Rollback restores the previous installed version and is available when install/uninstall history exists. A missing history produces a clear message, not silence.",
+  "本地文件": "Local files",
+  "导入可选能力": "Import optional capability",
+  "用于导入单独下载的扩展包（.tar.gz + .sig）。导入只是加入列表，勾选后再点“安装所选项”，不会立即安装。": "Import a separately downloaded extension (.tar.gz + .sig). Import only adds it to the list; check it and click Install selected to install.",
+  "能力包（.tar.gz）": "Capability package (.tar.gz)",
+  "签名（.sig）": "Signature (.sig)",
+  "验证并导入": "Verify and import",
+  "本机运行 · 不上传设备数据": "Runs locally · no device data upload",
+  "退出工作台": "Quit Workbench",
+  "确认操作": "Confirm operation",
+  "取消": "Cancel",
+  "确认": "Confirm",
+  "中文": "Chinese",
+  "English": "English",
+  "切换语言": "Switch language",
+  "设备准备工具不可用：": "Device preparation tool unavailable: ",
+  "在线目录不可用": "Online catalog unavailable",
+  "在线目录不可用：": "Online catalog unavailable: ",
+  "本地包仍可使用。": "Local packages remain available.",
+  "检查中…": "Checking…",
+  "正在从 GitHub 读取签名目录…": "Reading signed catalog from GitHub…",
+  "正在读取本地目录缓存…": "Reading local catalog cache…",
+  "在线目录": "Online catalog",
+  "来源 ": "Source ",
+  "在线版本": "Online version",
+  "本机 ": "Local ",
+  "下载中…": "Downloading…",
+  "下载并导入": "Download and import",
+  "已下载并导入 ": "Downloaded and imported ",
+  "；请在列表中勾选后安装。": "; check it in the list and install.",
+  "在线能力包导入失败：": "Online package import failed: ",
+  "本地已是最新": "Local is up to date",
+  "发现 ": "Found ",
+  "个更新": " updates",
+  "在线目录不可用：": "Online catalog unavailable: ",
+  "本地包仍可使用。": "Local packages remain available.",
+  "正在读取设备准备状态…": "Reading device preparation status…",
+  "等待相机连接": "Waiting for camera",
+  "已连接": "Connected",
+  "未连接": "Not connected",
+  "未检测": "Not detected",
+  "普通 USB": "Normal USB",
+  "多台设备": "Multiple devices",
+  "相机已 Root": "Camera Rooted",
+  "等待 USB 授权": "Waiting for USB permission",
+  "模拟设备": "Target test",
+  "操作失败": "Operation failed",
+  "相机连接中断": "Camera connection lost",
+  "等待相机重新连接": "Waiting for camera to reconnect",
+  "等待相机重新连接…": "Waiting for camera to reconnect…",
+  "正在刷新状态…": "Refreshing status…",
+  "状态已更新。": "Status updated.",
+  "Action 5 工作台": "Action 5 Workbench",
+  "DJI Action 5 Pro · 本地工作台": "DJI Action 5 Pro · Local workbench",
+  "Action 5 Pro · 本地工作台": "Action 5 Pro · Local workbench",
+  "Action 5 Pro / QCS8550 / 已记录固件 profile。非官方工具，不承诺跨机型、跨固件或全部拍摄模式。": "Action 5 Pro / QCS8550 / recorded firmware profiles. Unofficial tool; no guarantee across models, firmware or all shooting modes.",
+  "恢复类型": "Recovery type",
+  "回滚本次准备（推荐）": "Roll back this preparation (recommended)",
+  "用原始材料恢复": "Restore from original materials",
+  "原始材料清单路径": "Original material manifest path",
+  "恢复 userdata 备份": "Restore userdata backup",
+  "再次输入本机序列号才允许恢复 userdata": "Re-enter this camera serial to allow userdata restore",
+  "预览恢复内容（不会写入）": "Preview recovery contents (no write)",
+  "写入并恢复这 3 个分区": "Write and restore these 3 partitions",
+  "修复原厂启动": "Repair stock boot",
+  "忘记本机准备进度": "Forget local preparation progress",
+  "同时写入工程 userdata（高风险，会覆盖当前": "Also write engineering userdata (high risk; overwrites current",
+  "再次输入本机序列号才允许写入 userdata": "Re-enter this camera serial to allow userdata write",
+  "Native 能力包（离线 SDK）": "Native capability packages (offline SDK)",
+  "“回滚本次准备”只恢复本次准备前的 ABL/devinfo，不会清除相机设置或 /data；只有需要恢复原始分区时才用“原厂恢复”。如果恢复后仍看到 FactoryMode/调试菜单，需要在相机上执行恢复出厂设置。": "Roll back this preparation only restores the ABL/devinfo from before this preparation and does not clear camera settings or /data; use Restore original materials only when the original partitions are required. If FactoryMode/debug menus remain after recovery, perform a factory reset on the camera.",
+  "“预览恢复内容”只读取并列出将恢复的 ABL/devinfo 和校验值，不会写入；确认预览后才执行写入。此恢复不会清理 /data 中的调试设置，也不会自动恢复出厂。": "Preview recovery contents only reads and lists the ABL/devinfo and checksums to be restored; it writes nothing. Writing starts only after the preview is confirmed. This recovery does not clear debug settings in /data or perform a factory reset.",
+  "启动、依赖与安装恢复": "Startup, dependencies and install recovery",
+  "命令行与双屏诊断": "CLI and dual-display diagnostics",
+  "照片强化": "Photo enhancement",
+  "拍照 LUT、机内预览/直出、2x、1:1/2.39:1、JPEG+RAW": "Photo LUT, in-camera preview/output, 2x, 1:1/2.39:1, JPEG+RAW",
+  "工程界面能力包": "Engineering UI package",
+  "与二次下拉调试页（安装包）": "and secondary-dropdown debug pages (package)",
+  "工作台操作失败。": "Workbench operation failed.",
+  "未自动重试写入；请刷新页面并检查当前状态。": "The write was not retried automatically; refresh the page and check the current state.",
+  "响应不是有效的 JSON 回执。": "The response was not a valid JSON receipt.",
+  "设备连接": "Device connection",
+  "线接反？": "Cable reversed?",
+  "手机在充电 = 主从反了。拔掉重插，直到相机被充电、手机弹出 USB 权限。": "Phone charging = reversed roles. Replug until the camera is charging and the phone shows the USB permission prompt.",
+  "重新插拔数据线，相机 USB 菜单选“仅充电”，再点刷新。": "Replug the data cable, choose Charge only in the camera USB menu, then refresh.",
+  "当前平台版本暂不提供 9008/EDL 刷机；可以继续查看设备状态。": "This platform build does not yet provide 9008/EDL flashing; you can still view device status.",
+  "当前平台版本暂不提供 Root ADB；扩展包安装不可用。": "This platform build does not yet provide Root ADB; extension installation is unavailable.",
+  "等待相机连接：请用数据线连接已 Root 的相机，并在系统弹窗允许 USB 访问。": "Waiting for camera: connect the Rooted camera by USB and allow USB access in the system prompt.",
+  "相机连接已中断。请重新插拔 USB 线，并在相机 USB 菜单选择“仅充电”。": "Camera connection was lost. Replug the USB cable and choose Charge only in the camera USB menu.",
+  "工作台会话已刷新，请重新加载页面后再试。": "The Workbench session was refreshed; reload the page and try again.",
+  "操作失败，请查看诊断信息。": "Operation failed; check diagnostics.",
+  "连接已 Root 的相机并在系统弹窗允许 USB 访问。": "Connect a Rooted camera and allow USB access in the system prompt.",
+  "等待相机重新连接…": "Waiting for camera to reconnect…",
+  "恢复已写入，等待相机重新开机": "Recovery written; waiting for camera to reboot",
+  "恢复已写入，等待相机启动确认": "Recovery written; waiting for boot confirmation",
+  "可以安装扩展包": "Extensions can be installed",
+  "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。": "Device is Rooted; switch to Extensions to install capabilities. Flashing and recovery remain on this page.",
+  "相机已连接，可以开始备份并解锁": "Camera connected; ready to back up and unlock",
+  "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。": "Will back up current ABL and devinfo, then write unlock info and engineering boot. userdata is not written.",
+  "已检测到 9008。现在可以松开深刷线按钮；可点“读取并备份（只读）”，不会写入相机。": "9008 detected. You can release the deep-flash button; Read and back up (read-only) is available and writes nothing.",
+  "发现多台 USB 设备": "Multiple USB devices found",
+  "只保留要操作的相机，断开其他 USB 设备后点“刷新”。": "Keep only the target camera connected, disconnect other USB devices, then refresh.",
+  "普通 USB 已连接，等待进入 9008": "Normal USB connected; waiting for 9008",
+  "相机已连接（普通 USB）": "Camera connected (normal USB)",
+  "扩展包可直接使用；刷机或解锁请用深刷线进入 9008。": "Extensions are available directly; use the deep-flash cable to enter 9008 for flashing or unlocking.",
+  "当前版本只读取连接状态，不会写入相机。": "This version only reads connection state and never writes to the camera.",
+  "把相机用 USB 连接到这台设备。": "Connect the camera to this device by USB.",
+  "设备已连接，请查看当前状态": "Device connected; check the current state",
+  "已就绪": "Ready",
+  "未就绪": "Not ready",
+  "缺少材料": "Missing materials",
+  "校验未通过": "Verification failed",
+  "未选择": "Not selected",
+  "未说明": "Not specified",
+  "等待材料状态": "Waiting for material status",
+  "正在刷新设备状态…": "Refreshing device status…",
+  "正在读取扩展包状态": "Reading extension package status",
+  "请在手机弹窗允许 USB 访问。": "Allow USB access in the phone prompt.",
+  "已识别 Root ADB，正在读取相机上的能力包状态。请稍候，或点下方刷新。": "Root ADB detected; reading capability package state from the camera. Wait or refresh below.",
+  "等待设备": "Waiting for device",
+  "已安装": "Installed",
+  "可安装": "Installable",
+  "未导入": "Not imported",
+  "已加载": "Loaded",
+  "未加载": "Not loaded",
+  "已熔断": "Tripped",
+  "未熔断": "Not tripped",
+  "已关闭": "Disabled",
+  "已启用": "Enabled",
+};
+
+const REVERSE = Object.fromEntries(Object.entries(EN).map(([zh, en]) => [en, zh]));
+
+function preserveSpace(original, replacement) {
+  const start = original.match(/^s*/)?.[0] || "";
+  const end = original.match(/s*$/)?.[0] || "";
+  return start + replacement + end;
+}
+
+function translateDynamic(value) {
+  let match;
+  if ((match = value.match(/^已安装 (.+)$/))) return "Installed " + match[1];
+  if ((match = value.match(/^可安装 (.+)$/))) return "Installable " + match[1];
+  if ((match = value.match(/^来源 (.+)$/))) return "Source " + match[1];
+  if ((match = value.match(/^发现 (\d+) 个更新$/))) return "Found " + match[1] + " update(s)";
+  if ((match = value.match(/^在线版本（本机 (.+)）$/))) return "Online version (local " + match[1] + ")";
+  if ((match = value.match(/^已下载并导入 (.+?)；请在列表中勾选后安装。$/))) return "Downloaded and imported " + match[1] + "; check it in the list and install.";
+  if ((match = value.match(/^正在读取(.+)…$/))) return "Reading " + match[1] + "…";
+  return null;
+}
+
+function translateText(value, language) {
+  if (typeof value !== "string" || !value || /^\s*$/.test(value)) return value;
+  const trimmed = value.trim();
+  if (language === "zh") {
+    const zh = REVERSE[trimmed];
+    return zh ? preserveSpace(value, zh) : value;
+  }
+  const exact = EN[trimmed];
+  if (exact) return preserveSpace(value, exact);
+  const dynamic = translateDynamic(trimmed);
+  return dynamic ? preserveSpace(value, dynamic) : value;
+}
+
+const ATTRS = ["title", "aria-label", "placeholder", "alt"];
+
+function translateElement(root, language) {
+  if (!root) return;
+  if (root.nodeType === Node.TEXT_NODE) {
+    const next = translateText(root.nodeValue, language);
+    if (next !== root.nodeValue) root.nodeValue = next;
+    return;
+  }
+  if (root.nodeType !== Node.ELEMENT_NODE) return;
+  if (root.matches("script,style,pre,code")) return;
+  for (const attr of ATTRS) {
+    if (!root.hasAttribute(attr)) continue;
+    const current = root.getAttribute(attr);
+    const next = translateText(current, language);
+    if (next !== current) root.setAttribute(attr, next);
+  }
+  for (const child of root.childNodes) translateElement(child, language);
+}
+
+let language = "zh";
+let observer;
+let applying = false;
+
+function applyLanguage(next, persist = true) {
+  language = next === "en" ? "en" : "zh";
+  document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+  document.title = language === "zh" ? "Action 5 工作台" : "Action 5 Workbench";
+  if (persist) localStorage.setItem(STORAGE_KEY, language);
+  applying = true;
+  translateElement(document.body, language);
+  applying = false;
+  const toggle = document.getElementById("lang-toggle");
+  if (toggle) {
+    toggle.textContent = language === "zh" ? "EN" : "ZH";
+    toggle.setAttribute("aria-label", language === "zh" ? "Switch to English" : "切换到中文");
+    toggle.title = language === "zh" ? "Switch to English" : "切换到中文";
+  }
+}
+
+export function getLanguage() { return language; }
+export function setLanguage(next) { applyLanguage(next, true); }
+
+export function initI18n() {
+  if (observer) return language;
+  let saved = null;
+  try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* storage may be disabled */ }
+  const system = String(navigator.language || navigator.languages?.[0] || "").toLowerCase();
+  applyLanguage(saved || (system.startsWith("zh") ? "zh" : "en"), false);
+  observer = new MutationObserver((records) => {
+    if (applying || language === "zh") return;
+    for (const record of records) {
+      if (record.type === "characterData") translateElement(record.target, language);
+      for (const node of record.addedNodes) translateElement(node, language);
+    }
+  });
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  document.getElementById("lang-toggle")?.addEventListener("click", () => {
+    applyLanguage(language === "zh" ? "en" : "zh", true);
+  });
+  return language;
+}
+
+export function t(chinese) { return language === "en" ? translateText(chinese, "en") : chinese; }

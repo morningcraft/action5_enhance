@@ -41,7 +41,11 @@ def main() -> int:
     parser.add_argument("--expires-days", type=int, default=30)
     parser.add_argument("--github-repo", default=None, help="owner/repo for GitHub Release asset URLs")
     parser.add_argument("--release-tag", default=None, help="release tag, e.g. v0.5.0")
-    parser.add_argument("--mirror-base", default=None, help="optional R2 mirror base URL")
+    parser.add_argument("--mirror-base", default=None, help="legacy optional R2 mirror base URL")
+    parser.add_argument("--cloudflare-base", default="https://download.morningcraft.cc/action_enhance",
+                        help="Cloudflare/R2 base for per-extension versioned paths")
+    parser.add_argument("--github-extension-tag-template", default="ext-{id}-v{version}",
+                        help="independent GitHub release tag for each extension; set empty to disable")
     parser.add_argument("--include-default", action="store_true", help="include bundled default packages (not importable online)")
     args = parser.parse_args()
     if args.expires_days < 1 or args.expires_days > 365:
@@ -91,8 +95,14 @@ def main() -> int:
             shutil.copyfile(signature_file, package_dir / (source.name + ".sig"))
         if args.github_repo:
             urls = [f"https://github.com/{args.github_repo}/releases/download/{args.release_tag}/{source.name}"]
+            if args.github_extension_tag_template:
+                tag = args.github_extension_tag_template.format(id=package_id, version=manifest["version"])
+                urls.append(f"https://github.com/{args.github_repo}/releases/download/{tag}/{source.name}")
             if args.mirror_base:
                 urls.append(f"{args.mirror_base.rstrip('/')}/{source.name}")
+            if args.cloudflare_base:
+                base = args.cloudflare_base.rstrip('/')
+                urls.append(f"{base}/extensions/{package_id}/{manifest['version']}/{source.name}")
             if signature is None:
                 raise SystemExit(f"online package has no signature: {source.name}")
         else:
