@@ -138,7 +138,39 @@ def active(unit):
     return subprocess.run(['systemctl', 'is-active', '--quiet', unit], timeout=5).returncode == 0
 
 
+def software_display_wake():
+    """Fixed local-only wake used when the AOD gate sees a stale ON state.
+
+    The panel AOD control node can remain ON while both GUIs are already
+    showing liveview.  The Android host already performs this same write
+    before a package transaction; keep it local, root-only, and bounded.
+    """
+    for node in AOD_NODES:
+        try:
+            node.write_bytes(b'OFF\n')
+        except OSError:
+            pass
+    for backlight in Path('/sys/class/backlight').glob('*'):
+        try:
+            maximum = (backlight / 'max_brightness').read_text().strip()
+            if maximum.isdigit() and int(maximum) > 0:
+                (backlight / 'brightness').write_text(maximum + '\n')
+            (backlight / 'bl_power').write_text('0\n')
+        except OSError:
+            pass
+
+
 def prepare_idle_aod_exit(generation):
+    panels, states = panel_aod(), gui_aod(generation)
+    if panels == ('OFF', 'OFF') and not any(any(state) for state in states.values()):
+        return
+    if all(value is None for value in panels) and not states:
+        return
+    # The AOD sysfs node is not a reliable proxy for "screen off"; on the
+    # current firmware it stays ON while both liveview pages are attached.
+    # Try the same software wake the Android host uses, then re-check.
+    software_display_wake()
+    time.sleep(0.25)
     panels, states = panel_aod(), gui_aod(generation)
     if panels == ('OFF', 'OFF') and not any(any(state) for state in states.values()):
         return

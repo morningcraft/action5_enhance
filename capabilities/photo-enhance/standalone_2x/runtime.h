@@ -195,8 +195,9 @@ static inline int a5_job_read(A5Job *job) {
         if(format<=A5_PHOTO_LUT_L43||format>A5_PHOTO_LUT_L169)return -1;
         if(format==A5_PHOTO_LUT_L169) {
             /* Stock L 16:9 may be cropped without a LUT; a LUT job must also
-             * carry an id and still use this exact input format. */
+             * still match the live LUT format before its snapshot is used. */
             if(job->reserved&A5_JOB_ASPECT)return -1;
+            if(job->lut_id&&a5_photo_lut_format()!=format)return -1;
         } else if(job->zoom!=1||a5_job_crop(job)!=A5_PHOTO_FULL||!job->lut_id||
                   a5_photo_lut_format()!=format) return -1;
     }

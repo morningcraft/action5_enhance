@@ -6,7 +6,10 @@
 - 兼容：L 4:3 2x、LUT 1x/2x、1:1/2.39:1 路径保持原几何；L 16:9 LUT 全幅保持 8000×4512。
 - 验证（离线）：L169 样张 EXIF 为 8000×4512/Orientation 6/35mm 12mm/DigitalZoom 1；补丁后 4000×2256/Orientation 6/35mm 24mm/DigitalZoom 2。L43 样张补丁后 3648×2736/Orientation 1/35mm 24mm/DigitalZoom 2。新 host test `tests/test_photo_geometry.py` 通过；standalone 构建 `liba5_2x_native/camera/gui` 通过。
 - 真机（2026-12-08，实验机 A535E1B8，L16:9）：按钮 1x↔2x 双屏同步；横拍 2x 4000×2256/Orientation 1，竖拍 2x 4000×2256/Orientation 6，DigitalZoom=2、35mm=24；1x 8000×4512/Orientation 1/6、12mm；LUT 大师-兰 40% 元数据正常；runtime format=4/crop=4。证据 action5/notes/evidence/2026-12-08_photo_l169_2x_device/RESULT.md。
-- 未做：stock 2x（关闭 LUT）单独实拍、本轮 4:3 2x 重拍、DNG/JPEG+RAW。
+- 后续真机：stock L16:9 2x（关 LUT）4000×2256/Orientation 6/DigitalZoom 2、无 LUT 注释；L4:3 2x/1x 3648×2736 / 7296×5472；L16:9 2x+JPEG+RAW：JPG 4000×2256，DNG 全幅 8000×4512，内部预览 160×90/1280×720。
+- 取景缺陷：用户反馈切回 16:9 后按钮文字变而取景不变；根因 preview_hook 只接受 4:3 且没有主动 pump。已恢复 50ms source pump 并加 16:9 判据，0.4.8 日志 APPLY 1280×720→640×360/恢复全幅。
+- 审计修复：eligible 加 single_shot（连拍不进入 2x）；L169 job 的 LUT 格式一致性检查；1:1/2.39 菜单保持旧行为。
+- 宿主 AOD 门：面板 AOD_Status 可在 GUI liveview 时仍为 ON，device_services.prepare_idle_aod_exit 改为固定 software wake 后重检，避免误报；不是 A5 CLI。
 - 分支：`feat/photo-enhance-2x-169`。
 
 ## 0.5.1 — 2026-12-07

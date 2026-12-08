@@ -173,11 +173,15 @@ class NativeCameraStatus:
         # single-shot JPEG path; the native side picks the matching geometry
         # from the observed input size.  Extra crops (1:1/2.39:1) remain an
         # L 4:3-only feature and are deliberately not broadened here.
-        eligible=(a==0 and b==0 and c==0 and mode.value==5 and
+        # 2x is a stock single-shot L-path crop.  Keep burst out of the
+        # eligible gate: a second JPEG callback would collide with the
+        # unconsumed pending.job and force a disarm.  1:1/2.39 keep their
+        # historical menu availability from any normal photo format; the
+        # GUI switches the stock format to L4:3 before applying them.
+        eligible=(a==0 and b==0 and c==0 and mode.value==5 and single_shot and
                   fields in ([0,0,4],[1,0,4]) and jpeg_output)
         crop_supported = (photo and b==0 and c==0 and single_shot and
-                          jpeg_output and fields==[0,0,4] and
-                          bool(self.photo_features & PHOTO_CROP))
+                          jpeg_output and bool(self.photo_features & PHOTO_CROP))
         photo_lut_format=PHOTO_LUT_FORMATS.get(tuple(fields),0) if (photo and b==0 and c==0 and single_shot and jpeg_output) else 0
         lut_supported=bool(photo_lut_format) and bool(self.photo_features & PHOTO_LUT)
         current={'mode':mode.value,'picture_format':fields,'storage':storage.value,
