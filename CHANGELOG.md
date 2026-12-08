@@ -9,7 +9,7 @@
 - 后续真机：stock L16:9 2x（关 LUT）4000×2256/Orientation 6/DigitalZoom 2、无 LUT 注释；L4:3 2x/1x 3648×2736 / 7296×5472；L16:9 2x+JPEG+RAW：JPG 4000×2256，DNG 全幅 8000×4512，内部预览 160×90/1280×720。
 - 取景缺陷：用户反馈切回 16:9 后按钮文字变而取景不变；根因 preview_hook 只接受 4:3 且没有主动 pump。已恢复 50ms source pump 并加 16:9 判据，0.4.8 日志 APPLY 1280×720→640×360/恢复全幅。
 - 审计修复：L4:3/L16:9 均沿用原厂 L Burst（16:9 四档 20/20 于 0.4.10 实测）；L169 job 的 LUT 格式一致性检查；1:1/2.39 菜单保持旧行为。
-- 0.4.12：2x Burst+LUT 四档 20/20（LUT 48–60ms/帧）；1x Burst 仍不套 LUT（LUT+编码约 500ms > 最快帧间隔，实测 JOB_COLLISION/RETURN_FALLBACK）；LUT 线程 4→8，1x 8000×4512 的 early encode 约 946→510ms、RETURN_OK 约 926→497ms。
+- 0.4.12：2x Burst+LUT 四档 20/20（LUT 48–60ms/帧）；1x Burst 仍不套 LUT（LUT+编码约 500ms > 最快帧间隔，实测 JOB_COLLISION/RETURN_FALLBACK）；LUT 线程改 8。实际版本日志 1x 8000×4512 early encode 约 946→510ms、RETURN_OK 约 926→497ms，但随机帧 4/8 对照仅约 5% 差异，需同真实场景 A/B，不能写成所有拍照均线性加速。
 - 宿主 AOD 门：面板 AOD_Status 可在 GUI liveview 时仍为 ON，device_services.prepare_idle_aod_exit 改为固定 software wake 后重检，避免误报；不是 A5 CLI。
 - 分支：`feat/photo-enhance-2x-169`。
 
