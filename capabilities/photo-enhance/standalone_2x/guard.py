@@ -167,6 +167,11 @@ class NativeCameraStatus:
         # Both native formats produce the L JPEG path. Leave the parallel
         # DNG writer alone and keep JPEG+RAW limited to normal single shots.
         single_shot=d==0 and (burst_ms,burst_count)==(0,1)
+        # A 1x LUT frame is 8000x4512 and takes ~0.5 s end-to-end, longer than
+        # the fastest native L burst interval; only 2x (4000x2256) has enough
+        # headroom for the same-format LUT in every burst profile.
+        try: zoom_2x=(RUN/'zoom').read_text().strip()=='2'
+        except OSError: zoom_2x=False
         jpeg_output=storage.value==1 or (storage.value==2 and single_shot and
                                          bool(self.photo_features & PHOTO_JPEG_RAW))
         # 2x is a stock L-path crop.  L 4:3 and L 16:9 share the same
@@ -182,7 +187,7 @@ class NativeCameraStatus:
                   fields in ([0,0,4],[1,0,4]))
         crop_supported = (photo and b==0 and c==0 and single_shot and
                           jpeg_output and bool(self.photo_features & PHOTO_CROP))
-        photo_lut_format=PHOTO_LUT_FORMATS.get(tuple(fields),0) if (photo and b==0 and c==0 and single_shot and jpeg_output) else 0
+        photo_lut_format=PHOTO_LUT_FORMATS.get(tuple(fields),0) if (photo and b==0 and c==0 and jpeg_output and (single_shot or zoom_2x)) else 0
         lut_supported=bool(photo_lut_format) and bool(self.photo_features & PHOTO_LUT)
         current={'mode':mode.value,'picture_format':fields,'storage':storage.value,
                  'eligible':eligible,'burst':[burst_ms,burst_count],

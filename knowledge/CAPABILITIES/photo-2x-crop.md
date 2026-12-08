@@ -29,6 +29,7 @@
 ## 2. 前置与回退
 
 - 2x 使用 A5_FEATURE_ZOOM 和 L(4:3)/L(16:9) eligible 门；两画幅都沿用原厂 L Burst 档，单 pending job 设计保持；16:9 已于 2026-12-08 复测四档 20/20；不要求把 CROP 当作 2x 的开关；
+- 2x Burst+LUT 已通过四档（20/20，LUT 48–60ms/帧）；1x Burst 不套 LUT：1x LUT+编码约 500ms，长于最快原生帧间隔，实测会 JOB_COLLISION/RETURN_FALLBACK；1x 单拍 LUT 仍可用。
 - 取景由 preview_hook 的 50ms source pump 主动下发中央 2x viewport，覆盖 4:3 与 16:9；不依赖下一帧 commit 才更新，1x/2x 按钮切换即时生效；
 - 1:1/2.39:1 的源仍只允许 L(4:3)；入口菜单保留原有“从其他普通照片格式自动切到 L4:3 再应用”的行为，应用时固定 1x；
 - 当前拍照条件（单拍/格式/尺寸）匹配；不匹配时回退原厂全幅。

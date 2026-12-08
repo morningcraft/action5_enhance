@@ -115,7 +115,7 @@ def encode(args, library_loader=ctypes.CDLL):
                             ctypes.c_char_p,ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_int]
             apply.restype=ctypes.c_int
             path=asset['path']
-            rc=apply(os.fsencode(raw),os.fsencode(lut_raw),width,height,os.fsencode(path),args.strength,601,0,4)
+            rc=apply(os.fsencode(raw),os.fsencode(lut_raw),width,height,os.fsencode(path),args.strength,601,0,8)
             if rc:raise RuntimeError('LUT engine rc='+str(rc))
             raw=lut_raw
         except Exception as exception:
