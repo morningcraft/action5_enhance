@@ -111,6 +111,6 @@ EXIF UserComment(0x9286)及XMP描述记录实际说明；裁切尺寸与2x的数
 ## 6. 证据与限制
 
 - 同机已验：1x/2x/1:1/2.39:1 实拍、JPEG+RAW、全解码、EXIF/XMP、相册索引（E01/E02/E09）；其中 2x 的既有同机证据是 L4:3。
-- L16:9 2x 本轮完成离线几何/元数据验证；同机出片、竖拍方向与 4:3 回归待另行授权。
+- L16:9 2x 2026-12-08 同机实拍通过：横 4000×2256/Orientation 1、竖 4000×2256/Orientation 6、DigitalZoom=2、35mm=24；LUT 路径元数据正常。4:3 2x 本轮未重拍。
 - 本轮未重做 rc.27 主观色彩对照；不同固件/画幅/模式不外推。
 - 源码：[camera_hook.c](../../capabilities/photo-enhance/standalone_2x/camera_hook.c)、[jpeg_return.c](../../capabilities/photo-enhance/standalone_2x/jpeg_return.c)、[native_jpeg_probe.c](../../capabilities/photo-enhance/standalone_2x/native_jpeg_probe.c)、[photo_geometry.h](../../capabilities/photo-enhance/standalone_2x/photo_geometry.h)

@@ -36,7 +36,7 @@
 ## 3. 证据
 
 - 同机：完整画幅/RAW功能范围见E02；E09仅再次实拍 L 4:3 的1x/2x并核对双屏zoom，不能写成M6复验了全部画幅。2x的24mm等效EXIF是约定标签，不是实测视角标定。
-- L 16:9 2x：本轮先完成离线几何/EXIF 验证（8000×4512→4000×2256，Orientation 保留，DigitalZoomRatio=2、35mm=24）；同机出片与 4:3 回归待另行授权测试。
+- L 16:9 2x：2026-12-08 同机实拍通过（横 4000×2256/Orientation 1、竖 4000×2256/Orientation 6；DigitalZoomRatio=2、35mm=24；LUT 元数据正常）；证据 action5/notes/evidence/2026-12-08_photo_l169_2x_device/RESULT.md。本轮未重新实拍 L 4:3 2x 回归。
 - 未验：其他画幅/分辨率/连拍/RAW 单独裁切。
 - 历史判据强调“不能只凭返回码或输出尺寸证明 2x”，必须结合中央 ROI 代码与实际出片。
 

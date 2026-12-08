@@ -1,11 +1,12 @@
-## 2026-12-08 — photo-enhance：L 16:9 2x 裁切（离线）
+## 2026-12-08 — photo-enhance：L 16:9 2x 裁切（离线 + 真机）
 
 - 新增 L 16:9 L 档中央 2x：8000×4512 → 4000×2256，窗口 2000,1128；沿用 L 4:3 的逐像素中央裁切，不插值、不改 sensor mode。
 - 按钮/门控：guard 的 2x eligible 从仅 L 4:3 扩到 L 4:3 + L 16:9；1:1/2.39:1 仍只允许 L 4:3。GUI 复用原 4:3 的 1x/2x 内联按钮与触摸映射。
 - 元数据：EXIF PixelX/YDimension 改为 4000×2256；保留原厂 Orientation（竖拍 Orientation=6/8 不变）；DigitalZoomRatio=2；35mm 等效=24mm。DNG 仍全幅，DNG 预览修正允许 8000×4512 源。
 - 兼容：L 4:3 2x、LUT 1x/2x、1:1/2.39:1 路径保持原几何；L 16:9 LUT 全幅保持 8000×4512。
 - 验证（离线）：L169 样张 EXIF 为 8000×4512/Orientation 6/35mm 12mm/DigitalZoom 1；补丁后 4000×2256/Orientation 6/35mm 24mm/DigitalZoom 2。L43 样张补丁后 3648×2736/Orientation 1/35mm 24mm/DigitalZoom 2。新 host test `tests/test_photo_geometry.py` 通过；standalone 构建 `liba5_2x_native/camera/gui` 通过。
-- 未做：真机拍摄/取景/竖拍实拍、DNG 预览实拍、LUT+2x 实拍；待用户授权后上机。
+- 真机（2026-12-08，实验机 A535E1B8，L16:9）：按钮 1x↔2x 双屏同步；横拍 2x 4000×2256/Orientation 1，竖拍 2x 4000×2256/Orientation 6，DigitalZoom=2、35mm=24；1x 8000×4512/Orientation 1/6、12mm；LUT 大师-兰 40% 元数据正常；runtime format=4/crop=4。证据 action5/notes/evidence/2026-12-08_photo_l169_2x_device/RESULT.md。
+- 未做：stock 2x（关闭 LUT）单独实拍、本轮 4:3 2x 重拍、DNG/JPEG+RAW。
 - 分支：`feat/photo-enhance-2x-169`。
 
 ## 0.5.1 — 2026-12-07
