@@ -10,7 +10,7 @@
 - 校验：SHA256SUMS-0.5.2.txt
 
 GitHub：见 Release v0.5.2
-Cloudflare：https://download.morningcraft.cc/action_enhance/workbench/0.5.2/
+Cloudflare：https://download.morningcraft.cc/action_enhance/workbench/0.5.2/index.html
 
 ## 本版变化
 

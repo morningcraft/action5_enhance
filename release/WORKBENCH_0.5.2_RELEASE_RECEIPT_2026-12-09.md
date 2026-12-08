@@ -28,9 +28,9 @@
 
 ## Cloudflare
 
-- 版本路径：https://download.morningcraft.cc/action_enhance/workbench/0.5.2/
+- 索引页：https://download.morningcraft.cc/action_enhance/workbench/0.5.2/index.html
   - APK / DMG / SHA256SUMS / 发布说明
-- latest 别名：https://download.morningcraft.cc/action_enhance/workbench/latest/
+- latest 索引：https://download.morningcraft.cc/action_enhance/workbench/latest/index.html
 - catalog：https://download.morningcraft.cc/action_enhance/catalog/v1/catalog.json
 - catalog 签名：https://download.morningcraft.cc/action_enhance/catalog/v1/catalog.json.sig
 - 公网校验：APK/DMG/catalog/sig 均 200；APK/DMG SHA-256 与本地一致；catalog SHA 与本地一致。
