@@ -2,19 +2,19 @@
 
 > 证据等级：实现细节为源码复核；既有离线/同机结论按EVIDENCE标注，不表示本轮新设备测试。
 
-在扩展照片处理开启时，保留原厂 DNG 的全幅 CFA，同时让 JPEG 使用扩展后的像素/几何；只修正 DNG 内嵌预览的声明尺寸，不重写 RAW 像素。
+在扩展照片处理开启时，JPEG 按扩展后的像素/几何输出；0.4.14 起，JPEG+RAW 且 2x 开启时还会对原厂 DNG 的 16-bit CFA 做同窗口中央裁切（4:3/16:9），1x 保持全幅。
 
 ## 1. 路径
 
 ```
 拍照
- ├─ 原厂 DNG writer → 全幅 DNG（7296×5472 CFA）
+ ├─ 原厂 DNG writer → 1x 全幅 / 2x 中央裁切 DNG CFA
  └─ 扩展 JPEG 返回路径 → 处理后的 JPEG（LUT/2x/裁切）
 原厂 muxer → 相册
 ```
 
 - JPEG 按当前设置处理（LUT、2x、1:1、2.39:1）。
-- DNG 保持原厂全幅，不跟随 JPEG 裁切；RAW 像素不被扩展修改。
+- 2x 时 DNG 跟随 JPEG 做同窗口 CFA 裁切（L 4:3：7296×5472→3648×2736；L 16:9：8000×4512→4000×2256）；1x 仍保持原厂全幅。
 - JPEG_RAW feature开放对应能力并约束预览修正；用户仍须在机身选择JPEG+RAW，不是位一开就把每张JPEG强制变成DNG。
 
 ## 2. DNG 预览修正
@@ -24,7 +24,7 @@
 - 在原厂保存调用上下文，按本次DNG路径配对读取THM/SCR预览JPEG的SOF前缀；
 - 仅修正TIFF根预览与screen预览IFD的四个宽高值，不改偏移；
 - writer ABI 不匹配或读取失败时跳过修正，保留原厂 DNG；
-- 不打开/重写 RAW 数据，不改变 CFA/曝光元数据。
+- 预览修正本身不打开/重写 RAW 数据；0.4.14 另由 crop_dng_2x.py 在 writer 落盘后对 2x CFA 做原子裁切，并更新尺寸/裁剪标签。
 
 <!-- REVIEWED-BY-CODEX: 2026-11-20 -->
 
@@ -36,8 +36,9 @@ ABI/配对sidecar/布局条件不成立就跳过修正并保留原writer返回�
 
 ## 3. 证据与限制
 
-- 同机：JPEG+RAW、DNG全幅/预览及相册回看见E02；E09仅复核普通1x/2x JPEG，不声称再次做了RAW验收。
-- 未验：其他 RAW 格式/压缩、长时间连拍、其他固件。
+- 0.4.14 的 DNG 2x CFA 裁切：离线样本与相机端脚本已通过；仍需一次真机 JPEG+RAW 2x 拍摄核对 CFA/EXIF/预览。
+- 同机：JPEG+RAW 1x DNG 全幅/预览及相册回看见E02；E09仅复核普通1x/2x JPEG，不声称DNG 2x已真机验收。
+- 未验：其他 RAW 格式/压缩、长时间连拍、其他固件；DNG 内嵌 JPEG 预览仍沿用原厂预览，不随 CFA 重新裁切。
 - DNG 预览修正依赖原厂 writer ABI；升级固件必须重新验证。
 
 源码：[dng_preview_metadata.c](../../capabilities/photo-enhance/standalone_2x/dng_preview_metadata.c) · [metadata_hook.c](../../capabilities/photo-enhance/standalone_2x/metadata_hook.c) · [photo_features.h](../../capabilities/photo-enhance/standalone_2x/photo_features.h)

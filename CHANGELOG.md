@@ -1,3 +1,12 @@
+## 2026-12-09 — photo-enhance 0.4.14：DNG 2x 裁切
+
+- 新增 JPEG+RAW 2x 的 DNG CFA 中央裁切：L 4:3 7296×5472→3648×2736，L 16:9 8000×4512→4000×2256；窗口与 JPEG 一致（1824,1368 / 2000,1128）。
+- DNG 更新 ImageWidth/ImageLength、ActiveArea、DefaultCropOrigin/Size、StripByteCounts/RowsPerStrip，CFA 相位保持；Exif DigitalZoomRatio=2、35mm=24mm。
+- 实现为 stock DNG writer 返回后的原子后处理：复制到同目录临时文件 → 裁 CFA/改 TIFF 标签 → fsync → rename；失败保留原 DNG。
+- 1x 与 1:1/2.39:1 不裁 DNG；1:1/2.39:1 仍只处理 JPEG/取景。
+- 包布局新增 PHOTO_0414，保持 0.4.4/0.4.13 旧包可安装/回退；tools/build.py 同步新布局。
+- 验证：离线样本裁切后 CFA 行字节比对通过；相机端 Python 脚本在 SD 样本上通过；C hook 编译通过。真机 JPEG+RAW 2x 拍摄回执待补。
+
 ## 2026-12-08 — photo-enhance：L 16:9 2x 裁切（离线 + 真机）
 
 - 新增 L 16:9 L 档中央 2x：8000×4512 → 4000×2256，窗口 2000,1128；沿用 L 4:3 的逐像素中央裁切，不插值、不改 sensor mode。

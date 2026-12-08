@@ -46,6 +46,7 @@ capabilities/photo-enhance/photo_lut/photo_lut.h,action_reverse/action5/photo_lu
 capabilities/photo-enhance/standalone_2x/build.sh,action_reverse/action5/standalone_2x/build.sh,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/camera_hook.c,action_reverse/action5/standalone_2x/camera_hook.c,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/catalog_scan_service.py,action_reverse/action5/standalone_2x/catalog_scan_service.py,GPL-3.0-or-later,local-review
+capabilities/photo-enhance/standalone_2x/crop_dng_2x.py,action_reverse/action5/standalone_2x/crop_dng_2x.py,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/dng_preview_metadata.c,action_reverse/action5/standalone_2x/dng_preview_metadata.c,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/dng_preview_metadata.h,action_reverse/action5/standalone_2x/dng_preview_metadata.h,GPL-3.0-or-later,local-review
 capabilities/photo-enhance/standalone_2x/encode_frame.py,action_reverse/action5/standalone_2x/encode_frame.py,GPL-3.0-or-later,local-review

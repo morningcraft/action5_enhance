@@ -9,12 +9,14 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <spawn.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
@@ -24,6 +26,7 @@
 #include "photo_geometry.h"
 #include "dng_preview_metadata.h"
 #include "photo_lut_metadata.h"
+#include "runtime.h"
 
 #define META_FLAG "/run/a5-2x/metadata-enabled"
 #define META_LOG  "/run/a5-2x/metadata.log"
@@ -261,6 +264,25 @@ static int dng_read_previews(const char *name, DngPreviews *out) {
     return out->thumb_size && out->screen_size;
 }
 
+static void crop_dng_2x(const char *name) {
+    if (!name || !a5_photo_feature(A5_FEATURE_JPEG_RAW) ||
+        !a5_photo_feature(A5_FEATURE_ZOOM) || a5_zoom() != 2 ||
+        a5_photo_aspect() != A5_PHOTO_FULL) return;
+    pid_t pid;
+    char *argv[] = {"/usr/bin/python3", A5_HOME "/crop_dng_2x.py", (char *)name, NULL};
+    char *envp[] = {"PATH=/usr/bin:/bin", "HOME=/tmp", "LD_LIBRARY_PATH=/usr/lib:/lib", NULL};
+    if (posix_spawn(&pid, argv[0], NULL, NULL, argv, envp)) {
+        logline("DNG_CROP_2X spawn_failed path=%s", name);
+        return;
+    }
+    int status = -1;
+    if (waitpid(pid, &status, 0) < 0) {
+        logline("DNG_CROP_2X wait_failed path=%s", name);
+        return;
+    }
+    logline("DNG_CROP_2X result=%d path=%s", status, name);
+}
+
 int cam_write_dng_file(void *writer, const char *name, uint32_t flags, void *capture, void *metadata) {
     pthread_once(&dng_save_init_once, bind_dng_save);
     if (!dng_save_real || dng_save_real == cam_write_dng_file) return -1;
@@ -270,6 +292,7 @@ int cam_write_dng_file(void *writer, const char *name, uint32_t flags, void *cap
         dng_read_previews(name, &previews) ? &previews : NULL;
     int rc = dng_save_real(writer, name, flags, capture, metadata);
     dng_previews = previous;
+    if (rc == 0) crop_dng_2x(name);
     return rc;
 }
 

@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'foundation/host'))
-from packages import BASE, CLI, DEVTOOLS, DEVTOOLS_LIB, FOUNDATION, PHOTO, PHOTO_FILES, PHOTO_BINARIES, PROFILE, build_archive, json_bytes
+from packages import BASE, CLI, DEVTOOLS, DEVTOOLS_LIB, FOUNDATION, PHOTO, PHOTO_FILES, PHOTO_BINARIES, PROFILE, build_archive, json_bytes, layout_for
 from file_transaction import File
 
 RUNTIME = ROOT / 'foundation/runtime'
@@ -84,7 +84,10 @@ def main():
                         for key, value in PHOTO_FILES.items()}
         photo_inputs.update({f'{BASE}/{key}': (output / key).read_bytes() for key in PHOTO_BINARIES})
         photo_inputs[f'{BASE}/preview-detail.enabled'] = b'a5-preview-detail-v1\n'
-        photo = payload(PHOTO, photo_inputs)
+        photo_layout = layout_for('photo-enhance', VERSIONS['photo-enhance'])
+        if f'{BASE}/crop_dng_2x.py' in photo_layout:
+            photo_inputs[f'{BASE}/crop_dng_2x.py'] = (PHOTO_SOURCE / 'standalone_2x/crop_dng_2x.py').read_bytes()
+        photo = payload(photo_layout, photo_inputs)
         developer_library = output / 'liba5_devtools_gui.so'
         subprocess.run([args.zig, 'cc', '-target', 'aarch64-linux-gnu', '-shared', '-fPIC',
                         '-O2', '-g0', '-Wl,--strip-debug', '-mbranch-protection=standard',
