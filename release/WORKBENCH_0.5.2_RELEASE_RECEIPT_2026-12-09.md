@@ -48,9 +48,9 @@
 
 ## Android 实机安装说明
 
-- 已尝试在测试手机安装正式签名 0.5.2 APK；系统返回 INSTALL_FAILED_USER_RESTRICTED（需要手机端允许安装）。
-- 0.5.2 APK 已通过 apksigner 校验与 verify-release；未完成最终安装不改变发布产物。
-- 发布前 0.5.1 测试包已卸载；测试手机当前未安装 Workbench。
+- 已在用户手动确认后成功安装正式签名 0.5.2 APK；versionName=0.5.2、versionCode=202612091。
+- 安装后实机启动正常；系统中文默认，顶栏 EN 可切英文（截图 evidence/android-0.5.2-installed-en.png）。
+- 首次 incremental install 报 V4 证书块错误，Streamed Install 自动回退并成功；不影响发布 APK 的 v3.2 签名校验。
 
 ## 已知边界
 
