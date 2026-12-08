@@ -173,14 +173,13 @@ class NativeCameraStatus:
         # single-shot JPEG path; the native side picks the matching geometry
         # from the observed input size.  Extra crops (1:1/2.39:1) remain an
         # L 4:3-only feature and are deliberately not broadened here.
-        # 4:3 burst 2x is already device-validated (2026-10-30, four native
-        # burst profiles) and must remain eligible.  L16:9 2x is new and is
-        # deliberately restricted to single-shot until its burst collision
-        # behavior is validated.  1:1/2.39 keep their historical menu
+        # 2x follows the native L burst profiles on both L4:3 and L16:9.
+        # The existing single-pending design is retained; the 4:3 four-profile
+        # matrix (20/20) is the reference.  1:1/2.39 keep their historical menu
         # availability from any normal photo format; the GUI switches the
         # stock format to L4:3 before applying them.
         eligible=(a==0 and b==0 and c==0 and mode.value==5 and jpeg_output and
-                  (fields==[0,0,4] or (fields==[1,0,4] and single_shot)))
+                  fields in ([0,0,4],[1,0,4]))
         crop_supported = (photo and b==0 and c==0 and single_shot and
                           jpeg_output and bool(self.photo_features & PHOTO_CROP))
         photo_lut_format=PHOTO_LUT_FORMATS.get(tuple(fields),0) if (photo and b==0 and c==0 and single_shot and jpeg_output) else 0

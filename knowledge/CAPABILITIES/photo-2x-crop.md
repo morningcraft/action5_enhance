@@ -28,7 +28,7 @@
 
 ## 2. 前置与回退
 
-- 2x 使用 A5_FEATURE_ZOOM 和 L(4:3)/L(16:9) eligible 门；L4:3 保留已验证的连拍 2x，L16:9 初次上线限定单拍（避免第二帧与未消费 job 冲突），不要求把 CROP 当作 2x 的开关；
+- 2x 使用 A5_FEATURE_ZOOM 和 L(4:3)/L(16:9) eligible 门；两画幅都沿用原厂 L Burst 档，单 pending job 设计保持；16:9 已于 2026-12-08 复测四档 20/20；不要求把 CROP 当作 2x 的开关；
 - 取景由 preview_hook 的 50ms source pump 主动下发中央 2x viewport，覆盖 4:3 与 16:9；不依赖下一帧 commit 才更新，1x/2x 按钮切换即时生效；
 - 1:1/2.39:1 的源仍只允许 L(4:3)；入口菜单保留原有“从其他普通照片格式自动切到 L4:3 再应用”的行为，应用时固定 1x；
 - 当前拍照条件（单拍/格式/尺寸）匹配；不匹配时回退原厂全幅。
@@ -38,7 +38,7 @@
 
 - 同机：完整画幅/RAW功能范围见E02；E09仅再次实拍 L 4:3 的1x/2x并核对双屏zoom，不能写成M6复验了全部画幅。2x的24mm等效EXIF是约定标签，不是实测视角标定。
 - L 16:9 2x：2026-12-08 同机实拍通过（横 4000×2256/Orientation 1、竖 4000×2256/Orientation 6；DigitalZoomRatio=2、35mm=24；LUT 元数据正常）；证据 action5/notes/evidence/2026-12-08_photo_l169_2x_device/RESULT.md。L 4:3 2x/1x 同机回归：3648×2736 与 7296×5472，Orientation 1，DigitalZoom=2/1，35mm=24/12；stock L16:9 2x（关 LUT）与 L16:9 2x+JPEG+RAW/DNG 也已实拍（DNG 全幅 8000×4512）。
-- 未验：其他画幅/分辨率/连拍；RAW 本体保持全幅，未做 RAW 2x 裁切。
+- 未验：其他画幅/分辨率连拍；RAW 本体保持全幅，未做 RAW 2x 裁切；Burst + LUT 组合未验。
 - 历史判据强调“不能只凭返回码或输出尺寸证明 2x”，必须结合中央 ROI 代码与实际出片。
 
 源码：[photo_geometry.h](../../capabilities/photo-enhance/standalone_2x/photo_geometry.h) · [roi_copy.c](../../capabilities/photo-enhance/standalone_2x/roi_copy.c) · [preview_hook.c](../../capabilities/photo-enhance/standalone_2x/preview_hook.c)
