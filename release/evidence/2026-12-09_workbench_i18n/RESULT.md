@@ -35,3 +35,24 @@
 - 已由独立子 Agent 审核：1 严重（模拟设备→Target test）、7 中、13 低。
 - 已修：S1、M1、M2、M3、M4 主要状态键、M5 确认文本（含 window.confirm 包装）、M6 目录动态句、M7 busy 句、L9 aria、L13 preserveSpace/全角括号。
 - 未完全覆盖：部分后端错误长句、prepare 引导长句、原生 confirm 之外的动态文本；英文可用性应按“主 UI 可用，诊断长句持续补”表述。
+
+## Cloudflare mirror and real fallback test (same day, after first pass)
+
+- Mirrored the existing signed 0.5.1 catalog (not a new release) to:
+  - action_enhance/catalog/v1/catalog.json
+  - action_enhance/catalog/v1/catalog.json.sig
+- Public verification:
+  - JSON HTTP 200, 1253 bytes, SHA-256 386b38b384cf311a45e53fcec594ca4428fb77da743a5258a5027555067926a0 (matches local)
+  - signature HTTP 200, 64 bytes (matches local)
+- Android real fallback test:
+  - started a local CONNECT proxy that returns 502 for github.com/githubusercontent.com but tunnels download.morningcraft.cc;
+  - set Android global proxy to 127.0.0.1:18888 via adb reverse, cleared cloud cache, called /api/cloud/check;
+  - response: source="download.morningcraft.cc", stale=false, expired=false, packages resolved (devtools-ui 0.4.0, photo-enhance 0.4.4);
+  - proxy removed and global http_proxy restored to :0 after test.
+- This proves the GitHub-failure → Cloudflare catalog success path on Android. It does not prove Cloudflare package download because the signed catalog URLs still point to GitHub; package mirroring will be part of the next release.
+
+## Final macOS UI pass
+
+- Rebuilt/copied final web-dist and backend files into the macOS app; toggled EN.
+- Visible English: header, workflow, notice, device preparation, USB status, data protection, boot verification; no obvious remaining Chinese in the tested view.
+- The native macOS window title still includes "macOS 应用版" because it is an app-shell label; see follow-up fix in AppDelegate.

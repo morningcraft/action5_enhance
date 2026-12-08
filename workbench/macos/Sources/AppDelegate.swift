@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             .appendingPathComponent("Action5 Workbench", isDirectory: true)
         let shortVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         self.version = shortVersion ?? "2026-12-01"
-        self.label = "\(self.version) macOS 应用版"
+        self.label = "\(self.version) macOS"
         super.init()
     }
 
