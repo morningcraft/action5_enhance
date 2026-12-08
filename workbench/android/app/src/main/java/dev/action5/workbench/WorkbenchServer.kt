@@ -95,6 +95,7 @@ class WorkbenchServer(
 
     private var indexHtml: String = ""
     private var appJs: ByteArray = ByteArray(0)
+    private var i18nJs: ByteArray = ByteArray(0)
     private var styleCss: ByteArray = ByteArray(0)
     private var webDistSha256: String? = null
 
@@ -149,6 +150,7 @@ class WorkbenchServer(
         }
         indexHtml = withSession.replace(LABEL_PLACEHOLDER, WorkbenchBuild.LABEL)
         appJs = assets.read("web/app.js")
+        i18nJs = assets.read("web/i18n.js")
         styleCss = assets.read("web/style.css")
         webDistSha256 = readAssetTextOrNull("web/manifest.json")?.let { manifest ->
             JsonParser.parse(manifest)
@@ -221,6 +223,7 @@ class WorkbenchServer(
             when (request.path) {
                 "/", "/index.html" -> return HttpReply(200, HTML_TYPE, indexHtml.toByteArray(StandardCharsets.UTF_8))
                 "/app.js" -> return HttpReply(200, JAVASCRIPT_TYPE, appJs)
+                "/i18n.js" -> return HttpReply(200, JAVASCRIPT_TYPE, i18nJs)
                 "/style.css" -> return HttpReply(200, CSS_TYPE, styleCss)
                 "/favicon.ico" -> return HttpReply(204, TEXT_TYPE, ByteArray(0))
             }

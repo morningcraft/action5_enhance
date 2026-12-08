@@ -138,6 +138,7 @@ await bootstrapBundledOptional();
 const assets = new Map(await Promise.all([
   ["/", "index.html", "text/html"],
   ["/app.js", "app.js", "text/javascript"],
+  ["/i18n.js", "i18n.js", "text/javascript"],
   ["/style.css", "style.css", "text/css"],
 ].map(async ([route, file, type]) => {
   let data = await readFile(join(webRoot, file), "utf8");

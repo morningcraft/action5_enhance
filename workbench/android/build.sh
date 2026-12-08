@@ -99,7 +99,7 @@ fi
 ASSET_WEB="$SCRIPT_DIR/app/src/main/assets/web"
 rm -rf "$ASSET_WEB"
 mkdir -p "$ASSET_WEB"
-for name in index.html app.js style.css; do
+for name in index.html app.js i18n.js style.css; do
   [[ -f "$WEB_SOURCE/$name" ]] || fail "共享前端缺少 ${name}：${WEB_SOURCE}"
   cp "$WEB_SOURCE/$name" "$ASSET_WEB/$name"
 done
@@ -108,7 +108,7 @@ if [[ -f "$WEB_SOURCE/manifest.json" ]]; then
 fi
 echo "web 前端来源    : $WEB_ORIGIN"
 if command -v shasum >/dev/null 2>&1; then
-  shasum -a 256 "$ASSET_WEB/index.html" "$ASSET_WEB/app.js" "$ASSET_WEB/style.css" | sed 's/^/  asset sha256  /'
+  shasum -a 256 "$ASSET_WEB/index.html" "$ASSET_WEB/app.js" "$ASSET_WEB/i18n.js" "$ASSET_WEB/style.css" | sed 's/^/  asset sha256  /'
 fi
 
 # 1b. Copy the Qualcomm-signed Firehose programmer into APK assets for the

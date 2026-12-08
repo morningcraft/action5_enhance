@@ -8,6 +8,7 @@ const EN = {
   "工作台": "Workbench",
   "跳到主要内容": "Skip to main content",
   "工作台首页": "Workbench home",
+  "Action 5 工作台首页": "Action 5 Workbench home",
   "设备连接状态": "Device connection status",
   "正在读取设备": "Reading device",
   "当前准备状态": "Preparation status",
@@ -32,7 +33,7 @@ const EN = {
   "扩展包": "Extensions",
   "公开发布边界": "Public release boundary",
   "技术预览": "Technical preview",
-  "面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。操作前请阅读支持范围和恢复说明。": "For prepared/Rooted Action 5 Pro only; supported models and firmware only. Read the support matrix and recovery notes before operating.",
+  "面向已准备/已 Root 的 Action 5 Pro；只支持已记录机型与固件。操作前请阅读支持范围和恢复说明。": "For prepared/Rooted Action 5 Pro only; only recorded models and firmware are supported. Read the support scope and recovery/data-safety notes before operating.",
   "刷机与解锁": "Flash and unlock",
   "设备准备": "Device preparation",
   "默认保留 /data 与扩展配置。写入成功后还需要启动验收。": "Keeps /data and extension configuration by default. Boot verification is still required after a successful write.",
@@ -63,7 +64,7 @@ const EN = {
   "支持范围": "Support scope",
   "已记录固件 profile。非官方工具，不承诺跨机型、跨固件或全部拍摄模式。": "Recorded firmware profiles only. Unofficial tool; no guarantee across models, firmware or all shooting modes.",
   "恢复与数据安全": "Recovery and data safety",
-  "工程准备默认保留 userdata；诊断文件只在本机生成，不自动上传。异常时先保留回执，不要重复提交。": "Engineering preparation keeps userdata by default; diagnostics are generated locally and never uploaded automatically. Preserve receipts on errors and do not retry blindly.",
+  "工程准备默认保留 userdata；诊断文件只在本机生成，不自动上传。异常时先保留回执，不要重复提交。": "Engineering preparation keeps userdata by default; diagnostics are generated locally and never uploaded automatically. Preserve receipts on errors and do not resubmit the same operation repeatedly.",
   "操作原则": "Operating principles",
   "先备份，再写入": "Back up before writing",
   "确认目标是这台 Action 5 Pro。": "Confirm the target is this Action 5 Pro.",
@@ -117,7 +118,8 @@ const EN = {
   "在线目录不可用：": "Online catalog unavailable: ",
   "本地包仍可使用。": "Local packages remain available.",
   "检查中…": "Checking…",
-  "正在从 GitHub 读取签名目录…": "Reading signed catalog from GitHub…",
+  "正在从 GitHub 读取签名目录…": "Reading signed catalog…",
+  "正在读取签名目录…": "Reading signed catalog…",
   "正在读取本地目录缓存…": "Reading local catalog cache…",
   "在线目录": "Online catalog",
   "来源 ": "Source ",
@@ -126,7 +128,7 @@ const EN = {
   "下载中…": "Downloading…",
   "下载并导入": "Download and import",
   "已下载并导入 ": "Downloaded and imported ",
-  "；请在列表中勾选后安装。": "; check it in the list and install.",
+  "；请在列表中勾选后安装。": "; tick it in the list, then install.",
   "在线能力包导入失败：": "Online package import failed: ",
   "本地已是最新": "Local is up to date",
   "发现 ": "Found ",
@@ -142,7 +144,7 @@ const EN = {
   "多台设备": "Multiple devices",
   "相机已 Root": "Camera Rooted",
   "等待 USB 授权": "Waiting for USB permission",
-  "模拟设备": "Target test",
+  "模拟设备": "Simulated device",
   "操作失败": "Operation failed",
   "相机连接中断": "Camera connection lost",
   "等待相机重新连接": "Waiting for camera to reconnect",
@@ -161,7 +163,7 @@ const EN = {
   "再次输入本机序列号才允许恢复 userdata": "Re-enter this camera serial to allow userdata restore",
   "预览恢复内容（不会写入）": "Preview recovery contents (no write)",
   "写入并恢复这 3 个分区": "Write and restore these 3 partitions",
-  "修复原厂启动": "Repair stock boot",
+  "修复原厂启动": "Repair factory boot services",
   "忘记本机准备进度": "Forget local preparation progress",
   "同时写入工程 userdata（高风险，会覆盖当前": "Also write engineering userdata (high risk; overwrites current",
   "再次输入本机序列号才允许写入 userdata": "Re-enter this camera serial to allow userdata write",
@@ -194,14 +196,14 @@ const EN = {
   "可以安装扩展包": "Extensions can be installed",
   "设备已 Root；切换到“扩展包”选择要安装的能力。刷机和恢复操作仍在当前页。": "Device is Rooted; switch to Extensions to install capabilities. Flashing and recovery remain on this page.",
   "相机已连接，可以开始备份并解锁": "Camera connected; ready to back up and unlock",
-  "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。": "Will back up current ABL and devinfo, then write unlock info and engineering boot. userdata is not written.",
+  "将先备份当前 ABL 与 devinfo，再写入解锁信息和工程引导。不会写 userdata。": "Will back up current ABL and devinfo, then write unlock info and the engineering bootloader (ABL). userdata is not written.",
   "已检测到 9008。现在可以松开深刷线按钮；可点“读取并备份（只读）”，不会写入相机。": "9008 detected. You can release the deep-flash button; Read and back up (read-only) is available and writes nothing.",
   "发现多台 USB 设备": "Multiple USB devices found",
   "只保留要操作的相机，断开其他 USB 设备后点“刷新”。": "Keep only the target camera connected, disconnect other USB devices, then refresh.",
   "普通 USB 已连接，等待进入 9008": "Normal USB connected; waiting for 9008",
   "相机已连接（普通 USB）": "Camera connected (normal USB)",
   "扩展包可直接使用；刷机或解锁请用深刷线进入 9008。": "Extensions are available directly; use the deep-flash cable to enter 9008 for flashing or unlocking.",
-  "当前版本只读取连接状态，不会写入相机。": "This version only reads connection state and never writes to the camera.",
+  "当前版本只读取连接状态，不会写入相机。": "This version only reads connection state and does not write to the camera.",
   "把相机用 USB 连接到这台设备。": "Connect the camera to this device by USB.",
   "设备已连接，请查看当前状态": "Device connected; check the current state",
   "已就绪": "Ready",
@@ -225,13 +227,55 @@ const EN = {
   "未熔断": "Not tripped",
   "已关闭": "Disabled",
   "已启用": "Enabled",
+  "Android 端支持 9008 只读备份与写入解锁：会先备份、写入后回读校验，失败自动回滚，userdata 不写。进入 9008 时请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开——手机端通常比电脑慢。": "Android supports read-only 9008 backup and write/unlock: it backs up first, reads back and verifies after writing, and rolls back automatically on failure; userdata is not written. For 9008, hold the deep-flash button until this page shows 9008/EDL connected, then release. The phone side is usually slower than a computer.",
+  "支持 9008 只读备份与写入解锁；扩展包安装也可用。写入会先备份并校验，失败自动回滚。": "Supports read-only 9008 backup and write/unlock; extension installation is also available. Writes back up and verify first, with automatic rollback on failure.",
+  "把相机用 USB 连接到这台设备；若要进入 9008，请按住深刷线按钮，直到本页显示“9008/EDL 已连接”再松开。": "Connect the camera to this device by USB; for 9008, hold the deep-flash button until this page shows 9008/EDL connected, then release.",
+  "USB 状态：未发现相机 USB": "USB status: no camera USB found",
+  "数据保护：当前是普通 USB，未读取扩展安装状态；默认不写 userdata。": "Data protection: normal USB; extension install state was not read; userdata is not written by default.",
+  "数据保护：当前平台只读 USB 状态，不会写入相机数据。": "Data protection: this platform only reads USB state and never writes camera data.",
+  "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。": "Data protection: installed extensions detected; current /data and extension configuration are kept by default. Writing userdata requires re-entering the camera serial.",
+  "数据保护：未检测到已安装扩展；默认仍不写 userdata。": "Data protection: no installed extensions detected; userdata is still not written by default.",
+  "状态未知；默认不写 userdata。": "Unknown state; userdata is not written by default.",
+  "诊断信息": "Diagnostics",
+  "路径、版本、SHA-256 与操作回执": "Paths, versions, SHA-256 and operation receipts",
+  "等待相机连接": "Waiting for camera",
+  "USB 状态：": "USB status: ",
+  "数据保护": "Data protection: ",
+  "9008 相机已连接，可以开始备份并解锁": "9008 camera connected; ready to back up and unlock",
+  "C to C 线接反？": "C-to-C cable: host/device roles reversed?",
+  "ADB 已连接": "ADB connected",
+  "普通 USB 已连接": "Normal USB connected",
+  "9008/EDL 已连接": "9008/EDL connected",
+  "900e 中间态": "900e intermediate state",
+  "发现多台设备": "Multiple devices found",
+  "Root ADB 已连接": "Root ADB connected",
+  "9008/EDL 已连接，可备份或写入解锁": "9008/EDL connected; ready to back up or write/unlock",
+  "9008/EDL 已连接（只读）": "9008/EDL connected (read-only)",
+  "相机停在 900e 中间态": "Camera is in the 900e intermediate state",
+  "确认安装": "Confirm install",
+  "确认卸载": "Confirm uninstall",
+  "确认回退": "Confirm rollback",
+  "安装": "Install",
+  "更新": "Update",
+  "卸载": "Uninstall",
+  "回退到上一版本": "Roll back to previous version",
+  "回退并移除": "Roll back and remove",
+  "正在读取状态…": "Reading status…",
+  "正在读取安装方案…": "Reading install plan…",
+  "正在读取离线运行日志…": "Reading offline runtime log…",
+  "正在读取 9008 分区…": "Reading 9008 partitions…",
+  "9008 写入后的操作步骤": "Steps after the 9008 write",
+  "FactoryMode 与二次下拉调试页（安装包）": "FactoryMode and secondary-dropdown debug pages (install package)",
+  "USB 状态：DJI 普通 USB，ADB 未就绪 · DJI 普通 USB 已枚举，但目标相机 ADB 未就绪。 · 日志显示 USB/配件授权相关记录；请查看 macOS 弹窗并点“允许”。": "USB status: DJI normal USB, ADB not ready · DJI normal USB enumerated, but the target camera ADB is not ready. · Logs show USB/accessory authorization; check the macOS prompt and click Allow.",
+  "数据保护：无法读取已装扩展状态，默认保留当前 /data 与扩展配置。": "Data protection: installed-extension state is unavailable; current /data and extension configuration are kept by default.",
+  "启动验证：启动验证通过 · 原厂启动已确认（普通 USB，无 ADB）": "Boot verification: passed · factory boot confirmed (normal USB, no ADB)",
 };
 
 const REVERSE = Object.fromEntries(Object.entries(EN).map(([zh, en]) => [en, zh]));
 
 function preserveSpace(original, replacement) {
-  const start = original.match(/^s*/)?.[0] || "";
-  const end = original.match(/s*$/)?.[0] || "";
+  const start = original.match(/^\s*/)?.[0] || "";
+  const end = original.match(/\s*$/)?.[0] || "";
   return start + replacement + end;
 }
 
@@ -241,8 +285,13 @@ function translateDynamic(value) {
   if ((match = value.match(/^可安装 (.+)$/))) return "Installable " + match[1];
   if ((match = value.match(/^来源 (.+)$/))) return "Source " + match[1];
   if ((match = value.match(/^发现 (\d+) 个更新$/))) return "Found " + match[1] + " update(s)";
-  if ((match = value.match(/^在线版本（本机 (.+)）$/))) return "Online version (local " + match[1] + ")";
-  if ((match = value.match(/^已下载并导入 (.+?)；请在列表中勾选后安装。$/))) return "Downloaded and imported " + match[1] + "; check it in the list and install.";
+  if ((match = value.match(/^在线版本（本机 (.+?)）(.*)$/))) return "Online version (local " + match[1] + ")" + match[2];
+  if ((match = value.match(/^已下载并导入 (.+?)；请在列表中勾选后安装。$/))) return "Downloaded and imported " + match[1] + "; tick it in the list, then install.";
+  if ((match = value.match(/^正在读取(状态|安装方案|离线运行日志|9008 分区)…$/))) return {"状态":"Reading status…","安装方案":"Reading install plan…","离线运行日志":"Reading offline runtime log…","9008 分区":"Reading 9008 partitions…"}[match[1]];
+  if ((match = value.match(/^在线目录不可用：(.+)。本地包仍可使用。$/))) return "Online catalog unavailable: " + match[1] + ". Local packages remain available.";
+  if ((match = value.match(/^(.+) 的目录已过期；本地包仍可使用。请检查更新。$/))) return match[1] + " catalog has expired; local packages remain available. Check for updates.";
+  if ((match = value.match(/^(.+) 暂不可达，正在使用上次缓存（(.+)）。$/))) return match[1] + " is unreachable; using the last cached catalog (" + match[2] + ").";
+  if ((match = value.match(/^(.+) 暂不可达，正在使用上次缓存。$/))) return match[1] + " is unreachable; using the last cached catalog.";
   if ((match = value.match(/^正在读取(.+)…$/))) return "Reading " + match[1] + "…";
   return null;
 }
@@ -287,6 +336,7 @@ let applying = false;
 function applyLanguage(next, persist = true) {
   language = next === "en" ? "en" : "zh";
   document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+  document.documentElement.setAttribute("data-a5-lang", language);
   document.title = language === "zh" ? "Action 5 工作台" : "Action 5 Workbench";
   if (persist) localStorage.setItem(STORAGE_KEY, language);
   applying = true;
@@ -307,8 +357,10 @@ export function initI18n() {
   if (observer) return language;
   let saved = null;
   try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* storage may be disabled */ }
+  const query = new URLSearchParams(location.search).get("lang");
   const system = String(navigator.language || navigator.languages?.[0] || "").toLowerCase();
-  applyLanguage(saved || (system.startsWith("zh") ? "zh" : "en"), false);
+  applyLanguage(saved || query || (system.startsWith("zh") ? "zh" : "en"), false);
+  document.documentElement.setAttribute("data-a5-lang", language);
   observer = new MutationObserver((records) => {
     if (applying || language === "zh") return;
     for (const record of records) {
@@ -317,6 +369,8 @@ export function initI18n() {
     }
   });
   observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  const nativeConfirm = window.confirm.bind(window);
+  window.confirm = (message) => nativeConfirm(translateText(String(message), language));
   document.getElementById("lang-toggle")?.addEventListener("click", () => {
     applyLanguage(language === "zh" ? "en" : "zh", true);
   });

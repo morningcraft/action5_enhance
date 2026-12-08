@@ -793,7 +793,7 @@ function renderCloud() {
   status.classList.remove("error");
   updates.replaceChildren();
   if (cloudChecking) {
-    status.textContent = "正在从 GitHub 读取签名目录…";
+    status.textContent = "正在读取签名目录…";
     return;
   }
   if (!cloudStatusLoaded) {

@@ -77,6 +77,7 @@ class WorkbenchServerTest {
             when (path) {
                 "web/index.html" -> indexHtml.toByteArray(StandardCharsets.UTF_8)
                 "web/app.js" -> appJs.toByteArray(StandardCharsets.UTF_8)
+                "web/i18n.js" -> "export function initI18n() { return 'en'; }\n".toByteArray(StandardCharsets.UTF_8)
                 "web/style.css" -> styleCss.toByteArray(StandardCharsets.UTF_8)
                 "web/manifest.json" ->
                     "{\"web_dist_sha256\":\"$webDistSha256\"}".toByteArray(StandardCharsets.UTF_8)

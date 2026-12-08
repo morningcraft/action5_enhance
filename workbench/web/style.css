@@ -1059,7 +1059,7 @@ main { padding-block: 34px 28px; }
   min-width: 0;
   flex: 1;
 }
-.statusbar .connection { flex: none; }
+.statusbar .connection { flex: 0 1 auto; min-width: 0; max-width: 48%; white-space: normal; overflow-wrap: anywhere; }
 .statusbar .sticky-summary {
   flex: 0 1 auto;
   max-width: 42%;
@@ -1108,8 +1108,11 @@ main { padding-block: 34px 28px; }
   overflow-wrap: anywhere;
 }
 @media (max-width: 720px) {
-  .status-readout { flex-wrap: wrap; gap: 5px 8px; }
-  .statusbar .sticky-summary { max-width: none; flex: 1 1 auto; }
+  .statusbar { flex-wrap: wrap; }
+  .status-readout { flex: 1 1 100%; flex-wrap: wrap; gap: 5px 8px; }
+  .statusbar .connection { flex: 0 1 auto; max-width: none; border-radius: 10px; }
+  .statusbar .sticky-summary { max-width: none; flex: 1 1 100%; }
+  .sticky-actions { flex: 1 1 100%; justify-content: flex-end; }
   #message { flex-basis: 100%; border-left: 0; padding-left: 0; white-space: normal; }
   .sticky-actions { gap: 4px; }
   .sticky-actions button { padding-inline: 7px; font-size: 0.7rem; }
@@ -1263,3 +1266,4 @@ body[data-capability-mode="limited"] .mode-tabs { margin-top: 8px; }
   font-size: 0.72rem;
   letter-spacing: 0.04em;
 }
+summary > span:first-of-type { margin-left: 0.35em; }
