@@ -11,6 +11,7 @@
 - 审计修复：L4:3/L16:9 均沿用原厂 L Burst（16:9 四档 20/20 于 0.4.10 实测）；L169 job 的 LUT 格式一致性检查；1:1/2.39 菜单保持旧行为。
 - 0.4.12：2x Burst+LUT 四档 20/20（LUT 48–60ms/帧）；1x Burst 仍不套 LUT（LUT+编码约 500ms > 最快帧间隔，实测 JOB_COLLISION/RETURN_FALLBACK）；LUT 线程改 8。
 - 0.4.13：同场景 4/8 线程 A/B 显示无稳定收益（1x JOB 4 线程约 437ms vs 8 线程约 448ms；2x 约 145ms vs 138ms，均在噪声内），回退 4 线程；保留 2x Burst+LUT。
+- NEON/O3 小原型：同帧 4 线程、输出 sha256 一致；16:9 36MP 的 LUT 约 152→140ms，4:3 40MP 约 126→124ms，只有约 3–6% 收益；palette/scatter 内存访问占主导，暂不把 NEON 写进包。
 - 宿主 AOD 门：面板 AOD_Status 可在 GUI liveview 时仍为 ON，device_services.prepare_idle_aod_exit 改为固定 software wake 后重检，避免误报；不是 A5 CLI。
 - 分支：`feat/photo-enhance-2x-169`。
 
