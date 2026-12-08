@@ -13,6 +13,17 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef A5_LUT_PROFILE
+#include <time.h>
+static double a5_prof_ms(void) {
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec*1000.0 + (double)ts.tv_nsec/1000000.0;
+}
+#define A5_PROF(...) fprintf(stderr, __VA_ARGS__)
+#else
+#define A5_PROF(...) ((void)0)
+#endif
+
 /* Darwin has no O_NOFOLLOW for open(2); Linux/device builds use the real flag. */
 #ifndef O_NOFOLLOW
 #define O_NOFOLLOW 0
@@ -223,12 +234,29 @@ int a5_photo_lut_nv12_file(const char *input,const char *output,unsigned w,unsig
     if(!input||!output||!lut||!w||!h||(w&1)||(h&1)||w>8192||h>6144||strength<0||strength>100||(matrix!=601&&matrix!=709)||(limited!=0&&limited!=1)||threads<1||threads>8||!strcmp(input,output)) return -1;
     size_t n=(size_t)w*h*3/2; struct stat st; int in=-1,out=-1, made=0, rc=-1; uint8_t *src=NULL,*dst=NULL; A5Lut L={0};
     pthread_t th[8]; Job jobs[8]; unsigned created=0; Palette palette={0};
+    int palette_ok=0;
+#ifdef A5_LUT_PROFILE
+    const char *process_name="none";
+    double p0=a5_prof_ms(), p_load=0, p_read=0, p_palette=0, p_process=0, p_write=0;
+#endif
     in=open(input,O_RDONLY|O_NOFOLLOW); if(in<0||fstat(in,&st)||!S_ISREG(st.st_mode)||st.st_size!=(off_t)n) goto done;
-    if(load_lut(lut,&L)) goto done; src=malloc(n); dst=malloc(n); if(!src||!dst||read_all(in,src,n)) goto done;
+    if(load_lut(lut,&L)) goto done;
+#ifdef A5_LUT_PROFILE
+    p_load=a5_prof_ms();
+#endif
+    src=malloc(n); dst=malloc(n); if(!src||!dst||read_all(in,src,n)) goto done;
+#ifdef A5_LUT_PROFILE
+    p_read=a5_prof_ms();
+#endif
     out=open(output,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600); if(out<0) goto done; made=1;
     if(strength==0 || identity(&L)) { if(write_all(out,src,n)||fsync(out)||close(out)) goto done; out=-1; rc=0; goto done; }
     Job frame = {src,dst,w,h,0,h,&L,strength/100.f,matrix,limited,&palette};
-    void *(*process_rows)(void *) = palette_build(&palette, &frame) ? scatter : run;
+    palette_ok=palette_build(&palette, &frame);
+#ifdef A5_LUT_PROFILE
+    process_name=palette_ok?"palette":"scalar";
+    p_palette=a5_prof_ms();
+#endif
+    void *(*process_rows)(void *) = palette_ok ? scatter : run;
     /* Worker ranges cover every complete 2x2 block and write all Y and UV bytes. */
     unsigned rows = h / 2, nt = (unsigned)threads;
     if (nt > rows) nt = rows;
@@ -241,7 +269,14 @@ int a5_photo_lut_nv12_file(const char *input,const char *output,unsigned w,unsig
     }
     for (unsigned i = 0; i < created; ++i) pthread_join(th[i], NULL);
     created = 0;
+#ifdef A5_LUT_PROFILE
+    p_process=a5_prof_ms();
+#endif
     if (write_all(out,dst,n)) goto done;
     if(fsync(out)||close(out)) goto done; out=-1; rc=0;
+#ifdef A5_LUT_PROFILE
+    p_write=a5_prof_ms();
+    A5_PROF("LUT_PROFILE w=%u h=%u threads=%u path=%s load_ms=%.2f read_ms=%.2f palette_ms=%.2f process_ms=%.2f write_ms=%.2f total_ms=%.2f\n", w,h,threads,process_name,p_load-p0,p_read-p_load,p_palette-p_read,p_process-p_palette,p_write-p_process,p_write-p0);
+#endif
 done: for(unsigned i=0;i<created;i++) pthread_join(th[i],NULL); if(in>=0)close(in);if(out>=0)close(out);if(rc&&made)unlink(output);palette_free(&palette);free(src);free(dst);free_lut(&L);return rc;
 }

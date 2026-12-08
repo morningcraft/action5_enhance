@@ -96,6 +96,27 @@ photo_lut.c 的 transform 是标量浮点；理论上适合 NEON。但实际帧�
 - 暂时不把 NEON 写进正式包；如果继续，应先 profile palette_build vs scatter，而不是盲写 intrinsics。
 
 
+### 5.1b palette/scatter 细化 profile（36MP / 40MP）
+
+用带 A5_LUT_PROFILE 的临时库，在同一自然 NV12 上 4 线程跑两轮；真实路径均为 palette：
+
+| 项目 | 16:9 36MP 8000×4512 | 4:3 40MP 7296×5472 |
+|---|---:|---:|
+| load LUT | 1.53 / 6.43ms | 1.63 / 8.17ms |
+| read 输入 | 27.18 / 23.45ms | 32.30 / 22.55ms |
+| palette_build | 44.62 / 44.78ms | 30.47 / 29.62ms |
+| scatter（处理） | 41.60 / 44.50ms | 39.63 / 37.63ms |
+| write 输出 | 15.37 / 13.94ms | 21.96 / 20.88ms |
+| total | 130.30 / 133.10ms | 125.99 / 118.84ms |
+
+拆解结论：
+
+1. **palette_build + scatter 合计约 70–89ms**，是主要计算段；
+2. **read + write 合计约 40–54ms**，是固定内存成本；
+3. NEON 能碰到的主要是 palette_build 的 transform 和 scatter 内层，但 scatter 本身已是查表/2×2 UV 汇总，偏内存；
+4. 即使 NEON 把 palette+scatter 优化 20%，总 LUT 也只省约 15–18ms，无法改变 1x 约 500ms 的 JOB 总时间；
+5. 更值得先看的是 **palette_build 是否会因场景颜色多而退化/接近上限**，以及 JPEG 编码/上游；不是继续加线程。
+
 ### 5.2 减少 1x 自有编码成本
 
 当前 LUT 后还要做 8000×4512 JPEG 主图 + 两个 companions。可评估：
