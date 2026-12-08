@@ -40,7 +40,7 @@
 
 - 同机：完整画幅/RAW功能范围见E02；E09仅再次实拍 L 4:3 的1x/2x并核对双屏zoom，不能写成M6复验了全部画幅。2x的24mm等效EXIF是约定标签，不是实测视角标定。
 - L 16:9 2x：2026-12-08 同机实拍通过（横 4000×2256/Orientation 1、竖 4000×2256/Orientation 6；DigitalZoomRatio=2、35mm=24；LUT 元数据正常）；证据 action5/notes/evidence/2026-12-08_photo_l169_2x_device/RESULT.md。L 4:3 2x/1x 同机回归：3648×2736 与 7296×5472，Orientation 1，DigitalZoom=2/1，35mm=24/12；stock L16:9 2x（关 LUT）与 L16:9 2x+JPEG+RAW/DNG 也已实拍（DNG 全幅 8000×4512）。
-- 0.4.14：JPEG+RAW 2x 已补上 DNG CFA 中央裁切（4:3/16:9 同窗口）；离线样本与相机端脚本通过，真机 JPEG+RAW 2x 拍摄回执待补。1x DNG 仍全幅；Burst + LUT 组合未验。
+- 0.4.14：JPEG+RAW 2x 已补上 DNG CFA 中央裁切（4:3/16:9 同窗口）；2026-12-09 真机 L16:9 2x+JPEG+RAW 回执 0888：DNG 4000×2256、ActiveArea 0 0 2256 4000、DigitalZoom=2、35mm=24，日志 DNG_CROP_2X result=0。1x DNG 仍全幅；L4:3 2x DNG 与 Burst+LUT 组合未在本轮重拍。
 - 历史判据强调“不能只凭返回码或输出尺寸证明 2x”，必须结合中央 ROI 代码与实际出片。
 
 源码：[photo_geometry.h](../../capabilities/photo-enhance/standalone_2x/photo_geometry.h) · [roi_copy.c](../../capabilities/photo-enhance/standalone_2x/roi_copy.c) · [preview_hook.c](../../capabilities/photo-enhance/standalone_2x/preview_hook.c)

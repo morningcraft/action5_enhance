@@ -36,7 +36,7 @@ ABI/配对sidecar/布局条件不成立就跳过修正并保留原writer返回�
 
 ## 3. 证据与限制
 
-- 0.4.14 的 DNG 2x CFA 裁切：离线样本与相机端脚本已通过；仍需一次真机 JPEG+RAW 2x 拍摄核对 CFA/EXIF/预览。
+- 0.4.14 的 DNG 2x CFA 裁切：2026-12-09 真机 L16:9 2x+JPEG+RAW 已通过（DNG 4000×2256、ActiveArea/裁剪标签、DigitalZoom=2、35mm=24；日志 DNG_CROP_2X result=0）；回执 release/evidence/2026-12-09_dng_2x/RESULT.md。内嵌 JPEG 预览仍为原厂预览。
 - 同机：JPEG+RAW 1x DNG 全幅/预览及相册回看见E02；E09仅复核普通1x/2x JPEG，不声称DNG 2x已真机验收。
 - 未验：其他 RAW 格式/压缩、长时间连拍、其他固件；DNG 内嵌 JPEG 预览仍沿用原厂预览，不随 CFA 重新裁切。
 - DNG 预览修正依赖原厂 writer ABI；升级固件必须重新验证。

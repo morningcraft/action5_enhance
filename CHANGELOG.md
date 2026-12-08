@@ -5,7 +5,7 @@
 - 实现为 stock DNG writer 返回后的原子后处理：复制到同目录临时文件 → 裁 CFA/改 TIFF 标签 → fsync → rename；失败保留原 DNG。
 - 1x 与 1:1/2.39:1 不裁 DNG；1:1/2.39:1 仍只处理 JPEG/取景。
 - 包布局新增 PHOTO_0414，保持 0.4.4/0.4.13 旧包可安装/回退；tools/build.py 同步新布局。
-- 验证：离线样本裁切后 CFA 行字节比对通过；相机端 Python 脚本在 SD 样本上通过；C hook 编译通过。真机 JPEG+RAW 2x 拍摄回执待补。
+- 验证：离线样本裁切后 CFA 行字节比对通过；相机端 Python 脚本在 SD 样本上通过；C hook 编译通过；**2026-12-09 真机 L16:9 2x+JPEG+RAW 拍摄通过**：DNG 0888 为 4000×2256、ActiveArea 0 0 2256 4000、DigitalZoom=2、35mm=24，日志 DNG_CROP_2X result=0；回执 release/evidence/2026-12-09_dng_2x/RESULT.md。
 
 ## 2026-12-08 — photo-enhance：L 16:9 2x 裁切（离线 + 真机）
 
