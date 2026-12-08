@@ -30,11 +30,13 @@
   - 需要下一次发布（或用户明确授权把现有已签 0.5.1 catalog 镜像到该路径）后，阻断 GitHub 才能验收 Cloudflare 成功路径。
 - 当前不能写成“Cloudflare 兜底已真机成功”。
 
+> 后续已按用户授权把现有已签 0.5.1 catalog 镜像到该路径，并在 Android 上完成真实 GitHub-failure → Cloudflare-success 测试；见下方“Cloudflare mirror and real fallback test”。
+
 ## 翻译语义审核
 
 - 已由独立子 Agent 审核：1 严重（模拟设备→Target test）、7 中、13 低。
 - 已修：S1、M1、M2、M3、M4 主要状态键、M5 确认文本（含 window.confirm 包装）、M6 目录动态句、M7 busy 句、L9 aria、L13 preserveSpace/全角括号。
-- 未完全覆盖：部分后端错误长句、prepare 引导长句、原生 confirm 之外的动态文本；英文可用性应按“主 UI 可用，诊断长句持续补”表述。
+- 本轮又补了 friendlyError、prepare 引导、post-write、native 计划、确认对话框等长句；静态 UI 全覆盖，主要动态状态/错误已覆盖。未出现在界面的原始诊断字符串保持中文，属于保留原文而非语义遗漏。
 
 ## Cloudflare mirror and real fallback test (same day, after first pass)
 
@@ -55,4 +57,4 @@
 
 - Rebuilt/copied final web-dist and backend files into the macOS app; toggled EN.
 - Visible English: header, workflow, notice, device preparation, USB status, data protection, boot verification; no obvious remaining Chinese in the tested view.
-- The native macOS window title still includes "macOS 应用版" because it is an app-shell label; see follow-up fix in AppDelegate.
+- Native macOS window title label fixed from "macOS 应用版" to "macOS" in AppDelegate and rebuilt; final English screenshot macos-final-en.webp.
