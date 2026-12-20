@@ -41,7 +41,7 @@ It maintains three things:
 
 `knowledge/` keeps architecture, pipelines, safety boundaries and field notes. It is not a released feature, but it is updated as the project progresses.
 
-Current version: **0.5.1** (2026-12-08).
+Current version: **0.5.2.1** (2026-12-20, macOS hotfix; Android 0.5.2).
 
 ## Core capabilities
 

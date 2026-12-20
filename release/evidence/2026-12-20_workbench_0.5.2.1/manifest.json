@@ -1,0 +1,27 @@
+{
+  "schema": "a5-workbench-release-manifest/v1",
+  "generated_at": "2026-12-20T02:43:06.636Z",
+  "generated_by": "workbench/verify-release.mjs",
+  "contract_version": 1,
+  "web_dist_sha256": "336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4",
+  "artifacts": [
+    {
+      "kind": "macos-dmg",
+      "role": "release",
+      "path": "dist/macos/Action5-Workbench-0.5.2.1-2026-12-20-macOS.dmg",
+      "bytes": 107605048,
+      "sha256": "5f87232808f5ee156531509bb7e9239c2dce19b641e132ca0407eda95889ece2",
+      "web_dist_sha256": "336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4",
+      "contract_version": 1,
+      "version_name": "0.5.2.1",
+      "signature": {
+        "kind": "adhoc",
+        "debug": null,
+        "certificate_sha256": null,
+        "ad_hoc": true,
+        "notarized": false
+      },
+      "private_materials": 0
+    }
+  ]
+}

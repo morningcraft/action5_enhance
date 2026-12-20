@@ -1,0 +1,213 @@
+{
+  "schema": "a5-workbench-release-verify/v1",
+  "generated_at": "2026-12-20T02:43:06.638Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.0"
+  },
+  "tools": {
+    "androidBuildTools": "/Users/raven/dev/FG2508WB-connect/research/private/tools/runtime/android-sdk/build-tools/37.0.0",
+    "javaHome": "/Users/raven/tools/jdk-25.0.5.1+2/Contents/Home",
+    "macos": true
+  },
+  "inputs": {
+    "apks": [],
+    "releaseApk": null,
+    "dmg": "dist/macos/Action5-Workbench-0.5.2.1-2026-12-20-macOS.dmg",
+    "webDist": "dist/web-dist",
+    "contract": "workbench/contract.json"
+  },
+  "expected": {
+    "contract_version": 1,
+    "routes": 28,
+    "web_dist_sha256": "336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4",
+    "version": "0.5.2.1"
+  },
+  "artifacts": [
+    {
+      "kind": "macos-dmg",
+      "role": "release",
+      "path": "dist/macos/Action5-Workbench-0.5.2.1-2026-12-20-macOS.dmg",
+      "bytes": 107605048,
+      "sha256": "5f87232808f5ee156531509bb7e9239c2dce19b641e132ca0407eda95889ece2",
+      "hdiutilVerify": true,
+      "app": {
+        "name": "Action 5 Workbench.app"
+      },
+      "version": {
+        "bundleId": "com.action5.workbench",
+        "versionName": "0.5.2.1",
+        "buildNumber": "2",
+        "minimumSystem": "13.0"
+      },
+      "webDist": {
+        "label": "DMG App 内 dist/web-dist",
+        "contractVersion": 1,
+        "webDistSha256": "336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4",
+        "recomputed": "336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4",
+        "filesOk": true,
+        "aggregateOk": true,
+        "files": {
+          "app.js": {
+            "declaredSha256": "df9ed593ac8ab8b42bfc9a83e8bb95f95ec52714f54d2755cb274baed6ad46d0",
+            "actualSha256": "df9ed593ac8ab8b42bfc9a83e8bb95f95ec52714f54d2755cb274baed6ad46d0",
+            "bytes": 82465
+          },
+          "i18n.js": {
+            "declaredSha256": "8d534adc3b8581a11cece3d1e820dde2f19ce4977ef6d15b1d41be6895bad9eb",
+            "actualSha256": "8d534adc3b8581a11cece3d1e820dde2f19ce4977ef6d15b1d41be6895bad9eb",
+            "bytes": 36901
+          },
+          "index.html": {
+            "declaredSha256": "0a6b9b78e9fbea4ebd4f96dbda1a039fd03e58ee57ae461c9dc507bc7e9d8fe1",
+            "actualSha256": "0a6b9b78e9fbea4ebd4f96dbda1a039fd03e58ee57ae461c9dc507bc7e9d8fe1",
+            "bytes": 20137
+          },
+          "style.css": {
+            "declaredSha256": "2a2b22a945692b28f91cd2d934dcc9e1100566153852104624cb83dcac2c59d3",
+            "actualSha256": "2a2b22a945692b28f91cd2d934dcc9e1100566153852104624cb83dcac2c59d3",
+            "bytes": 44385
+          }
+        }
+      },
+      "contract": {
+        "present": true,
+        "drift": {
+          "summary": "一致",
+          "version": null,
+          "routes": {
+            "expected": 28,
+            "actual": 28,
+            "missing": [],
+            "extra": []
+          },
+          "platforms": {}
+        },
+        "equalToRepo": true
+      },
+      "signature": {
+        "verify": true,
+        "adHoc": true,
+        "authority": null,
+        "teamId": "not set",
+        "gatekeeper": "rejected",
+        "dmgFileSignature": "adhoc",
+        "kind": "adhoc",
+        "notarized": false
+      },
+      "materials": {
+        "private": [],
+        "scannedFiles": 3674
+      },
+      "runtime": {
+        "node": "v22.22.0",
+        "python": "Python 3.12.16",
+        "adb": "Android Debug Bridge version 1.0.41 Version 37.0.1-15733141",
+        "pyusb": "1.3.1 libusb-backend",
+        "edlclient": "present",
+        "signIdentity": "-",
+        "source": "dist/macos/BUILD-INFO.txt"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "level": "pass",
+      "id": "expected.web_dist",
+      "message": "期望 web-dist：contract_version=1 web_dist_sha256=336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4"
+    },
+    {
+      "level": "pass",
+      "id": "android.source_contract",
+      "message": "Android WorkbenchContract.kt 与仓库合约一致（16 能力 / 28 路由）"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.sha256",
+      "message": "dist/macos/Action5-Workbench-0.5.2.1-2026-12-20-macOS.dmg · 107605048 B · 5f87232808f5ee156531509bb7e9239c2dce19b641e132ca0407eda95889ece2"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.hdiutil_verify",
+      "message": "hdiutil verify 通过"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.version",
+      "message": "bundle=com.action5.workbench version=0.5.2.1 (2) minSystem=13.0"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.web_integrity",
+      "message": "web 逐文件哈希一致，web_dist_sha256=336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.contract",
+      "message": "DMG 内置 contract.json 与仓库 workbench/contract.json 字节一致"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.signature_verify",
+      "message": "codesign --verify --deep --strict 通过（adhoc）"
+    },
+    {
+      "level": "warn",
+      "id": "dmg.signature",
+      "message": "macOS App 为 ad-hoc 签名、TeamIdentifier 为空，未 hardened runtime、未公证（公开分发需用户确认是否申请 Developer ID）"
+    },
+    {
+      "level": "warn",
+      "id": "dmg.gatekeeper",
+      "message": "spctl：rejected（ad-hoc 未公证，拒绝对 ad-hoc 构建是预期行为）"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.public_materials",
+      "message": "DMG 未包含 loader/ABL/镜像等材料（扫描 3674 个文件）"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.runtime",
+      "message": "内置运行时（BUILD-INFO）：Node v22.22.0 / Python 3.12.16 / pyusb 1.3.1 libusb-backend / edlclient present"
+    },
+    {
+      "level": "pass",
+      "id": "dmg.expected_version",
+      "message": "DMG 版本号符合预期：0.5.2.1"
+    },
+    {
+      "level": "info",
+      "id": "cross.macos_only",
+      "message": "macOS-only release：跳过 APK 与双平台一致性检查（Android 0.5.2 未重发）"
+    },
+    {
+      "level": "pass",
+      "id": "macos-dmg.expected_web_dist",
+      "message": "DMG Action5-Workbench-0.5.2.1-2026-12-20-macOS.dmg 与 dist/web-dist（336ef5e04952292ce9fb64edb45ee6213f00310284de31ab519fe6ed7ce911c4）一致"
+    },
+    {
+      "level": "info",
+      "id": "manifest.emit",
+      "message": "已写出发布清单：dist/release-notes/0.5.2.1/manifest.json"
+    }
+  ],
+  "manifest": {
+    "emitted": "dist/release-notes/0.5.2.1/manifest.json"
+  },
+  "summary": {
+    "pass": 12,
+    "warn": 2,
+    "fail": 0,
+    "info": 2
+  },
+  "ok": true,
+  "release_ready": true,
+  "known_limitations": [
+    "macOS App 为 ad-hoc 签名、TeamIdentifier 为空，未 hardened runtime、未公证（公开分发需用户确认是否申请 Developer ID）",
+    "spctl：rejected（ad-hoc 未公证，拒绝对 ad-hoc 构建是预期行为）"
+  ],
+  "failed_checks": [],
+  "report_path": "dist/release-notes/0.5.2.1/verify.json"
+}

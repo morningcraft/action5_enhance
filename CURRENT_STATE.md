@@ -1,5 +1,9 @@
 # CURRENT_STATE
 
+## 0.5.2.1 macOS 热修已发布（2026-12-20）
+
+修复 macOS WKWebView 缺 WKUIDelegate 导致 `window.confirm()` 返回 false、解锁按钮无响应；并修复 fresh 9008 错误显示 verify-boot 400。独立子 Agent 审计无 blocker，审计发现的过期测试/初始按钮重显/初始模式/确认框取消映射已修。macOS DMG `5f872328…`（107,605,048 B，ad-hoc 未公证），web `336ef5e0…`；smoke/root browser PASS，verify-release macos-only pass=12 warn=2 fail=0。仅重发 macOS，Android 0.5.2 保持最新。证据 release/evidence/2026-12-20_workbench_0.5.2.1/，[0.5.2.1 发布说明](release/RELEASE_NOTES_0.5.2.1_2026-12-20.md)。
+
 ## 0.5.1 已发布（2026-12-08）
 
 修复 Android 全新 Root 后首次安装扩展失败（foundation 免签边界、0.4.1 缺 capability 公钥）；构建链按独立审计加固；全量卸载四包的 GUI 健康门修复；macOS 新增宿主 ADB 冲突预检。APK `90297a8f…`（2,113,520 B，v3.2 hybrid 正式签名：EC P-384 + ML-DSA-65）/ DMG `4a41737d…`；共享前端已做界面优化轮（设备状态/扩展包提示分流、检查更新只显示真实更新、工程界面开关内联、文案与状态修复），web `e4e19876…`；JVM 245、macOS smoke + verify **22 pass/3 warn/0 fail** 通过。签名密钥备份在 `/Users/raven/dev/backups/action5_enhance/keys-2026-12-08/`（见 [签名说明](release/ANDROID_SIGNING.md)）。已发布：[GitHub Release v0.5.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.1)，raw fallback 已更新。发布策略（2026-12-08）：保留 Firehose loader；macOS 保持 ad-hoc、暂不公证。Cloudflare R2 已上传 0.5.1 APK/DMG/SHA256SUMS（download.morningcraft.cc/action_enhance/）。Android 小米 14（Android 17）真机已完成 hybrid 安装、云目录与四包全量生命周期测试（证据 `action5/notes/evidence/2026-12-08_android17_hybrid_package_test/RESULT.md`）。

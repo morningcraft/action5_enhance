@@ -1,3 +1,13 @@
+## 2026-12-20 — Workbench 0.5.2.1（macOS 热修）
+
+- 根因：macOS App 的 WKWebView 没有 `WKUIDelegate`，`window.confirm()` 静默返回 false；“备份并解锁相机”在发 `/api/prepare/unlock` 前就返回，所以点击无反应。Android 已有 `WorkbenchWebChromeClient.onJsConfirm`，同版 Android 正常。
+- 修复：AppDelegate 新增 `WKUIDelegate`（alert/confirm，NSAlert，“继续”=true，Esc/取消=false，未知 response=false），交互与 smoke WKWebView 均设置 uiDelegate；smoke 在 WKWebView 内调用 `window.confirm` 并要求 true。
+- 修复 fresh 9008 误导：无 boot_session 时统一 bootState 判断，显示“启动验证：尚未开始”、隐藏 verify-boot；`chooseInitialMode()` 不把默认 pending 当真实准备进度；applyCapabilities 不再把 verify-boot 按钮重新显示。
+- 发布前独立子 Agent 审计：无 blocker；修了 H1 过期测试（test_workbench_web/test_web_dist）、M1 初始按钮重显、L1 初始模式、N1 confirm 取消映射、verify-release 的 `--macos-only/--expect-version` 与四段版本号显示。
+- 版本：macOS `0.5.2.1` / build 2 / 2026-12-20；共享 web_dist_sha256 `336ef5e0…`；DMG SHA-256 `5f872328…`，107,605,048 bytes，ad-hoc 未公证。
+- 验证：macOS smoke PASS；`tests/test_web_dist.mjs` PASS；`tests.test_workbench_web` 3/3；`workbench_root_browser.mjs` PASS；`verify-release --macos-only --expect-version 0.5.2.1` pass=12 warn=2 fail=0。
+- 仅重发 macOS，Android 0.5.2 仍是最新；证据 `release/evidence/2026-12-20_workbench_0.5.2.1/`。
+
 ## 2026-12-09 — Workbench 0.5.2（中英文 + Cloudflare 兜底）
 
 - 首次支持 Workbench 英文 UI：系统语言自动识别 + 顶栏 EN/ZH 切换；macOS/Android 实机通过。
