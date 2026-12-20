@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-20T17:42:00+08:00",
-  "base_commit": "6a5f83c",
-  "revision": "round 5: screenshots at ~70% display width; tall Android screens capped 68vh; corrected Android reverse-charging explanation and minimal SN masking",
+  "generated_at": "2026-12-20T17:58:00+08:00",
+  "base_commit": "b402bed",
+  "revision": "round 6: per-image 70% source scaling",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
   "file_count": 35,
   "files": [
@@ -12,8 +12,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 1309,
-      "sha256": "b5055677cd422c790bf8c08892f92a86a7f81da90bdb40665a392db55fb7b21e"
+      "bytes": 1432,
+      "sha256": "30c6361d93592efbc975e29fda43c7632fcc34017a6e510e69e51b2d24c192ff"
     },
     {
       "path": "assets/android-01-9008-ready.png",
@@ -167,13 +167,13 @@
     },
     {
       "path": "index.html",
-      "bytes": 46308,
-      "sha256": "f48921b1a0d97572e916f6583056b9bdae75a4c525ce8f4c317778c3bd344af7"
+      "bytes": 47555,
+      "sha256": "9f71edb216b7edcc85a3c34967dfc2d43ff6331d41e33dfddb9e003466c1b902"
     },
     {
       "path": "style.css",
-      "bytes": 30771,
-      "sha256": "e1aa7732e16bcaef98156491a5f4207cd6fcc1669eeb5bbec28a296b7d818a74"
+      "bytes": 30908,
+      "sha256": "9883f4a3f6bbb795f8c14ce3caf5322d4ac61fa9c83b1f13bfdda5133db852a3"
     },
     {
       "path": "zoom.js",

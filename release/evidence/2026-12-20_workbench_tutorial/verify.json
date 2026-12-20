@@ -1,93 +1,57 @@
 {
-  "checked_at": "2026-12-20T17:46:00+08:00",
-  "base_commit": "6a5f83c",
+  "checked_at": "2026-12-20T17:58:00+08:00",
+  "base_commit": "b402bed",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
+  "revision": "round 6 per-image 70% scaling",
   "files": 35,
   "r2_objects": 36,
-  "initial": {
-    "os": null,
-    "route_visible": 0,
-    "picker_buttons": 2
+  "auth_cache_bust": "?v=6",
+  "viewport_1440x900": {
+    "macos": {
+      "visible_shot_zoom": 13,
+      "max_width": 840,
+      "max_height": 630
+    },
+    "android": {
+      "visible_shot_zoom": 19,
+      "max_width": 840,
+      "max_height": 621,
+      "max_height_viewport_fraction": 0.69,
+      "state_rows": 1,
+      "extension_rows": 1
+    }
   },
-  "macos": {
-    "visible_routes": 1,
-    "visible_shot_zoom": 13,
-    "max_width": 826,
-    "max_height": 551,
-    "gallery_widths": [
-      490,
-      574,
-      490,
-      574
-    ],
-    "broken_images": 0,
-    "console_errors": 0
+  "viewport_1366x768": {
+    "max_fraction": 0.7,
+    "max_height": 537,
+    "scroll_width": 1366
   },
-  "android": {
-    "visible_routes": 1,
-    "visible_shot_zoom": 19,
-    "max_width": 571,
-    "max_height": 606,
-    "max_height_viewport_fraction": 0.67,
-    "gallery_widths": [
-      490,
-      490,
-      574,
-      574,
-      574,
-      574
-    ],
+  "viewport_390x844": {
+    "inner_width": 390,
+    "scroll_width": 390,
+    "max_shot_width": 362
+  },
+  "examples": {
+    "1200x900": "840x630",
+    "1200x800": "840x561",
+    "1200x720": "840x505",
+    "1180x658": "826x461",
+    "800x488": "560x342",
+    "1060x660": "742x466",
+    "560x790": "392x549",
+    "756x834": "529x583",
+    "560x895": "392x621",
+    "824x1830": "284x620 (70vh ceiling)"
+  },
+  "verification": {
     "broken_images": 0,
     "console_errors": 0,
-    "old_wrong_phrase_present": false,
-    "correct_phrase_present": true,
-    "new_charging_permission_image_loaded": true
-  },
-  "mobile": {
-    "width": 390,
-    "scrollWidth": 390,
-    "max_shot_width": 253,
-    "max_shot_height": 551
-  },
-  "lightbox": {
-    "opens": true,
-    "escape_closes": true
-  },
-  "cache_bust": "?v=5 on style.css, zoom.js and all assets",
-  "dimension_changes": {
-    "gallery3": [
-      "820",
-      "574"
-    ],
-    "gallery2": [
-      "700",
-      "490"
-    ],
-    "standard_shot": [
-      "1180",
-      "826"
-    ],
-    "camera_lut": [
-      "816",
-      "571"
-    ],
-    "android_write_panel": [
-      "840",
-      "276"
-    ],
-    "android_installed_packages": [
-      "772",
-      "540"
-    ],
-    "android_real_extensions": [
-      "576",
-      "383"
-    ]
+    "lightbox": true,
+    "missing_assets": 0
   },
   "notes": [
-    "tall Android screens: width constrained with min(original70%, 70%, calc(68vh * imageW/imageH)) so max height at 1440x900 is 606 px",
-    "only SN trailing digits masked in permission photos: FF (2) on permission.jpg; FF23 (4) on permission-charging.jpg",
-    "反充中 is correct phone-to-camera power direction; 正在快充/正在充电 indicates reversed connection.",
-    "old photo-04-android-reversed.jpg removed and asset renamed to photo-04-android-permission-charging.jpg"
+    "width=min(sourceWidth*0.7, 70vh*sourceW/sourceH, 100%) per figure via CSS custom properties",
+    "gallery switched from equal grid columns to flex-wrap; no forced 179px column widths",
+    "the 824x1830 Android captures get 284x620 under 70vh, instead of 577x1281 which would not fit a laptop viewport"
   ]
 }

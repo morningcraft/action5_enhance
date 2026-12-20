@@ -425,15 +425,14 @@ html:not([data-os]) .route-macos, html:not([data-os]) .route-android { display: 
 .do-list > li > strong:first-child { display: inline; }
 .do-list > li > strong:first-child::after { content: none !important; }
 
-/* round 5: show every screenshot at about 70% of its previous display width */
-.shot { width: min(826px, 70%); margin-left: auto; margin-right: auto; }
-.gallery--3 { max-width: 574px; }
-.gallery--2 { max-width: 490px; }
-.shot.shot--w588 { width: min(588px, 70%, calc(68vh * .4503)); }
-.shot.shot--w540 { width: min(540px, 70%, calc(68vh * .9065)); }
-.shot.shot--w571 { width: min(571px, 70%); }
-.shot.shot--w403 { width: min(403px, 70%, calc(68vh * .6257)); }
+/* round 6: scale each screenshot from its OWN source pixels (source * 0.7), not a shared column width.
+   --shot-w is 70% of the source width; --shot-ratio gives a 70vh ceiling for very tall phone captures. */
+.gallery { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
+.gallery--3, .gallery--2 { max-width: none; }
+.shot,
+.gallery .shot { width: min(var(--shot-w, 840px), calc(70vh * var(--shot-ratio, 1.3333)), 100%); max-width: 100%; margin-left: auto; margin-right: auto; flex: 0 0 auto; }
+.gallery .shot { margin-top: 0; margin-bottom: 0; }
 @media (max-width: 760px) {
-  .gallery--3, .gallery--2 { max-width: 238px; }
+  .gallery { gap: 14px; }
+  .gallery .shot { margin-left: 0; margin-right: 0; }
 }
-
