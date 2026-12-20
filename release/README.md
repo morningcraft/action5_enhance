@@ -2,7 +2,7 @@
 
 ## 当前版本
 
-- **Workbench 0.5.2.1（2026-12-20，macOS 热修）**：修复 macOS WKWebView 缺 WKUIDelegate 导致解锁确认框不弹、点击无响应；并修复 fresh 9008 误显示 verify-boot。仅重发 macOS，Android 0.5.2 保持最新；[GitHub Release v0.5.2.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.2.1)，Cloudflare https://download.morningcraft.cc/action_enhance/workbench/0.5.2.1/；[发布说明](RELEASE_NOTES_0.5.2.1_2026-12-20.md)。
+- **Workbench 0.5.2.1（2026-12-20，macOS 热修）**：修复 macOS WKWebView 缺 WKUIDelegate 导致解锁确认框不弹、点击无响应；并修复 fresh 9008 误显示 verify-boot。仅重发 macOS，Android 0.5.2 保持最新；[GitHub Release v0.5.2.1](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.2.1)，Cloudflare https://download.morningcraft.cc/action_enhance/workbench/0.5.2.1/；[发布说明](RELEASE_NOTES_0.5.2.1_2026-12-20.md) · [发布回执](WORKBENCH_0.5.2.1_RELEASE_RECEIPT_2026-12-20.md)。
 - **Workbench 0.5.2（2026-12-09）**：中英文 UI + Cloudflare 兜底；APK `f66e20bf…` / DMG `2d7972bd…`；[GitHub Release v0.5.2](https://github.com/morningcraft/action5_enhance/releases/tag/v0.5.2)
 - Cloudflare R2 镜像：0.5.2 已上传到 https://download.morningcraft.cc/action_enhance/workbench/0.5.2/；catalog 在 .../catalog/v1/
 - 发布路径与 Cloudflare 兜底准则（2026-12-09）：[RELEASE_ARTIFACT_PATHS_AND_FALLBACK_2026-12-09.md](RELEASE_ARTIFACT_PATHS_AND_FALLBACK_2026-12-09.md)。以后每次发版必须 GitHub + Cloudflare 双发，Workbench 与各扩展使用独立版本路径。
