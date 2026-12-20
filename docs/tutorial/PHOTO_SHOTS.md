@@ -2,6 +2,12 @@
 
 最后更新：2026-12-20 晚。页面现在已经自包含，不链接任何 Markdown 文件。
 
+## macOS 开机门槛补充截图（20:48 收到）
+
+- 附件 `2a3e9af45a...`（520×642）→ `assets/macos-usb-required-dialog.png`：未用 USB 连相机就打开 macOS Workbench 时的「请用 USB 连接 Action 5 Pro 后重试」。加黄框到蓝色「重试」按钮，用作第 0 步配图（50% 宽 = 260px）。
+- 修改说明：macOS Workbench 启动要求先发现 USB 相机；教程加入第 0 步「先接普通 USB → 打开 → ADB 弹窗→点结束并重启；之后保持 App 开着，拔掉普通 USB 线再关机取电池」。实际交互来自 `workbench/macos/Sources/AppDelegate.swift`（CameraDiscovery 为空→这个弹窗，确认相机后才 ensureAdbEnvironment → ADB 弹窗）。
+
+
 ## 本轮 7 张 Downloads 原片
 
 | 原片 | 成品 | 用途/处理 |

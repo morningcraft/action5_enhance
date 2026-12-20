@@ -1,3 +1,10 @@
+## 2026-12-20 晚 — 修 macOS Workbench 启动顺序：先普通 USB 连 Action，再开 App
+
+- 用户反馈：macOS Workbench 启动会先 USB 找相机，未连 Action 时一直弹「请用 USB 连接 Action 5 Pro 后重试」；原教程直接让用户取电池进 9008，实际把 App 打不开。
+- 新增 macOS 第 0 步：相机开机 → 普通 USB-C 线接 Mac → 打开 Workbench；若提示请用 USB 连接，接好后点「重试」；若弹「检测到其他 ADB 服务」→「结束并重启内置 ADB」。**看到页面后保持 App 开着，拔掉普通 USB 线**，再走第 1 步（关机→取电池→按按钮→深刷线→9008）。
+- 新用用户 20:48 截图作 macos-usb-required-dialog.png（黄框重试，50%宽 260）；新增第0步导航、FAQ、meta。macOS 可见 shot 14→15；?v=8；Cloudflare 40文件+index。其它内容未回退。
+- 源码依据：workbench/macos/Sources/AppDelegate.swift handleCameras → CameraDiscovery 为空时的该 alert；找到相机后才有 ADB 环境和 ADB 冲突提示。只改教程，不改 macOS 逻辑。
+
 ## 2026-12-20 晚 — 教程补深刷线电池流程 + 6张新实拍 + 50%尺寸 + 自包含清理
 
 - 教学修正：进入 9008 必须**先关机取电池** → **先按住深刷线按钮再插相机** → 等到 Workbench 显示 9008/EDL 已连接再松手；写入完成后**拔线→装回电池→普通 USB 线→开机→选仅充电→验证启动/验证 Root**。两个平台的标题、列表、图注、FAQ 全同步。

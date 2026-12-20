@@ -1,70 +1,36 @@
 {
-  "checked_at": "2026-12-20T20:44:00+08:00",
-  "base_commit": "ad236ef",
+  "checked_at": "2026-12-20T20:55:00+08:00",
+  "base_commit": "c01687e",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
-  "files": 39,
-  "r2_objects": 40,
-  "cache_bust": "?v=7",
-  "revision": "round 7 battery flow, source x 0.5 sizing, new 6 photos, self-contained cleanup",
-  "battery_flow": {
-    "remove_battery": true,
-    "hold_until_9008": true,
-    "reinstall_after_write": true,
-    "android_qusb_permission": true
-  },
-  "factorymode_photo_used": false,
-  "factorymode_reason": "FactoryMode requires optional devtools-ui package + Workbench display toggle, not automatic after unlock/root",
-  "photo_files_added": [
-    "photo-01-kit-mac.jpg",
-    "photo-01-kit-android.jpg",
-    "photo-02-battery-out.jpg",
-    "photo-03-button-hold.jpg",
-    "android-09-9008-usb-permission.png",
-    "android-10-9008-usb-open-permission.png"
-  ],
-  "placeholders_deleted": [
-    "photo-01-kit.svg",
-    "photo-02-deep-flash.svg"
-  ],
-  "sizes": {
-    "basis": "source width * 0.5; 70vh ceiling for tall Android keeps them at 284x620",
-    "examples": [
-      "1200x900->600x450",
-      "1180x658->590x330",
-      "800x488->400x244",
-      "1060x660->530x330",
-      "600x1114->300x555",
-      "900x1200->450x599",
-      "1200x1260->600x619"
-    ],
-    "android_long": "824x1830 stays 284x620 due 70vh ceiling"
+  "files": 40,
+  "r2_objects": 41,
+  "cache_bust": "?v=8",
+  "revision": "round 8 macOS Workbench startup gate: connect ordinary USB first to open app, then unplug before deep-flash",
+  "macos": {
+    "has_step0": true,
+    "has_usb_required_dialog": true,
+    "usb_required_dialog_width": 260,
+    "visible_shot_zoom": 15,
+    "max_width": 600,
+    "max_height": 599,
+    "has_adb_conflict": true,
+    "step0_text": true,
+    "nav_includes_step0": true
   },
   "validation": {
-    "initial_route_visible": 0,
-    "macos_visible_shots": 14,
-    "macos_max_width": 600,
-    "macos_max_height": 599,
-    "android_visible_shots": 22,
-    "android_max_width": 600,
-    "android_max_height": 630,
-    "android_max_height_fraction": 0.7,
     "broken_images": 0,
     "console_errors": 0,
     "lightbox": true,
-    "details_images_loaded": 35,
-    "markdown_links": 0,
-    "anchor_orphans": 0,
-    "unused_assets": 0,
     "mobile_scroll_width": 390,
-    "desktop_1366_max_fraction": 0.7
+    "markdown_links": 0
   },
   "cloudflare": {
     "status": 200,
-    "style_url_has_v7": true,
-    "objects": 40,
-    "stale_objects_deleted": [
-      "photo-01-kit.svg",
-      "photo-02-deep-flash.svg"
-    ]
-  }
+    "style_url_has_v8": true,
+    "objects": 41
+  },
+  "source_basis": [
+    "workbench/macos/Sources/AppDelegate.swift handleCameras",
+    "workbench/macos/Sources/CameraDiscovery.swift"
+  ]
 }

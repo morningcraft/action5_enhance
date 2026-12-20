@@ -1,19 +1,19 @@
 {
-  "generated_at": "2026-12-20T20:44:00+08:00",
-  "base_commit": "ad236ef",
-  "revision": "round 7: battery flow + new photos + source x 0.5 sizing + self-contained cleanup",
+  "generated_at": "2026-12-20T20:55:00+08:00",
+  "base_commit": "c01687e",
+  "revision": "round 8: macOS startup gate correction",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
-  "file_count": 39,
+  "file_count": 40,
   "files": [
     {
       "path": "PHOTO_SHOTS.md",
-      "bytes": 2220,
-      "sha256": "c70244d436f4f334a701ffce12b75f2be4cd013f2db830af6609eedadde54893"
+      "bytes": 2938,
+      "sha256": "da8dcb44b31de2e1cf6a2ccb646c5150e0fb0bc7db17c6f02b98024bb11b9a23"
     },
     {
       "path": "README.md",
-      "bytes": 1633,
-      "sha256": "68f485b220d577b3b7d6fbccf8e6bdf05a3bcf35e416d7bb4a1eebb3317dd936"
+      "bytes": 2080,
+      "sha256": "02606a63a789a818b6cf597136bf33714af3ed3e9c0228fa8186b52ddab6c641"
     },
     {
       "path": "assets/android-01-9008-ready.png",
@@ -151,6 +151,11 @@
       "sha256": "577b5861a56dfaf5e09a493194b59c0cfb2c481b612e96a80ae25d1f3df06a68"
     },
     {
+      "path": "assets/macos-usb-required-dialog.png",
+      "bytes": 125604,
+      "sha256": "f9112186e719757fb61995fc08fea67d0bc006ade120a2351788f48925c4247c"
+    },
+    {
       "path": "assets/photo-01-kit-android.jpg",
       "bytes": 218117,
       "sha256": "c2e2a0425557f29fc3c45ab03e7a90debd0727511a9e04bf3b51583a980f8c10"
@@ -187,8 +192,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 57919,
-      "sha256": "b7d958a3b4e31c833397b13c584d94fb309b9b79d7d4c0283ded06b01262d98e"
+      "bytes": 59990,
+      "sha256": "d4379d99d8481fb0319dd673febf0ae8bce5da327132651475ced88c1055941f"
     },
     {
       "path": "style.css",
@@ -201,6 +206,6 @@
       "sha256": "5d57f87659f7d337857be083f58d3b730d3f0245f8a1d8120ca7592b8bf17b36"
     }
   ],
-  "cloudflare_objects": 40,
+  "cloudflare_objects": 41,
   "cloudflare_alias": "action_enhance/workbench/tutorial/ (same bytes as index.html)"
 }
