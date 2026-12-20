@@ -5,8 +5,8 @@
 | 位置 | 画面 | 最终文件 | 处理 |
 |---|---|---|---|
 | P3 | 相机屏幕 USB 菜单，选「仅充电」 | `assets/photo-03-charge-only.jpg` | 1200×800 裁切；黄框 + 箭头 + 数字 1 标出「仅充电」 |
-| P4 | Android USB 权限弹窗「要允许 Action 5 工作台访问…」 | `assets/photo-04-android-permission.jpg` | 1060×660 裁切；序列号已隐藏；黄框箭头标出「确定」 |
-| P4（错误示例） | Android 顶部「反充中」= 手机在充电 | `assets/photo-04-android-reversed.jpg` | 560×790；序号已隐藏；黄框标出「反充中」 |
+| P4 | Android USB 权限弹窗「要允许 Action 5 工作台访问…」 | `assets/photo-04-android-permission.jpg` | 1060×660 裁切；只遮 SN 末尾两位（FF）；黄框箭头标出「确定」 |
+| P4（正确状态：反充中） | 小米手机顶部「反充中」+ 中间「要打开 Action 5 工作台来处理」权限弹窗 | `assets/photo-04-android-permission-charging.jpg` | 560×790；只遮 SN 末尾四位（FF23）；不把「反充中」当错误；黄框箭头标出「确定」 |
 | 额外 | Android 手机上的实际扩展包页面 | `assets/android-real-extensions.jpg` | 560×895 裁切；作“真手机页面”补充截图 |
 
 原始文件来自 `~/Downloads`：
@@ -14,6 +14,9 @@
 `Screenshot_2026-12-20-16-57-42-252_com.android.systemui.jpg`、
 `Screenshot_2026-12-20-16-57-44-323_com.android.systemui.jpg`、
 `Screenshot_2026-12-20-16-58-08-213_dev.action5.workbench.jpg`。
+
+> **关于「反充中」：** 小米手机顶部显示「反充中」= 手机在给相机供电，是 USB 方向正确的状态。若手机顶部显示「正在快充」或「正在充电」= 手机在充电，方向接反了，要拔掉数据线换方向或换线重插。
+> 这两张截图展示的重点是中间的 Android USB 权限弹窗；只遮住 SN 后几位，弹窗正文都保留。
 
 ## 仍待补的实拍（2 张）
 

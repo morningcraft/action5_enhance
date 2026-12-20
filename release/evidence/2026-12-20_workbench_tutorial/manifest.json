@@ -1,19 +1,19 @@
 {
-  "generated_at": "2026-12-20T17:20:00+08:00",
-  "base_commit": "49ce241",
-  "revision": "platform-first + screenshot annotations + supplied photos",
+  "generated_at": "2026-12-20T17:42:00+08:00",
+  "base_commit": "6a5f83c",
+  "revision": "round 5: screenshots at ~70% display width; tall Android screens capped 68vh; corrected Android reverse-charging explanation and minimal SN masking",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
   "file_count": 35,
   "files": [
     {
       "path": "PHOTO_SHOTS.md",
-      "bytes": 1988,
-      "sha256": "8088a65ce6d9c16c61a999fc7b4ebf0b2c2bd4b0d66c4a93685cf9248489e651"
+      "bytes": 2524,
+      "sha256": "0c95121e6f80466b8d4658df021164d05a41e66646df11f261446aff1a93cb4e"
     },
     {
       "path": "README.md",
-      "bytes": 1128,
-      "sha256": "4d392a557d7ca48b7f7e3709a7a705b76cac2a73f0ffbdcb6db7d4f2aa27c865"
+      "bytes": 1309,
+      "sha256": "b5055677cd422c790bf8c08892f92a86a7f81da90bdb40665a392db55fb7b21e"
     },
     {
       "path": "assets/android-01-9008-ready.png",
@@ -156,24 +156,24 @@
       "sha256": "d2ec161df611ead96880b970511440465dfa161ed0b350ab4360843ebcebc060"
     },
     {
-      "path": "assets/photo-04-android-permission.jpg",
-      "bytes": 49107,
-      "sha256": "38d0676b6c413b3ad55409f11f4e4ff371a8f9bcaec5d39f1bca105fce9688e1"
+      "path": "assets/photo-04-android-permission-charging.jpg",
+      "bytes": 67593,
+      "sha256": "0894cfbfcee9daf7a85af3fd903ae4ea99464ca812e37edbf02e166dd53a44a7"
     },
     {
-      "path": "assets/photo-04-android-reversed.jpg",
-      "bytes": 50630,
-      "sha256": "b2c7949691877954d7359a508aa6f09168f4d40f2ec1da373d93c2f81d298782"
+      "path": "assets/photo-04-android-permission.jpg",
+      "bytes": 82447,
+      "sha256": "c885ea3cd519535478395352bb5b86b437778175dd455a1fc064040e83450c9a"
     },
     {
       "path": "index.html",
-      "bytes": 44753,
-      "sha256": "a589af08cf2dc4b04b65d4e209e1a5b59c26f03ae1ac293b7758bef2d959276f"
+      "bytes": 46308,
+      "sha256": "f48921b1a0d97572e916f6583056b9bdae75a4c525ce8f4c317778c3bd344af7"
     },
     {
       "path": "style.css",
-      "bytes": 30229,
-      "sha256": "3e0630f75ea43378d78628c9bd93ce15d15dda8763fdc51a711d05486702c643"
+      "bytes": 30771,
+      "sha256": "e1aa7732e16bcaef98156491a5f4207cd6fcc1669eeb5bbec28a296b7d818a74"
     },
     {
       "path": "zoom.js",

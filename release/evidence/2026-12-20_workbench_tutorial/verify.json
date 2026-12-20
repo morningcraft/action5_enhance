@@ -1,61 +1,93 @@
 {
-  "checked_at": "2026-12-20T17:20:00+08:00",
-  "base_commit": "49ce241",
+  "checked_at": "2026-12-20T17:46:00+08:00",
+  "base_commit": "6a5f83c",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
   "files": 35,
   "r2_objects": 36,
-  "initial_no_os": {
-    "visible_routes": 0,
-    "before_visible": false,
+  "initial": {
+    "os": null,
+    "route_visible": 0,
     "picker_buttons": 2
   },
   "macos": {
     "visible_routes": 1,
     "visible_shot_zoom": 13,
-    "only_android_visible": 0,
-    "mac_route_contains_Android": false,
+    "max_width": 826,
+    "max_height": 551,
+    "gallery_widths": [
+      490,
+      574,
+      490,
+      574
+    ],
     "broken_images": 0,
-    "console_errors": 0,
-    "jargon": false
+    "console_errors": 0
   },
   "android": {
     "visible_routes": 1,
     "visible_shot_zoom": 19,
-    "only_mac_visible": 0,
-    "android_route_contains_macOS": false,
+    "max_width": 571,
+    "max_height": 606,
+    "max_height_viewport_fraction": 0.67,
+    "gallery_widths": [
+      490,
+      490,
+      574,
+      574,
+      574,
+      574
+    ],
     "broken_images": 0,
     "console_errors": 0,
-    "jargon": false
+    "old_wrong_phrase_present": false,
+    "correct_phrase_present": true,
+    "new_charging_permission_image_loaded": true
   },
   "mobile": {
     "width": 390,
-    "scrollWidthMac": 390,
-    "scrollWidthAndroid": 390
+    "scrollWidth": 390,
+    "max_shot_width": 253,
+    "max_shot_height": 551
   },
   "lightbox": {
-    "open": true,
-    "escape_close": true
+    "opens": true,
+    "escape_closes": true
   },
-  "cloudflare": {
-    "status": 200,
-    "h1": "第一次用 Workbench，照着图走。",
-    "picker_buttons": 2,
-    "stale_objects_deleted": [
-      "android-06-extensions.png",
-      "photo-03-charge-only.svg",
-      "photo-04-android-otg.svg"
+  "cache_bust": "?v=5 on style.css, zoom.js and all assets",
+  "dimension_changes": {
+    "gallery3": [
+      "820",
+      "574"
     ],
-    "new_photos": [
-      "photo-03-charge-only.jpg",
-      "photo-04-android-permission.jpg",
-      "photo-04-android-reversed.jpg",
-      "android-real-extensions.jpg",
-      "macos-adb-conflict.png"
+    "gallery2": [
+      "700",
+      "490"
+    ],
+    "standard_shot": [
+      "1180",
+      "826"
+    ],
+    "camera_lut": [
+      "816",
+      "571"
+    ],
+    "android_write_panel": [
+      "840",
+      "276"
+    ],
+    "android_installed_packages": [
+      "772",
+      "540"
+    ],
+    "android_real_extensions": [
+      "576",
+      "383"
     ]
   },
   "notes": [
-    "shot-zoom total across both branches 29; only one route shown at a time (13 for macOS, 19 for Android including shared screens).",
-    "all screenshot annotations: yellow box + number; orange arrow only for action elements.",
-    "user-provided Android permission / reversed images have serials masked."
+    "tall Android screens: width constrained with min(original70%, 70%, calc(68vh * imageW/imageH)) so max height at 1440x900 is 606 px",
+    "only SN trailing digits masked in permission photos: FF (2) on permission.jpg; FF23 (4) on permission-charging.jpg",
+    "反充中 is correct phone-to-camera power direction; 正在快充/正在充电 indicates reversed connection.",
+    "old photo-04-android-reversed.jpg removed and asset renamed to photo-04-android-permission-charging.jpg"
   ]
 }

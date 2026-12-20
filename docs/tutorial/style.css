@@ -424,3 +424,16 @@ html:not([data-os]) .route-macos, html:not([data-os]) .route-android { display: 
 /* round 4c: inline do-list titles so punctuation reads naturally */
 .do-list > li > strong:first-child { display: inline; }
 .do-list > li > strong:first-child::after { content: none !important; }
+
+/* round 5: show every screenshot at about 70% of its previous display width */
+.shot { width: min(826px, 70%); margin-left: auto; margin-right: auto; }
+.gallery--3 { max-width: 574px; }
+.gallery--2 { max-width: 490px; }
+.shot.shot--w588 { width: min(588px, 70%, calc(68vh * .4503)); }
+.shot.shot--w540 { width: min(540px, 70%, calc(68vh * .9065)); }
+.shot.shot--w571 { width: min(571px, 70%); }
+.shot.shot--w403 { width: min(403px, 70%, calc(68vh * .6257)); }
+@media (max-width: 760px) {
+  .gallery--3, .gallery--2 { max-width: 238px; }
+}
+

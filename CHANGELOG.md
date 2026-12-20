@@ -1,3 +1,11 @@
+## 2026-12-20 — 教程截图缩到 70% + 修正 Android「反充中」说明与权限截图
+
+- 全站截图展示宽度缩到约 70%：三列画廊 820→574px，两列 700→490px，单张 1180→826px，camera-lut 816→571px；补齐 29 个 shot-button class。
+- Android 竖屏图加 68vh 高度上限（`min(70%, 68vh×原图比例)`），1440×900 浏览器里最高 606px，整张可看全。
+- 纠正「反充中」：是手机在给相机供电，方向正确；「正在快充/正在充电」才是接反。去掉此前错误黄框；重做两张权限弹窗图只需遮 SN 末位（FF/FF23），全文保留；旧 `photo-04-android-reversed.jpg` → `photo-04-android-permission-charging.jpg`。
+- style/zoom/assets URL 加 `?v=5` 强制破 Cloudflare 旧 CSS 缓存；重传 35 文件 + index，删旧 reversed 对象。本地+公网 Playwright 通过：mac 13 可见 shot,maxW826; android 19,maxH606(67%vh);0 broken/error，mobile 390 无溢出。
+- 证据：release/evidence/2026-12-20_workbench_tutorial/。
+
 ## 2026-12-20 — 图文教程再版：先选系统、状态对比图、按需选扩展包、补入实拍
 
 - 首屏先选 macOS / Android，选中后只显示该系统内容；可用 `?os=` 和 localStorage 记忆；删掉原先大标题与「颜色小抄」大段。首页标题缩为一行，首屏即可看到系统选择。
