@@ -3,7 +3,7 @@ import WebKit
 
 /// Application shell: owns the window, the WKWebView, the backend process and
 /// the shared (menu driven) lifecycle.
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     let options: LaunchOptions
     let resourceRoot: URL
     let appSupport: URL
@@ -201,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         configuration.websiteDataStore = .default()
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.allowsMagnification = true
 
         let window = NSWindow(
@@ -384,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         configuration.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1180, height: 800), configuration: configuration)
         web.navigationDelegate = self
+        web.uiDelegate = self
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 800),
             styleMask: [.titled, .closable, .resizable],
@@ -416,11 +418,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
           headers: { 'x-a5-session': token }
         });
         const data = await response.json();
+        const confirmed = window.confirm('a5 smoke confirm');
         return JSON.stringify({
           status: response.status,
           contract_version: data.contract_version,
           platform: data.platform,
           flash: data.capabilities ? data.capabilities.flash : null,
+          confirmed: confirmed,
           title: document.title
         });
         """
@@ -440,8 +444,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     let version = (payload["contract_version"] as? NSNumber)?.intValue ?? 0
                     let platform = payload["platform"] as? String ?? ""
                     let flash = (payload["flash"] as? NSNumber)?.boolValue ?? false
+                    let confirmed = (payload["confirmed"] as? NSNumber)?.boolValue ?? false
                     let title = payload["title"] as? String
-                    let ok = status == 200 && version == 1 && platform == "macos" && flash
+                    let ok = status == 200 && version == 1 && platform == "macos" && flash && confirmed
                     self.finishSmokeWebview(loaded: true, title: title, jsOK: ok)
                 case .failure(let error):
                     self.smokeWebviewError = "WKWebView JavaScript failed: \(error.localizedDescription)"
@@ -466,6 +471,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     // MARK: - Alerts
+
+    // WKWebView does not present JavaScript alert/confirm panels unless its
+    // WKUIDelegate implements them.  Without this delegate window.confirm()
+    // silently resolves to false, so every confirmed Workbench action (most
+    // visibly the 9008 unlock button) would appear to do nothing in the app.
+    func webView(_ webView: WKWebView,
+                 runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping () -> Void) {
+        _ = showAlert(title: "Action 5 Workbench", message: message, buttons: ["好"])
+        completionHandler()
+    }
+
+    func webView(_ webView: WKWebView,
+                 runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (Bool) -> Void) {
+        if options.smokeMode { completionHandler(true); return }
+        let choice = showAlert(title: "Action 5 Workbench", message: message, buttons: ["继续", "取消"])
+        completionHandler(choice == 0)
+    }
 
     /// Returns the index of the pressed button (0 = first).
     @discardableResult

@@ -352,7 +352,14 @@ function renderPrepare() {
   const targetSerial = stateInfo.serial || edlSerial;
   let summaryText, guidanceText;
   const boot = prepare.boot_verification || stateInfo.boot_verification || {};
-  const bootStatus = boot.status;
+  // The bridge reports the neutral default {"status":"pending"} even before a
+  // preparation session exists.  Treat that as "not started" unless there is
+  // an actual boot session to verify; otherwise the first 9008 connection
+  // shows a bogus pending check and a Re-check button that returns HTTP 400.
+  const bootStarted = Boolean(prepare.boot_session || stateInfo.boot_session ||
+    prepare.restore_pending || stateInfo.restore_pending ||
+    ["ok", "repaired", "needs_replug", "failed"].includes(boot.status));
+  const bootStatus = bootStarted ? boot.status : undefined;
   const restorePending = !["ok", "repaired"].includes(bootStatus) &&
     (!!prepare.restore_pending || !!stateInfo.restore_pending ||
      /[/\\]restore-/.test(stateInfo.boot_session || prepare.boot_session || ""));
@@ -464,11 +471,11 @@ function renderPrepare() {
       ? "数据保护：检测到已安装扩展；默认保留当前 /data 与扩展配置。写入 userdata 必须再次输入本机序列号。"
       : "数据保护：" + (guard.message || (guard.status === "clear" ? "未检测到已安装扩展；默认仍不写 userdata。" : "状态未知；默认不写 userdata。"));
   const bootWords = { pending: "等待启动验证（尚未完成）", ok: "启动验证通过", repaired: "已修复并通过启动验证", needs_replug: "需现场重插/唤醒后重新检测", failed: "启动验证失败；请保留回执并现场处理" };
-  $("prepare-boot").textContent = boot.status ? "启动验证：" + (bootWords[boot.status] || boot.status) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
-  $("prepare-boot").dataset.status = boot.status || "";
+  $("prepare-boot").textContent = bootStatus ? "启动验证：" + (bootWords[bootStatus] || bootStatus) + (boot.message ? " · " + boot.message : "") : "启动验证：尚未开始";
+  $("prepare-boot").dataset.status = bootStatus || "";
   const rootPhase = stateInfo.phase === "root_adb";
   $("prepare-unlock").hidden = rootPhase || !cap("edl");
-  $("prepare-verify-boot").hidden = !cap("edl") || !["pending", "needs_replug", "failed"].includes(boot.status);
+  $("prepare-verify-boot").hidden = !cap("edl") || !["pending", "needs_replug", "failed"].includes(bootStatus);
   const primaryActions = $("prepare-unlock")?.closest(".primary-actions");
   if (primaryActions) primaryActions.hidden = !cap("edl") || (rootPhase && $("prepare-verify-boot").hidden);
   const preparation = prepare.preparation_result || {};
@@ -497,7 +504,7 @@ function renderPrepare() {
   $("prepare-refresh").disabled = busy;
   $("prepare-identify").disabled = busy || inventory.mode === "multiple";
   $("prepare-unlock").disabled = busy || restorePending || usb.state === "qdl-900e" || inventory.mode !== "edl" || ["ok", "in-progress", "failed"].includes(stateInfo.steps?.prepare?.status) || !!prepareWarning || !(materials.ready_for_default ?? materials.ready) || !targetSerial || (include.checked && $("prepare-userdata-confirm").value !== targetSerial);
-  $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(boot.status);
+  $("prepare-verify-boot").disabled = busy || !["pending", "needs_replug", "failed"].includes(bootStatus);
   $("prepare-repair").disabled = busy || !boot.repair_available || !stateInfo.serial;
   $("prepare-restore").disabled = busy || restorePending || !prepare.restore?.available;
   $("prepare-reset").disabled = busy || restorePending;

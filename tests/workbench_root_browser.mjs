@@ -87,6 +87,8 @@ try {
     assert.equal(await page.locator("#prepare-include-userdata").isDisabled(), true, "self-built route must preserve userdata");
     await page.locator("#prepare-identify").click();
     await page.getByText("序列号 A1B2C3D4").waitFor();
+    assert.equal(await page.locator("#prepare-verify-boot").isVisible(), false, "fresh 9008 state has no boot session: verify-boot must stay hidden");
+    assert.match(await page.locator("#prepare-boot").innerText(), /启动验证：尚未开始/);
     const userdataAttempt = await api(page, "prepare/unlock", {
       serial: "A1B2C3D4", confirm: "A1B2C3D4", include_userdata: true, confirm_userdata: "A1B2C3D4",
     });

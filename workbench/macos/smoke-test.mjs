@@ -185,7 +185,7 @@ function assertRun(run, expected) {
   if (expected.mode === "webview") {
     record(result.mode === "webview", "ran the windowed/webview code path");
     record(result.webview_loaded === true, "WKWebView finished loading the shared frontend");
-    record(result.webview_js_capabilities === true, "frontend fetch('/api/capabilities') succeeded inside WKWebView");
+    record(result.webview_js_capabilities === true, "frontend fetch('/api/capabilities') and window.confirm() succeeded inside WKWebView");
     record(typeof result.webview_title === "string" && result.webview_title.length > 0, "WKWebView page title present");
   } else {
     record(result.mode === "headless", "ran the headless code path");
