@@ -122,8 +122,9 @@ Action 5 原厂**没有机内实时 LUT**：只能在拍摄后把素材导入 Mi
 ### 推荐免费 LUT 来源
 
 - [松影俱乐部（松下影像）实时 LUT 库](https://www.panasonicshuma.cn/RealtimeLUTLibrary/list.aspx?lcid=113)
+- [大疆官方 Action 5 Pro Rec.709 to Color Grading LUTs（梅、兰、竹、菊四款打包 ZIP）](https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/AC204%E8%BD%AF%E4%BB%B6/%E5%A4%A7%E5%B8%88%E6%BB%A4%E9%95%9C/DJI%20OSMO%20Action%205%20Pro%20Rec.709%20to%20Color%20Grading%20LUTs.zip)
 
-**仅推荐下载/安装其中基于松下 STD 标准色彩风格制作的 LUT。** 不要选为 V-Log、HLG 等输入风格制作的 LUT；当前拍照 LUT 走标准 RGB/709 输入，输入风格不匹配会导致颜色不对。下载 `.cube` 后，按上面的路径复制到 `A5Enhance/LUT/` 即可。
+**请使用基于标准 Rec.709 / 松下 STD（标准）色彩风格制作的 LUT；上面大疆官方套装即为 Rec.709 → Color Grading，适配当前路径。** 不要选为 V-Log、HLG 等输入风格制作的 LUT；当前拍照 LUT 走标准 RGB/709 输入，输入风格不匹配会导致颜色不对。下载 `.cube` 后，按上面的路径复制到 `A5Enhance/LUT/` 即可。
 
 ## 三步开始
 

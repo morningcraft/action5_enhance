@@ -1,3 +1,9 @@
+## 2026-12-20 — README 增加大疆官方 Action 5 Pro 梅兰竹菊 LUT 下载
+
+- 中英文 README 的“推荐免费 LUT 来源”加入大疆官方 `DJI OSMO Action 5 Pro Rec.709 to Color Grading LUTs.zip` 链接：梅、兰、竹、菊四个 .cube 打包。
+- 链接指向 DJI 官方 CDN；ZIP 已核对 5,504,597 bytes、SHA-256 `db76e1d80ecf3a0d97a9f2e34671f32c51d4b2910341d14ae59a50a0fbd9349d`，内部含 Mei/Ju/Zhu/Lan 四个 .cube。仓库不转存该包。
+- 说明同步为：标准 Rec.709 / 松下 STD 输入可用；V-Log/HLG 等输入风格不要用。
+
 ## 2026-12-20 — Workbench 0.5.2.1（macOS 热修）
 
 - 根因：macOS App 的 WKWebView 没有 `WKUIDelegate`，`window.confirm()` 静默返回 false；“备份并解锁相机”在发 `/api/prepare/unlock` 前就返回，所以点击无反应。Android 已有 `WorkbenchWebChromeClient.onJsConfirm`，同版 Android 正常。

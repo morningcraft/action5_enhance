@@ -119,11 +119,12 @@ Install `photo-enhance` in Workbench. It depends on `Foundation`; Workbench adds
 
 > The repository does not ship `.cube` files or LUT assets; use your own.
 
-### Recommended free LUT source
+### Recommended free LUT sources
 
 - [Songying Club / 松下影像 real-time LUT library](https://www.panasonicshuma.cn/RealtimeLUTLibrary/list.aspx?lcid=113)
+- [DJI official Action 5 Pro Rec.709 to Color Grading LUTs (Mei, Lan, Zhu, Ju; ZIP)](https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/AC204%E8%BD%AF%E4%BB%B6/%E5%A4%A7%E5%B8%88%E6%BB%A4%E9%95%9C/DJI%20OSMO%20Action%205%20Pro%20Rec.709%20to%20Color%20Grading%20LUTs.zip)
 
-**Only LUTs designed for the Panasonic STD (Standard) color style are recommended.** Do not use LUTs made for V-Log, HLG or other input styles: the current photo LUT path expects standard RGB/709 input, and a mismatched input will produce wrong colors. Download the `.cube` and copy it into `A5Enhance/LUT/` as described above.
+**Use LUTs made for standard Rec.709 / Panasonic STD (Standard) input.** The DJI official pack above is Rec.709 → Color Grading and fits this path. Do not use LUTs made for V-Log, HLG or other input styles: the current photo LUT path expects standard RGB/709 input, and a mismatched input will produce wrong colors. Download the `.cube` and copy it into `A5Enhance/LUT/` as described above.
 
 ## Quick start
 
