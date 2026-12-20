@@ -34,3 +34,12 @@
 - 手机正在充电：改为 C-to-C 主从握手有随机性；显示正在快充/正在充电时先别换线别换方向，拔插重试，约 50% 一次，通常 10 次内成功；仍不行才检查线/换方向/换线。
 - 新增「想完全回到原厂状态？」：确认只做相机「恢复出厂设置」不够，要先用 Workbench「设备状态 → 更多操作 → 恢复原厂或回滚本次准备」恢复 ABL/devinfo，再到 Action 设置 → 恢复出厂设置清数据。并修改“不要乱点”文案。
 - 版本 ?v=9；Cloudflare 40文件+index=41对象；本地+公网 200，Android 22 shot、mac 15 shot，图片 broken0/errs0，mobile 390，无 md 链接。
+
+
+## round 10：回原厂入口移到 footer 前 + 全站 WebP 压缩（2026-12-20 21:12）
+
+- 修回原厂可见性：把 restore-stock 从 footer 后面移到 troubleshoot 之后、footer 之前；hero 顶部导航与 macOS/Android 两个 route-nav 都加了「回原厂」锚点。DOM: parent=MAIN, next=page-footer, 两系统 restoreVisible=true / navLink=true / topLink=true，sectionIndex=7。
+- 全站 34 张截图/实拍转 WebP（q80, method 6）；icon-96.png 保留。HTML/CSS/JS 引用和 README/PHOTO_SHOTS 路径同步为 .webp；旧 PNG/JPG 文件删掉，?v=10。
+- 压缩：assets 6,791,964 → 1,773,982 bytes（约 74% 下降），tutorial 整目录 6.7MB → 1.9MB。全部传输（解析 static + assets）本地 Playwright transferKB 1781；公网 1758。
+- 验证：Android 22 shot、Mac 15 shot；图片 all loaded/broken0/errs0；mobile 390 无溢出；所有 34 webp 引用有效、无 unused/missing、无重复 id；live style.css?v=10。
+- 第一次 upload 遇临时 SSL EOF；重试成功；公网第一次连接被关闭，curl 200 后 Playwright 通过。

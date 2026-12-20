@@ -1,28 +1,44 @@
 {
-  "checked_at": "2026-12-20T21:16:00+08:00",
-  "base_commit": "fba7d8c",
+  "checked_at": "2026-12-20T21:15:00+08:00",
+  "base_commit": "42f667d",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
   "files": 40,
   "r2_objects": 41,
-  "cache_bust": "?v=9",
-  "revision": "round 9 wording corrections: release button, QUSB two popups, C-to-C retry randomness, restore-to-stock, remove FactoryMode cautions",
-  "live": {
-    "android_status": 200,
+  "payload": {
+    "total_bytes_after": 1880164,
+    "total_bytes_before": 6897798,
+    "assets_bytes_after": 1773982,
+    "assets_bytes_before": 6791964,
+    "reduction_pct": 74,
+    "format": "webp",
+    "quality": 80
+  },
+  "restore_visibility": {
+    "moved_before_footer": true,
+    "android": true,
+    "macos": true,
+    "nav_link_android": true,
+    "nav_link_macos": true,
+    "top_nav_link": true
+  },
+  "validation": {
     "android_visible_shots": 22,
-    "macos_status": 200,
     "macos_visible_shots": 15,
-    "release_reminder_count_android": 1,
-    "release_reminder_count_macos": 1,
-    "two_qusb_popups_text": true,
-    "no_reversed_wording": true,
-    "no_factory_mode_caution": true,
-    "no_factory_mode_faq": true,
-    "retry_tip_macos": true,
-    "restore_section": true,
     "broken_images": 0,
     "console_errors": 0,
     "mobile_scroll_width": 390,
-    "md_links": 0,
-    "style_v9": true
+    "missing_assets": 0,
+    "unused_assets": 0,
+    "webp_asset_count": 34,
+    "old_extension_image_refs": 0,
+    "all_images_loaded": true,
+    "live_transfer_kb": 1758,
+    "local_transfer_kb": 1781
+  },
+  "cache_bust": "?v=10",
+  "cloudflare": {
+    "objects": 41,
+    "old_png_jpg_objects_deleted": 34,
+    "status": 200
   }
 }

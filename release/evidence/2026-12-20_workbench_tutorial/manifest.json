@@ -1,104 +1,94 @@
 {
-  "generated_at": "2026-12-20T21:16:00+08:00",
-  "base_commit": "fba7d8c",
-  "revision": "round 9 wording corrections",
+  "generated_at": "2026-12-20T21:15:00+08:00",
+  "base_commit": "42f667d",
+  "revision": "round 10: restore visibility fix + WebP compression",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
   "file_count": 40,
   "files": [
     {
-      "path": "PHOTO_SHOTS.md",
-      "bytes": 2938,
-      "sha256": "da8dcb44b31de2e1cf6a2ccb646c5150e0fb0bc7db17c6f02b98024bb11b9a23"
+      "path": "assets/android-01-9008-ready.webp",
+      "bytes": 85274,
+      "sha256": "fce9f86ab1f932c2dd05ed6700e6cda5017473f1778f400b225d6b0be138c80e"
     },
     {
-      "path": "README.md",
-      "bytes": 2485,
-      "sha256": "db1cb5837a3c1d94f66da2586fdfa5563d8aa7fa210017d529c3ee983b0fb1e7"
+      "path": "assets/android-01-normal-usb.webp",
+      "bytes": 69006,
+      "sha256": "c0e505075ff90508665314b5f0610466e3ae25d17a4106ebdc1de798fb0d079a"
     },
     {
-      "path": "assets/android-01-9008-ready.png",
-      "bytes": 309907,
-      "sha256": "2acd5760444523df69b94ccb4ee8599df3324791c2bef6c182c49b77e10202e9"
+      "path": "assets/android-01b-9008-write-panel.webp",
+      "bytes": 67458,
+      "sha256": "6484153e076d23e4dcb29f746d14a5fa0a4bea126fe82ee2f9a402e8796fe4bd"
     },
     {
-      "path": "assets/android-01-normal-usb.png",
-      "bytes": 270283,
-      "sha256": "441a744ebd54ea56e8499da5990b48c829ecba7ba59e1e6254ab8c5a345bc8c4"
+      "path": "assets/android-02-write-progress.webp",
+      "bytes": 61778,
+      "sha256": "6466bce7e23c6a0eab7ea55270ccab61d2e7c2e2845e31a26f24a6adae3f2fce"
     },
     {
-      "path": "assets/android-01b-9008-write-panel.png",
-      "bytes": 215281,
-      "sha256": "3f6cae9b2afb804099eab5f06fa67c4beae1e682c6606c7eeec4ac53d33320b9"
+      "path": "assets/android-03-write-complete-top.webp",
+      "bytes": 91178,
+      "sha256": "f719e8bab3a90f96e57e9d03b5437760ef4a9068241c2837d9998dd01a2c7fb9"
     },
     {
-      "path": "assets/android-02-write-progress.png",
-      "bytes": 198941,
-      "sha256": "0fff74228acdad484954855eb44ca3c5e34e0be588c23159cfef24ad38ef3ee1"
+      "path": "assets/android-03b-write-complete-guide.webp",
+      "bytes": 97620,
+      "sha256": "7387a007019a50e94812498809bc7069e1f7b165d002136d702dad2e43a1b947"
     },
     {
-      "path": "assets/android-03-write-complete-top.png",
-      "bytes": 319874,
-      "sha256": "defea4b36c284fca83195b38851c43fa042b534bebe09f79ebd4aa8b4fd5a964"
+      "path": "assets/android-04-root-adb.webp",
+      "bytes": 80578,
+      "sha256": "98016c2398ccac518d078a53d03cfeedb5126fc3048434f534d4da9ae397c128"
     },
     {
-      "path": "assets/android-03b-write-complete-guide.png",
-      "bytes": 301038,
-      "sha256": "475224d0218b5f5fcbc2d9b2487068194e8c5ab4f0e4b222ed716cb4ab8b0e0f"
+      "path": "assets/android-05-root-verified.webp",
+      "bytes": 81414,
+      "sha256": "1f42b6638d9663bba733852623ee3ad05306391d83207aa347f938df319a4106"
     },
     {
-      "path": "assets/android-04-root-adb.png",
-      "bytes": 302776,
-      "sha256": "da36b64de16abaacdb6b9e541559fc4169d8bb928b93dfc194a0faa5cbe69a9d"
+      "path": "assets/android-06b-extension-packages.webp",
+      "bytes": 77686,
+      "sha256": "ef4cd416cf98770a043f10036c44b33bd792231c5e36a6769033ed18cdfc7379"
     },
     {
-      "path": "assets/android-05-root-verified.png",
-      "bytes": 294927,
-      "sha256": "92b894fa1f6c2246090784d55fa3e35b72ce1661c4cb11c3dd0315c3a845decd"
+      "path": "assets/android-07-install-review.webp",
+      "bytes": 23400,
+      "sha256": "db8b63cde8aa067b8a84af950942e5c4bae59593a7da2d0aab3209032a5b6c64"
     },
     {
-      "path": "assets/android-06b-extension-packages.png",
-      "bytes": 242083,
-      "sha256": "3fbbb58b57cf3419d389a494d32dc5a684863b746d6c9e4ee46f575a8dff01c5"
+      "path": "assets/android-08-installed-packages.webp",
+      "bytes": 31100,
+      "sha256": "389f41e922bdd79342413d2d3a9900fa2fae2397e3487c0d8c200e63a0208fbd"
     },
     {
-      "path": "assets/android-07-install-review.png",
-      "bytes": 246204,
-      "sha256": "5177dbfca62bc59216e2d05c4467c22e8108ccbdacf140c1e54ae9923f529b7d"
+      "path": "assets/android-08-installed.webp",
+      "bytes": 73228,
+      "sha256": "f9da329216db0419cd394aec2143da5f28b48cbf66510736e3bcaf37028d6230"
     },
     {
-      "path": "assets/android-08-installed-packages.png",
-      "bytes": 93507,
-      "sha256": "67fb23a82551bd5ce86ed15d4ef27916460e8d35ea643c508e6a87b9dfa58c27"
+      "path": "assets/android-09-9008-usb-permission.webp",
+      "bytes": 38790,
+      "sha256": "a1d1f6fdad83d2bcc0480906e6fb002b24fc0da6d1129b7e7bdd87cad332374b"
     },
     {
-      "path": "assets/android-08-installed.png",
-      "bytes": 232506,
-      "sha256": "b504b26fc61fd0628ab436766498d1cb51667881738dd11503e10a9235221aff"
+      "path": "assets/android-10-9008-usb-open-permission.webp",
+      "bytes": 47316,
+      "sha256": "914ab7bf5719c62c528486d91f1bbcb3f21a6e8dc3fb617e54a3620676547f83"
     },
     {
-      "path": "assets/android-09-9008-usb-permission.png",
-      "bytes": 217148,
-      "sha256": "e50abdd4824d761710839f291f58412edab3009409046286bcab43e7e0624e5d"
+      "path": "assets/android-real-extensions.webp",
+      "bytes": 32128,
+      "sha256": "54cfb8ac8d0d40a6ca98a693dd1bcb8bca865db7f55982168a1971d98a82aa1b"
     },
     {
-      "path": "assets/android-10-9008-usb-open-permission.png",
-      "bytes": 256635,
-      "sha256": "9487ee3196a87a19bacce29a5b2b7335dfd2adcb79daa6266e845d6f0106617c"
+      "path": "assets/android-state-none.webp",
+      "bytes": 70752,
+      "sha256": "11f34fc3c526c2bfea2977617d4d86a866836d3ce728f31ff2126e5bc4f8e67c"
     },
     {
-      "path": "assets/android-real-extensions.jpg",
-      "bytes": 80120,
-      "sha256": "3824541a2d18ae64873a8a63c2ab6a5a006103c996d5edb9d89513e77204a90d"
-    },
-    {
-      "path": "assets/android-state-none.png",
-      "bytes": 277948,
-      "sha256": "d58ed734fcf6879b6af1b28a54cb44cf9e80aa6b85303b9dfb3912afeac55302"
-    },
-    {
-      "path": "assets/camera-lut-menu.png",
-      "bytes": 28009,
-      "sha256": "4927ad76c3ed9a1d9618a3cb313c1157f9fdea8898fc3ab942499ec6314b1e07"
+      "path": "assets/camera-lut-menu.webp",
+      "bytes": 10122,
+      "sha256": "ef519b183bc92093aa531e9fdae9072223cf22107524ad531b6040c1d67e734c"
     },
     {
       "path": "assets/icon-96.png",
@@ -106,94 +96,104 @@
       "sha256": "7314b927baa9e4538e766c535f507400ec51009e85d05a85769a756a799eaad9"
     },
     {
-      "path": "assets/macos-01-normal-usb.png",
-      "bytes": 209431,
-      "sha256": "9290b70f4129686a8fd8190e868278e260c31fe28a23dfe7c037d98acbcee468"
+      "path": "assets/macos-01-normal-usb.webp",
+      "bytes": 49378,
+      "sha256": "212b103da8263a939f0e26ea3429f51a288f4bf7ccc61962b5c6839fda88aca4"
     },
     {
-      "path": "assets/macos-02-9008-ready.png",
-      "bytes": 211924,
-      "sha256": "5be5afa31601a3b36d087578b43979ec35a78533d8e24f23d300f43fcbca3a07"
+      "path": "assets/macos-02-9008-ready.webp",
+      "bytes": 50358,
+      "sha256": "692517ed6fb87bea26eceac54060198f7d1bba6422b19f5c8b2bb99a317c6cb4"
     },
     {
-      "path": "assets/macos-03-waiting-boot.png",
-      "bytes": 242815,
-      "sha256": "02f3df1d272e49e37f5e2588d3c37ee8db1d67361e9ad4d20043deae3bce31a4"
+      "path": "assets/macos-03-waiting-boot.webp",
+      "bytes": 59268,
+      "sha256": "61f875312827e75f76d3add83900c71222f1cc52570bc0816d5a3b4972e779d9"
     },
     {
-      "path": "assets/macos-04-boot-verified.png",
-      "bytes": 234755,
-      "sha256": "22c064d780ed44d191f9a36d3e14da7ef33253da12a2245333996f2e93680482"
+      "path": "assets/macos-04-boot-verified.webp",
+      "bytes": 55832,
+      "sha256": "2bfb3ce8753585ebf4a09230102158dbe3c060c85afc895aaac4e70a5cc88aed"
     },
     {
-      "path": "assets/macos-05-extensions.png",
-      "bytes": 200775,
-      "sha256": "dae6a29535394c5ec3503291b36de64a3567501f17545ebc5d064c4f8d5078ce"
+      "path": "assets/macos-05-extensions.webp",
+      "bytes": 51560,
+      "sha256": "3c11bc4de7babd1b6d114dd809443abef89bbf7c3f3a091b6d5938d1ef331ed6"
     },
     {
-      "path": "assets/macos-06-install-review.png",
-      "bytes": 171669,
-      "sha256": "971ee7250488a1edd0e4ee84c637d225ec1dc5029ec202a5fe1c39c5f67cb28b"
+      "path": "assets/macos-06-install-review.webp",
+      "bytes": 14834,
+      "sha256": "d226e6333b06a475763d78d964cd309a79a81b33467aa775f23520f6a3567672"
     },
     {
-      "path": "assets/macos-07-installed.png",
-      "bytes": 176066,
-      "sha256": "1f66dfd6e5bf246ca9dab457e848d4ac2d0bdeb4191b1cfe49c7007ad028aee0"
+      "path": "assets/macos-07-installed.webp",
+      "bytes": 48192,
+      "sha256": "c32f6aeb88afb6c911eca3acdbfd43bba7b134341248cdc88324477edb2726cf"
     },
     {
-      "path": "assets/macos-adb-conflict.png",
-      "bytes": 185959,
-      "sha256": "af5a2d81148c1ba3fe107cae9c70188011edeba305c3bd65af55f4000d9a6af1"
+      "path": "assets/macos-adb-conflict.webp",
+      "bytes": 52096,
+      "sha256": "26dcb45afa1a31cdbd64c25392f12101a5b75338018918adccbb864bc8e36825"
     },
     {
-      "path": "assets/macos-state-none.png",
-      "bytes": 198563,
-      "sha256": "577b5861a56dfaf5e09a493194b59c0cfb2c481b612e96a80ae25d1f3df06a68"
+      "path": "assets/macos-state-none.webp",
+      "bytes": 45724,
+      "sha256": "cfb024694b967ad7c67fa6b6368e352bf6611cb5041facbc526c7cda4c7f1a76"
     },
     {
-      "path": "assets/macos-usb-required-dialog.png",
-      "bytes": 125604,
-      "sha256": "f9112186e719757fb61995fc08fea67d0bc006ade120a2351788f48925c4247c"
+      "path": "assets/macos-usb-required-dialog.webp",
+      "bytes": 24290,
+      "sha256": "bf7586593bd7ecb9cdeb314566cb2f2d91661375fdc13100b7ff194dfae6b7aa"
     },
     {
-      "path": "assets/photo-01-kit-android.jpg",
-      "bytes": 218117,
-      "sha256": "c2e2a0425557f29fc3c45ab03e7a90debd0727511a9e04bf3b51583a980f8c10"
+      "path": "assets/photo-01-kit-android.webp",
+      "bytes": 64732,
+      "sha256": "06847dbba922c9b470e6ad32ea673531453b630514db040c8b2d02d0dd8eab41"
     },
     {
-      "path": "assets/photo-01-kit-mac.jpg",
-      "bytes": 205191,
-      "sha256": "6f059e59eb80b9f03dc11d1b47b0fc439bdb7074b6b4404fd909c319f2cb6d53"
+      "path": "assets/photo-01-kit-mac.webp",
+      "bytes": 52854,
+      "sha256": "f596169664872fae9c32e8e4d226589aaaa301528f78eac2c26fea9807cbc67f"
     },
     {
-      "path": "assets/photo-02-battery-out.jpg",
-      "bytes": 113781,
-      "sha256": "b62fb57d4ffbe8184faf4397f702211d708f2f05c267ddb2e11932bbc4020453"
+      "path": "assets/photo-02-battery-out.webp",
+      "bytes": 35154,
+      "sha256": "2e65de479b57753bc17cc03e1fc07d219b53662d90f5c03fad74a4f250240b64"
     },
     {
-      "path": "assets/photo-03-button-hold.jpg",
-      "bytes": 142758,
-      "sha256": "691eb762879724403c0b5540116fdec2fb685bb07bbd95f664ed9ed09aad8884"
+      "path": "assets/photo-03-button-hold.webp",
+      "bytes": 42636,
+      "sha256": "72dd758c40da0d80f84257374cba2cc6c93f362caf15d48dacab051796a69d6c"
     },
     {
-      "path": "assets/photo-03-charge-only.jpg",
-      "bytes": 117329,
-      "sha256": "d2ec161df611ead96880b970511440465dfa161ed0b350ab4360843ebcebc060"
+      "path": "assets/photo-03-charge-only.webp",
+      "bytes": 37534,
+      "sha256": "e4a121399cd2e324668192222be6784f01261e144da55b193c76852f35b3b551"
     },
     {
-      "path": "assets/photo-04-android-permission-charging.jpg",
-      "bytes": 67593,
-      "sha256": "0894cfbfcee9daf7a85af3fd903ae4ea99464ca812e37edbf02e166dd53a44a7"
+      "path": "assets/photo-04-android-permission-charging.webp",
+      "bytes": 23952,
+      "sha256": "636eeb8d22b80c5e829ce60173312d15309ccb0190731fa33526764b01dd0216"
     },
     {
-      "path": "assets/photo-04-android-permission.jpg",
-      "bytes": 82447,
-      "sha256": "c885ea3cd519535478395352bb5b86b437778175dd455a1fc064040e83450c9a"
+      "path": "assets/photo-04-android-permission.webp",
+      "bytes": 26760,
+      "sha256": "329fc12ceeb4d845392407676899616fa2721cba3b468ee2acec383f1d9e78fb"
     },
     {
       "path": "index.html",
-      "bytes": 61494,
-      "sha256": "7dc43578173486f1e05664ad2b3c35c53156b2ccebbacfd2307c566bf47642da"
+      "bytes": 61759,
+      "sha256": "5a3ca44a680f454266089aa8f43607cb64b98fa91bb3afb99145c39a53bd8add"
+    },
+    {
+      "path": "PHOTO_SHOTS.md",
+      "bytes": 2950,
+      "sha256": "ea9f0b8cfdc3bade43497afa2bbbac8ec1f1c44b8cf41f10678a95a955fac49f"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2556,
+      "sha256": "bc39c4afe5e610815e2693cb8c4b0ce7816140752a46bd77e188243db28824c2"
     },
     {
       "path": "style.css",

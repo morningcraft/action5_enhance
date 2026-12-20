@@ -1,3 +1,10 @@
+## 2026-12-20 晚 — 回原厂入口两系统可见 + 全站 WebP 压缩
+
+- 修「想完全回到原厂状态？」只在 macOS 出现：该段原先落在 footer 后面；现移到 troubleshoot 之后/footer 之前，并在 hero 顶部导航和 macOS/Android route-nav 都加「回原厂」链接。DOM 验证两系统 parent=MAIN,next=footer,visible；导航均可见。
+- 全站 34 张截图/实拍转 WebP q80（method6, 1200×900 等原尺寸不变）；更新 HTML/README/PHOTO_SHOTS 引用到 .webp，删除旧 PNG/JPG 对象；icon 保留 PNG。
+- 资产 payload 6.79MB→1.77MB（约-74%），总目录 6.9MB→1.9MB；本地/公网全图加载 0 broken/errs，transfer ~1.78MB；?v=10，Cloudflare 40 文件+index=41对象（删旧 34 图对象）。
+- 本轮仅文档/教程资源改动，无设备操作。
+
 ## 2026-12-20 晚 — 教程小修：可松按钮、QUSB 两次弹窗、C-to-C 重插重试、回原厂说明
 
 - 深刷线：看到 9008/EDL 已连接后明确提醒「可以松开按钮，后面不需要一直按着」；macOS/Android 各一处。
