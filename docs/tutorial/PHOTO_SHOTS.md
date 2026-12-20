@@ -1,12 +1,30 @@
-# 现场实拍位清单（P1–P4）
+# 现场实拍位清单（2026-12-20）
 
-教程当前用 SVG 版式占位等待实拍。拍摄时不要包含机身序列号、快递单或其他隐私信息。
+## 已收到并已用上（用户 16:56–16:58 同步到 Downloads）
 
-| 编号 | 对应段落 | 拍的画面 | 当前占位 | 建议实拍文件 |
+| 位置 | 画面 | 最终文件 | 处理 |
+|---|---|---|---|
+| P3 | 相机屏幕 USB 菜单，选「仅充电」 | `assets/photo-03-charge-only.jpg` | 1200×800 裁切；黄框 + 箭头 + 数字 1 标出「仅充电」 |
+| P4 | Android USB 权限弹窗「要允许 Action 5 工作台访问…」 | `assets/photo-04-android-permission.jpg` | 1060×660 裁切；序列号已隐藏；黄框箭头标出「确定」 |
+| P4（错误示例） | Android 顶部「反充中」= 手机在充电 | `assets/photo-04-android-reversed.jpg` | 560×790；序号已隐藏；黄框标出「反充中」 |
+| 额外 | Android 手机上的实际扩展包页面 | `assets/android-real-extensions.jpg` | 560×895 裁切；作“真手机页面”补充截图 |
+
+原始文件来自 `~/Downloads`：
+`MVIMG_20261220_165641.jpg`、
+`Screenshot_2026-12-20-16-57-42-252_com.android.systemui.jpg`、
+`Screenshot_2026-12-20-16-57-44-323_com.android.systemui.jpg`、
+`Screenshot_2026-12-20-16-58-08-213_dev.action5.workbench.jpg`。
+
+## 仍待补的实拍（2 张）
+
+| 编号 | 对应段落 | 要拍的画面 | 当前占位 | 将来文件 |
 |---|---|---|---|---|
-| P1 | 开始前 | Action 5 Pro、深刷线、普通 USB-C 数据线、Mac 或 Android 手机平铺；建议俯拍横幅 | `assets/photo-01-kit.svg` | `assets/photo-01-kit.jpg` |
-| P2 | 01 接深刷线 | 深刷线接相机 USB-C 的特写，带线控按钮和按住按钮的手指 | `assets/photo-02-deep-flash.svg` | `assets/photo-02-deep-flash.jpg` |
-| P3 | 02A / 02B 换线 | 相机屏幕的 USB 菜单，选中「仅充电」 | `assets/photo-03-charge-only.svg` | `assets/photo-03-charge-only.jpg` |
-| P4 | 02B Android | Android 手机 + OTG 转接/数据线接相机；USB 权限弹窗（点允许） | `assets/photo-04-android-otg.svg` | `assets/photo-04-android-otg.jpg` |
+| P1 | 开始前 | Action 5 Pro、深刷线、普通 USB-C 数据线、Mac 或 Android 手机平铺 | `assets/photo-01-kit.svg` | `assets/photo-01-kit.jpg` |
+| P2 | 路线第 1 步 | 深刷线接相机 USB-C 的特写，带线控按钮和按住按钮的手指 | `assets/photo-02-deep-flash.svg` | `assets/photo-02-deep-flash.jpg` |
 
-换成实拍时：把同编号的 .jpg 放进 `assets/`，把 `index.html` 里对应 `photo-0N-*.svg` 的引用改成 .jpg（同时更新 alt / width / height），再上传 Cloudflare。
+拍摄时不要包含机身序列号、快递单或其他隐私信息。
+
+## 使用说明
+
+当前页面已经按 **macOS / Android 分平台显示**：通过页面最上面的两个卡片选系统（也支持 `?os=macos` / `?os=android`），另一套的步骤和图片会隐藏。
+照片已直接引用；P1/P2 以后替换时，把对应 `.svg` 引用改成新的 `.jpg` 并更新 alt / width / height。

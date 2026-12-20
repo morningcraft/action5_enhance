@@ -1,60 +1,61 @@
 {
-  "checked_at": "2026-12-20T15:12:00+08:00",
-  "base_commit": "03dd5d5",
-  "revision": "plain-language + annotated screenshots (working tree)",
+  "checked_at": "2026-12-20T17:20:00+08:00",
+  "base_commit": "49ce241",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
-  "local_browser": {
-    "viewport": "1440x1000",
-    "scrollWidth": 1440,
-    "scrollHeight": 20624,
-    "shot_zoom_buttons": 20,
-    "signal_cards": 4,
-    "photo_slots": 4,
-    "img_elements": 25,
-    "broken_images_after_scroll": 0,
-    "console_errors": 0,
-    "duplicate_ids": 0,
-    "missing_local_assets": 0,
-    "missing_anchor_targets": 0,
-    "lightbox_open": true,
-    "lightbox_close_escape": true,
-    "mobile_viewport": "390x844 isMobile",
-    "mobile_innerWidth": 390,
-    "mobile_scrollWidth": 390
+  "files": 35,
+  "r2_objects": 36,
+  "initial_no_os": {
+    "visible_routes": 0,
+    "before_visible": false,
+    "picker_buttons": 2
   },
-  "public_browser": {
-    "status": 200,
-    "h1": "照着图走，第一次也能装好。",
-    "shot_zoom_buttons": 20,
-    "signal_cards": 4,
-    "photo_slots": 4,
+  "macos": {
+    "visible_routes": 1,
+    "visible_shot_zoom": 13,
+    "only_android_visible": 0,
+    "mac_route_contains_Android": false,
     "broken_images": 0,
     "console_errors": 0,
-    "jargon_in_body_innerText": false,
-    "lightbox_open": true,
-    "lightbox_close_escape": true,
-    "mobile_status": 200,
-    "mobile_innerWidth": 390,
-    "mobile_scrollWidth": 390
+    "jargon": false
+  },
+  "android": {
+    "visible_routes": 1,
+    "visible_shot_zoom": 19,
+    "only_mac_visible": 0,
+    "android_route_contains_macOS": false,
+    "broken_images": 0,
+    "console_errors": 0,
+    "jargon": false
+  },
+  "mobile": {
+    "width": 390,
+    "scrollWidthMac": 390,
+    "scrollWidthAndroid": 390
+  },
+  "lightbox": {
+    "open": true,
+    "escape_close": true
   },
   "cloudflare": {
-    "object_total_with_slash_index": 31,
-    "files": 30,
-    "old_route_screenshot_present": false,
-    "new_screens_present": [
-      "assets/android-03b-write-complete-guide.png",
-      "assets/android-06b-extension-packages.png"
+    "status": 200,
+    "h1": "第一次用 Workbench，照着图走。",
+    "picker_buttons": 2,
+    "stale_objects_deleted": [
+      "android-06-extensions.png",
+      "photo-03-charge-only.svg",
+      "photo-04-android-otg.svg"
     ],
-    "spot_check": {
-      "assets/macos-03-waiting-boot.png": {
-        "http": 200,
-        "bytes": 242706
-      }
-    }
+    "new_photos": [
+      "photo-03-charge-only.jpg",
+      "photo-04-android-permission.jpg",
+      "photo-04-android-reversed.jpg",
+      "android-real-extensions.jpg",
+      "macos-adb-conflict.png"
+    ]
   },
   "notes": [
-    "annotations: yellow boxes + numbered badges are baked into the screenshots; explanations live in the adjacent captions.",
-    "removed technical jargon and loader/SHA-256/route instructions per user's feedback.",
-    "no real camera was connected or written; all screens are actual front-end local fixture/mock states."
+    "shot-zoom total across both branches 29; only one route shown at a time (13 for macOS, 19 for Android including shared screens).",
+    "all screenshot annotations: yellow box + number; orange arrow only for action elements.",
+    "user-provided Android permission / reversed images have serials masked."
   ]
 }

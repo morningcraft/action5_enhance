@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Action 5 Workbench 新手图文教程：从深刷线到扩展包</title>
-<meta name="description" content="给第一次用 Action 5 Workbench 的 Action 5 Pro 用户：跟着带黄框的截图，从深刷线进入 9008、解锁、换线，到安装完扩展包。macOS 和 Android 都可以照着做。">
+<title>Action 5 Workbench 新手图文教程：先选系统，再照着图走</title>
+<meta name="description" content="Action 5 Pro 的 Workbench 新手图文教程。先选 macOS 或 Android，只显示对应系统：从没连接、普通 USB 到 9008，解锁、换线验证，再按需选择扩展包。">
 <meta name="theme-color" content="#1e1b17">
 <link rel="icon" href="assets/icon-96.png">
 <link rel="stylesheet" href="style.css">
@@ -18,510 +18,499 @@
     <nav class="hero-nav" aria-label="快速链接">
       <a class="hero-brand" href="https://github.com/morningcraft/action5_enhance" aria-label="Action 5 Enhance 仓库"><i aria-hidden="true"></i>Action 5 Workbench · 新手图文教程</a>
       <div class="hero-nav-links">
-        <a href="#signals">颜色小抄</a>
+        <a href="#os-picker">选系统</a>
         <a href="#before">开始前</a>
-        <a href="#enter-9008">进 9008</a>
-        <a href="#macos">macOS</a>
-        <a href="#android">Android</a>
-        <a href="#extensions">装扩展</a>
+        <a href="#extensions">扩展包</a>
+        <a href="#after">拍照 LUT</a>
         <a href="#troubleshoot">排错</a>
       </div>
     </nav>
     <div class="hero-main">
-      <p class="eyebrow">Action 5 Pro · 给第一次用 Workbench 的人</p>
-      <h1>照着图走，<br><span>第一次也能装好。</span></h1>
-      <p class="lede">不用背技术名词。看着截图里的小黄框：接上深刷线 → 进 9008 → 解锁 → 换线 → 装扩展包，顺序只有这几步。macOS 和 Android 都在这里。</p>
-      <div class="hero-actions">
-        <a class="btn" href="#signals">先学看颜色 ↓</a>
-        <a class="btn ghost" href="https://github.com/morningcraft/action5_enhance/releases/latest">下载最新版</a>
-      </div>
-      <ul class="hero-facts" aria-label="教程信息">
-        <li><b>适用</b><span>只支持 Action 5 Pro</span></li>
-        <li><b>系统</b><span>macOS / Android</span></li>
-        <li><b>用时</b><span>约 20–30 分钟</span></li>
-        <li><b>要准备</b><span>深刷线 + 普通 USB 线</span></li>
-      </ul>
+      <p class="eyebrow">Action 5 Pro · Workbench 图文教程</p>
+      <h1>第一次用 Workbench，照着图走。</h1>
+      <p class="lede">先在下面选 macOS 或 Android。选好以后，页面只显示这一种系统的步骤和截图。</p>
     </div>
   </div>
 </header>
 
-<main id="main" class="wrap layout">
-  <nav class="toc" aria-label="本页目录">
-    <p class="toc-label">本页目录</p>
-    <ol>
-      <li><a href="#signals">先看 · 颜色小抄</a></li>
-      <li><a href="#before">00 · 开始前</a></li>
-      <li><a href="#enter-9008">01 · 接深刷线进 9008</a></li>
-      <li><a href="#macos">02A · macOS 解锁</a></li>
-      <li><a href="#android">02B · Android 解锁</a></li>
-      <li><a href="#extensions">03 · 安装扩展包</a></li>
-      <li><a href="#after">04 · 拍照 LUT</a></li>
-      <li><a href="#troubleshoot">05 · 卡住了</a></li>
-      <li><a href="#photo-list">06 · 实拍位清单</a></li>
-    </ol>
-    <p class="toc-note">黄框和数字是截图上的提示标记。截图来自 Workbench 实际前端的本地模拟状态，带 P1–P4 的相框是待补现场实拍。</p>
-  </nav>
+<main id="main" class="wrap tutorial">
+  <section class="os-picker" id="os-picker" aria-labelledby="os-picker-title">
+    <p class="eyebrow">第一步</p>
+    <h2 id="os-picker-title">你用的是 Mac 还是 Android 手机？</h2>
+    <p>点一下。下面只显示你选的系统的步骤和图片；选错了可以随时换。</p>
+    <div class="os-options">
+      <button class="os-option" type="button" data-os-choice="macos" aria-pressed="false">
+        <span class="os-name">macOS</span>
+        <span class="os-sub">用 Mac + 深刷线</span>
+        <span class="os-go">看 macOS 的步骤 →</span>
+      </button>
+      <button class="os-option" type="button" data-os-choice="android" aria-pressed="false">
+        <span class="os-name">Android</span>
+        <span class="os-sub">用 Android 手机 + OTG 转接</span>
+        <span class="os-go">看 Android 的步骤 →</span>
+      </button>
+    </div>
+    <p class="os-status" id="os-status" aria-live="polite">还没选。点上面的卡片开始。</p>
+  </section>
+  <noscript><p class="callout warn">这个页面的系统选择需要 JavaScript。请启用后刷新。</p></noscript>
 
-  <div class="article">
-    <details class="mobile-toc">
-      <summary>本页目录：点开</summary>
-      <ol>
-        <li><a href="#signals">先看 · 颜色小抄</a></li>
-        <li><a href="#before">00 · 开始前</a></li>
-        <li><a href="#enter-9008">01 · 接深刷线进 9008</a></li>
-        <li><a href="#macos">02A · macOS 解锁</a></li>
-        <li><a href="#android">02B · Android 解锁</a></li>
-        <li><a href="#extensions">03 · 安装扩展包</a></li>
-        <li><a href="#after">04 · 拍照 LUT</a></li>
-        <li><a href="#troubleshoot">05 · 卡住了</a></li>
-        <li><a href="#photo-list">06 · 实拍位清单</a></li>
-      </ol>
-    </details>
+  <p class="pick-please">👇 先点上面的一张卡片，下面就会出现对应的步骤。</p>
 
-    <div class="sheet-note"><strong>先看这句：</strong>截图里的黄框和数字，是为了让你一眼看到“看哪里、点哪里”。界面里的小字看不懂也没关系，先找黄框。截图是 Workbench 实际前端的本地模拟状态，序列号 <code>A1B2C3D4</code> 只是示例。带 <span class="tag placeholder">P1–P4</span> 的图框是待补的现场实拍。</div>
+  <section class="chapter requires-os" id="before">
+    <header class="chapter-head">
+      <p class="chapter-num">开始</p>
+      <div><p class="chapter-kicker">准备 · 5 分钟</p><h2>准备这几样</h2></div>
+    </header>
+    <p class="lead"><strong>只支持 Action 5 Pro</strong>。其他相机不要照着做。</p>
+    <ul class="checklist">
+      <li><strong>Action 5 Pro</strong> 相机</li>
+      <li><strong>深刷线</strong>：带一个按钮的线</li>
+      <li><strong>普通 USB-C 数据线</strong>：后面换回它，优先 USB 3 线</li>
+      <li><strong>Mac 或 Android 手机</strong>；相机电量 50% 以上</li>
+    </ul>
 
-    <section class="chapter" id="signals">
-      <header class="chapter-head">
-        <p class="chapter-num">先看</p>
-        <div><p class="chapter-kicker">颜色小抄 · 30 秒</p><h2>看颜色，再读上面的字</h2></div>
-      </header>
-      <p class="lead">页面会用颜色和小圆点告诉你现在到哪一步了。不过颜色只是提示，<strong>要连同文字一起看</strong>。</p>
-
-      <div class="signal-grid">
-        <article class="signal green">
-          <p class="signal-swatch"><span class="signal-dot" aria-hidden="true"></span>绿色</p>
-          <h3>可以继续</h3>
-          <p>看到这些字，说明这一步对了：</p>
-          <ul><li>「9008/EDL 已连接」</li><li>「启动验证通过」</li><li>「Root 验证通过」</li><li>「操作完成」</li></ul>
-        </article>
-        <article class="signal wait">
-          <p class="signal-swatch"><span class="signal-spin" aria-hidden="true"></span>转圈 / 浅蓝</p>
-          <h3>等一下</h3>
-          <p>「正在写入解锁…」「正在验证…」「等待相机重新连接…」</p>
-          <p class="small">不要拔线，不要重复点。</p>
-        </article>
-        <article class="signal warn">
-          <p class="signal-swatch"><span class="signal-dot" aria-hidden="true"></span>黄色</p>
-          <h3>先别继续</h3>
-          <p>「900e 中间态」「等待 USB 授权」「需现场重插…」</p>
-          <p class="small">按页面提示处理，或翻到<a href="#troubleshoot">第 05 节</a>。</p>
-        </article>
-        <article class="signal bad">
-          <p class="signal-swatch"><span class="signal-dot" aria-hidden="true"></span>红色</p>
-          <h3>没成功</h3>
-          <p>看到「失败」或红色提示，不要急着重复点。先看页面写的解决办法，或翻到<a href="#troubleshoot">第 05 节</a>。</p>
-        </article>
-      </div>
-
-      <div class="callout warn"><p><strong>容易认错：绿色「普通 USB 已连接」不是 9008。</strong>它只是说相机连上了。要看到「<strong>9008/EDL 已连接</strong>」才算到了下一步——所以一定要把字读完。</p></div>
-    </section>
-
-    <section class="chapter" id="before">
-      <header class="chapter-head">
-        <p class="chapter-num">00</p>
-        <div><p class="chapter-kicker">开始前 · 5 分钟</p><h2>准备这几样东西</h2></div>
-      </header>
-      <p class="lead"><strong>只支持 Action 5 Pro</strong>。其他相机请不要照着做。</p>
-
-      <ul class="checklist">
-        <li><strong>Action 5 Pro</strong> 相机一台</li>
-        <li><strong>深刷线</strong>：带一个按钮的那种线</li>
-        <li><strong>普通 USB-C 数据线</strong>：后面要换回它，优先 USB 3 线</li>
-        <li><strong>Mac 或 Android 手机</strong>，电充足（相机电量 50% 以上，手机也要够电）</li>
-      </ul>
-
-      <div class="callout warn"><p><strong>开始前看一眼：</strong>解锁不会清掉你的照片和设置；过程中请保持电量，<strong>不要拔线、不要关 App、不要重复点</strong>。如果页面出现「失败」或红色提示，先停下来看第 05 节。</p></div>
-
-      <h3>下载 Workbench</h3>
+    <div class="only-mac">
       <div class="smooth">
-        <a class="download" href="https://github.com/morningcraft/action5_enhance/releases/latest"><b>macOS 版 ↓</b><span>Apple 芯片 Mac · macOS 13 以上</span><small>下载 .dmg 文件</small></a>
-        <a class="download" href="https://github.com/morningcraft/action5_enhance/releases/latest"><b>Android 版 ↓</b><span>Android 8.0 以上 · 支持 USB Host / OTG</span><small>下载 .apk 文件</small></a>
-        <a class="download" href="https://download.morningcraft.cc/action_enhance/workbench/latest/index.html"><b>备用下载入口 ↗</b><span>GitHub 打不开时，用 Cloudflare 的下载页</span><small>动作相机工作台</small></a>
+        <a class="download" href="https://github.com/morningcraft/action5_enhance/releases/latest"><b>macOS 最新版 ↓</b><span>Apple 芯片 Mac · macOS 13 以上</span><small>下载 .dmg 文件</small></a>
+        <a class="download" href="https://download.morningcraft.cc/action_enhance/workbench/latest/index.html"><b>备用下载入口 ↗</b><span>GitHub 打不开时用</span><small>Cloudflare 下载页</small></a>
       </div>
-      <p class="small">Mac 如果提示“无法打开”：到「系统设置 → 隐私与安全性」里允许，或右键 App 选「打开」。之前装过旧版且点解锁没反应，请下载最新版（0.5.2.1 或更新）。Android 如果装不上，先把旧版卸载再装。</p>
-
-      <figure class="photo-slot">
-        <img src="assets/photo-01-kit.svg" alt="现场实拍占位 P1：准备器材平铺，待补实拍" width="1200" height="720" loading="lazy">
-        <figcaption><span class="slot-label">实拍位 P1 · 待补</span>准备器材：Action 5 Pro、深刷线、普通 USB-C 数据线、Mac 或 Android 手机。</figcaption>
-      </figure>
-    </section>
-
-    <section class="chapter" id="enter-9008">
-      <header class="chapter-head">
-        <p class="chapter-num">01</p>
-        <div><p class="chapter-kicker">连接相机</p><h2>按住深刷线，看到 9008 再松手</h2></div>
-      </header>
-      <p class="lead">深刷线就是让相机进入 <strong>9008（EDL）</strong>的线。插上它，按一下线上按钮，等页面亮绿灯。</p>
-
-      <ol class="do-list">
-        <li><strong>插上深刷线</strong>一头接相机 USB-C，另一头接 Mac；用 Android 手机的话，可能需要 OTG 转接头。</li>
-        <li><strong>按住深刷线上的按钮别松</strong>。页面会自己刷新；看到左上角的标签变成<strong>绿色</strong>、而且写着<strong>「9008/EDL 已连接」</strong>，再松手。Android 可能要等约 30 秒，一直按住就好。</li>
-        <li><strong>读一遍字，再继续</strong>只有写「9008/EDL 已连接」才是进对了。你可以在截图里看到绿色标签长什么样。</li>
-      </ol>
-
-      <figure class="photo-slot">
-        <img src="assets/photo-02-deep-flash.svg" alt="现场实拍占位 P2：深刷线连接与按住按钮，待补实拍" width="1200" height="720" loading="lazy">
-        <figcaption><span class="slot-label">实拍位 P2 · 待补</span>深刷线连接特写：相机 USB-C 插头、线上的按键，手指按住按钮。</figcaption>
-      </figure>
-
-      <div class="pair">
-        <figure class="shot shot--mac">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/macos-02-9008-ready.png" data-zoom-alt="macOS 9008 已连接页面：黄框1标出顶部绿色 9008 标签，黄框2标出备份并解锁相机按钮" data-zoom-caption="macOS：① 看顶部绿色「9008/EDL 已连接」；② 到这里再点「备份并解锁相机」。">
-            <img src="assets/macos-02-9008-ready.png" alt="macOS：黄框1 顶部绿色 9008/EDL 已连接；黄框2 备份并解锁相机按钮" width="1200" height="900" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap">
-            <span class="figure-title">图 2 · macOS：看 1，再点 2</span>
-            <ul class="looks">
-              <li><span class="keynum">1</span><span><strong>看顶部</strong>：绿色 +「9008/EDL 已连接」。</span></li>
-              <li><span class="keynum">2</span><span><strong>点这里</strong>：进下一节点「备份并解锁相机」。</span></li>
-            </ul>
-          </figcaption>
-        </figure>
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-01-9008-ready.png" data-zoom-alt="Android 9008/EDL 已连接页面：黄框1标出顶部绿色 9008 标签" data-zoom-caption="Android：同样看顶部绿色「9008/EDL 已连接」。">
-            <img src="assets/android-01-9008-ready.png" alt="Android：黄框1 顶部绿色 9008/EDL 已连接" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap">
-            <span class="figure-title">图 3 · Android：同一个 9008 状态</span>
-            <ul class="looks">
-              <li><span class="keynum">1</span><span><strong>看顶部</strong>：绿色圆点 +「9008/EDL 已连接」。</span></li>
-            </ul>
-          </figcaption>
-        </figure>
+      <p class="small">第一次打开若被系统拦住：到「系统设置 → 隐私与安全性」允许，或右键 App → 打开。之前装过旧版且点解锁没反应，请换最新版。</p>
+    </div>
+    <div class="only-android">
+      <div class="smooth">
+        <a class="download" href="https://github.com/morningcraft/action5_enhance/releases/latest"><b>Android 最新版 ↓</b><span>Android 8.0 以上 · 支持 USB Host / OTG</span><small>下载 .apk 文件</small></a>
+        <a class="download" href="https://download.morningcraft.cc/action_enhance/workbench/latest/index.html"><b>备用下载入口 ↗</b><span>GitHub 打不开时用</span><small>Cloudflare 下载页</small></a>
       </div>
-
-      <details class="faq">
-        <summary>如果顶部是绿色，但写着「普通 USB 已连接」呢？</summary>
-        <div class="faq-body">
-          <p>那还不是 9008——只是相机用普通方式连上了。换成深刷线，再按上面的方法按住按钮。</p>
-          <figure class="shot">
-            <button class="shot-zoom" type="button" data-zoom-src="assets/macos-01-normal-usb.png" data-zoom-alt="macOS 普通 USB 状态：黄框1的绿色标签写着普通 USB 已连接，黄框2的备份并解锁按钮是灰色不可点的" data-zoom-caption="普通 USB 也显示绿色，但写的是「普通 USB 已连接」，还不到 9008。">
-              <img src="assets/macos-01-normal-usb.png" alt="macOS：绿色标签写普通 USB 已连接，解锁按钮是灰色的" width="1200" height="900" loading="lazy" decoding="async">
-              <span class="zoom-hint">点击放大</span>
-            </button>
-            <figcaption class="figcap"><span class="figure-title">图 1 · 这个“绿色”还不行</span><ul class="looks"><li><span class="keynum">1</span><span>写的是「普通 USB 已连接」。</span></li><li><span class="keynum">2</span><span>按钮是灰的，先别点。</span></li></ul></figcaption>
-          </figure>
-        </div>
-      </details>
-
-      <div class="callout warn"><p><strong>如果出现「900e 中间态」</strong>不要继续：拔掉深刷线，长按相机电源 10–20 秒，再重新按上面的方法进 9008。详见<a href="#troubleshoot">第 05 节</a>。</p></div>
-    </section>
-
-    <section class="chapter" id="macos">
-      <header class="chapter-head">
-        <p class="chapter-num">02A</p>
-        <div><p class="chapter-kicker">macOS 路线</p><h2>macOS：解锁 → 换线 → 启动验证</h2></div>
-      </header>
-      <p class="lead">看到 9008 后，macOS 只需要点一次「备份并解锁相机」，然后按提示换回普通 USB 线。</p>
-
-      <ol class="do-list">
-        <li><strong>点图 2 的 2 号框：<code>备份并解锁相机</code></strong>弹出一个确认窗口（上面有相机的 8 位编号），点「继续」。</li>
-        <li><strong>等它完成，期间不要拔线</strong>页面会出现「9008 写入完成」。接着它会自动开始启动验证，最长等 120 秒。</li>
-        <li><strong>按页面提示换线</strong>拔掉深刷线 → 换普通 USB-C 数据线接回 Mac → 按相机电源键 → 在相机 USB 菜单选「仅充电」 → 等 30–60 秒。</li>
-        <li><strong>看到绿色「启动验证通过」就成功</strong>顶部会变成「相机已 Root」，页面也会写「可以安装扩展包」。去<a href="#extensions">第 03 节</a>。</li>
-      </ol>
-
-      <figure class="shot">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/macos-03-waiting-boot.png" data-zoom-alt="macOS 解锁后的等待页面：黄框1标出仍在等待的启动验证，黄框2标出换线指引" data-zoom-caption="macOS：① 这里还在等待启动验证；② 按下方指引换线。">
-          <img src="assets/macos-03-waiting-boot.png" alt="macOS 解锁后等待启动验证：黄框1标出等待行，黄框2标出换线指引" width="1200" height="900" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap">
-          <span class="figure-title">图 4 · 解锁完，下一步该换线了</span>
-          <ul class="looks">
-            <li><span class="keynum">1</span><span>这里还在<strong>等待启动验证</strong>，还没好。</span></li>
-            <li><span class="keynum">2</span><span>照着这块文字，<strong>拔深刷线 → 换普通线 → 唤醒相机 → 选「仅充电」</strong>。</span></li>
-          </ul>
-        </figcaption>
-      </figure>
-
-      <figure class="photo-slot">
-        <img src="assets/photo-03-charge-only.svg" alt="现场实拍占位 P3：换回普通数据线，相机 USB 菜单选“仅充电”，待补实拍" width="1200" height="720" loading="lazy">
-        <figcaption><span class="slot-label">实拍位 P3 · 待补</span>换线后相机屏幕的 USB 菜单，特写「仅充电」选项。</figcaption>
-      </figure>
-
-      <figure class="shot">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/macos-04-boot-verified.png" data-zoom-alt="macOS 启动验证通过页面：黄框1 顶部相机已 Root，黄框2 绿色的启动验证通过" data-zoom-caption="macOS：① 顶部变绿「相机已 Root」；② 这条写「启动验证通过」。">
-          <img src="assets/macos-04-boot-verified.png" alt="macOS：黄框1 顶部相机已 Root，黄框2 启动验证通过" width="1200" height="900" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap">
-          <span class="figure-title">图 5 · macOS：成功了</span>
-          <ul class="looks">
-            <li><span class="keynum">1</span><span>顶部绿色「相机已 Root」。</span></li>
-            <li><span class="keynum">2</span><span>绿色「启动验证通过」。页面还会写「可以安装扩展包」。</span></li>
-          </ul>
-        </figcaption>
-      </figure>
-
-      <div class="callout info"><p><strong>120 秒后还没看到绿色？</strong>确认你已经换回普通 USB 线、相机已唤醒并选了「仅充电」。然后点页面上的「重新检测启动状态」。它只是检查，<strong>不要</strong>再点一次「备份并解锁相机」。</p></div>
-    </section>
-
-    <section class="chapter" id="android">
-      <header class="chapter-head">
-        <p class="chapter-num">02B</p>
-        <div><p class="chapter-kicker">Android 路线</p><h2>Android：写入解锁 → 换线 → 验证 Root</h2></div>
-      </header>
-      <p class="lead">Android 用同一套界面，但按钮名字不一样。不用找 macOS 的「备份并解锁相机」，改用下面两个按钮。</p>
-
-      <div class="callout info"><p><strong>先看 USB 接对了没：</strong>如果页面显示「C to C 线接反？手机在充电 = 主从反了」，或手机自己在充电，就拔掉重插、换方向或换 OTG 转接头。要变成<strong>相机被充电</strong>、手机弹出 USB 权限并点「允许」。</p></div>
-
-      <figure class="photo-slot">
-        <img src="assets/photo-04-android-otg.svg" alt="现场实拍占位 P4：Android OTG 连接与 USB 授权弹窗，待补实拍" width="1200" height="720" loading="lazy">
-        <figcaption><span class="slot-label">实拍位 P4 · 待补</span>Android 手机、OTG 转接/线与相机的连接；系统 USB 授权弹窗特写。</figcaption>
-      </figure>
-
-      <ol class="do-list">
-        <li><strong>看到 9008 后，往下滑</strong>就是图 6 的两个按钮。</li>
-        <li><strong>想先备份，就点 1 号框：<code>读取并备份（只读）</code></strong>它只读取，不改东西；不想备份可以跳过。</li>
-        <li><strong>要解锁，就点 2 号框：<code>写入解锁并重启（CP4）</code></strong>会出现两次确认，都点「确定 / 继续」。</li>
-        <li><strong>看到「正在写入解锁…」就手离开屏幕</strong>别拔线，别切到别的 App。图 7 的 1 号框就是它。</li>
-        <li><strong>等它写完</strong>出现「写入完成」，就按页面提示换线：拔深刷线 → 换普通 USB-C 数据线 → 相机开机等 30–60 秒（相机 USB 菜单选「仅充电」）。</li>
-        <li><strong>出现「Root ADB 已连接」后，点「验证 Root 状态」</strong>（图 9 的 2 号框）。看到绿色「Root 验证完成」就成功，去<a href="#extensions">第 03 节</a>。</li>
-      </ol>
-
-      <div class="phones">
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-01b-9008-write-panel.png" data-zoom-alt="Android 9008 写入面板：黄框1 只读备份，黄框2 写入解锁并重启 CP4" data-zoom-caption="Android：① 想先备份就点只读备份（可跳过）；② 要解锁就点「写入解锁并重启（CP4）」。">
-            <img src="assets/android-01b-9008-write-panel.png" alt="Android：黄框1 读取并备份（只读），黄框2 写入解锁并重启（CP4）" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 6 · Android：两个按钮</span><ul class="looks"><li><span class="keynum">1</span><span>只读备份，<strong>可跳过</strong>。</span></li><li><span class="keynum">2</span><span>要解锁就点它。</span></li></ul></figcaption>
-        </figure>
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-02-write-progress.png" data-zoom-alt="Android 正在写入解锁的进度条：黄框1 框出正在写入的提示" data-zoom-caption="Android：① 出现「正在写入解锁…」时，别拔线，等它完成。">
-            <img src="assets/android-02-write-progress.png" alt="Android：黄框1 正在写入解锁的进度提示" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 7 · Android：正在写入</span><ul class="looks"><li><span class="keynum">1</span><span>看到这个，就不要动手机，也别拔线。</span></li></ul></figcaption>
-        </figure>
-      </div>
-
-      <div class="phones">
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-03-write-complete-top.png" data-zoom-alt="Android 写入完成：黄框1 框出绿色的写入完成提示" data-zoom-caption="Android：① 绿色「写入完成」出现了。下一步按页面提示换线。">
-            <img src="assets/android-03-write-complete-top.png" alt="Android：黄框1 写入完成" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 8 · Android：写完了</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「写入完成」。这时可以换线了。</span></li></ul></figcaption>
-        </figure>
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-03b-write-complete-guide.png" data-zoom-alt="Android 写入完成后的换线指引：黄框2 框出完整的四步指引" data-zoom-caption="Android：② 页面给出的换线步骤——拔深刷线、换普通数据线、等 30–60 秒、再验证 Root。">
-            <img src="assets/android-03b-write-complete-guide.png" alt="Android：黄框2 换线验 Root 的四步提示" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 8-2 · Android：照着这 4 步换线</span><ul class="looks"><li><span class="keynum">2</span><span>页面已经写得很清楚：<strong>拔深刷线 → 换普通线 → 等 → 验证 Root</strong>。</span></li></ul></figcaption>
-        </figure>
-      </div>
-
-      <figure class="shot shot--android" style="max-width:320px;margin-inline:auto">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/android-04-root-adb.png" data-zoom-alt="Android 换线后：黄框1 顶部相机已 Root，黄框2 验证 Root 状态按钮" data-zoom-caption="Android：① 顶部绿色「相机已 Root」；② 点「验证 Root 状态」。">
-          <img src="assets/android-04-root-adb.png" alt="Android：黄框1 相机已 Root，黄框2 验证 Root 状态按钮" width="824" height="1830" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap"><span class="figure-title">图 9 · Android：换线后，点验证</span><ul class="looks"><li><span class="keynum">1</span><span>顶部变成「相机已 Root」。</span></li><li><span class="keynum">2</span><span>点它，再确认一次。</span></li></ul></figcaption>
-      </figure>
-
-      <figure class="shot shot--android" style="max-width:320px;margin-inline:auto">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/android-05-root-verified.png" data-zoom-alt="Android Root 验证通过：黄框1 框出绿色的 Root 验证完成提示" data-zoom-caption="Android：① 绿色「Root 验证完成」——成功。">
-          <img src="assets/android-05-root-verified.png" alt="Android：黄框1 绿色的 Root 验证完成提示" width="824" height="1830" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap"><span class="figure-title">图 10 · Android：成功</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「Root 验证完成」+「Root 验证通过」，接下来去装扩展包。</span></li></ul></figcaption>
-      </figure>
-    </section>
-
-    <section class="chapter" id="extensions">
-      <header class="chapter-head">
-        <p class="chapter-num">03</p>
-        <div><p class="chapter-kicker">两个平台一样</p><h2>装扩展包：四个都勾上，点安装</h2></div>
-      </header>
-      <p class="lead">只要页面写「可以安装扩展包」，就可以开始了。macOS 和 Android 操作一样。</p>
-
-      <ol class="do-list">
-        <li><strong>点顶部的「扩展包」</strong>（图 11 的 1 号框）。</li>
-        <li><strong>把四行都勾上</strong>Foundation、a5CLI、照片强化、工程界面能力包。看到图 12 的 2 号框里四个勾都有就行。</li>
-        <li><strong>往下滑，点「安装所选项」→ 在弹窗里点「确认」</strong>（图 13 的 1 和 2）。</li>
-        <li><strong>等相机重启完</strong>。看到绿色「操作完成」，四行都变成「已安装」（图 14 的 1 和 2），就全部装好了。</li>
-      </ol>
-
-      <div class="pair">
-        <figure class="shot shot--mac">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/macos-05-extensions.png" data-zoom-alt="macOS 扩展包页面：黄框1 扩展包标签，黄框2 四个包的选择区域" data-zoom-caption="macOS：① 先在顶部切到「扩展包」；② 下面四行的方框全部勾上。">
-            <img src="assets/macos-05-extensions.png" alt="macOS：黄框1 扩展包标签，黄框2 四个都勾上" width="1200" height="900" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 11 · macOS：切到扩展包</span><ul class="looks"><li><span class="keynum">1</span><span>点顶部的「扩展包」。</span></li><li><span class="keynum">2</span><span>四个方框都要打勾。默认只勾前两个时，把后两个也点上。</span></li></ul></figcaption>
-        </figure>
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-06-extensions.png" data-zoom-alt="Android 扩展包页面：黄框1 扩展包标签" data-zoom-caption="Android：一样在顶部切到「扩展包」。">
-            <img src="assets/android-06-extensions.png" alt="Android：黄框1 扩展包标签" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 11-2 · Android：同一页</span><ul class="looks"><li><span class="keynum">1</span><span>顶部切「扩展包」。</span></li></ul></figcaption>
-        </figure>
-      </div>
-
-      <figure class="shot shot--android" style="max-width:320px;margin-inline:auto">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/android-06b-extension-packages.png" data-zoom-alt="Android 扩展包列表：黄框2 框出四行能力包，前两行已经勾选" data-zoom-caption="Android：② 往下滑，看到四行以后，四个都勾上。">
-          <img src="assets/android-06b-extension-packages.png" alt="Android：黄框2 四行能力包都勾上" width="824" height="1830" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap"><span class="figure-title">图 12 · Android：四行都勾上</span><ul class="looks"><li><span class="keynum">2</span><span>前两行原本就有勾；记得把「照片强化」和「工程界面能力包」也勾上。</span></li></ul></figcaption>
-      </figure>
-
-      <p class="small">如果「照片强化」或「工程界面能力包」显示「未导入」：先点「检查更新」，再点「下载并导入」，回来后把这两个勾上。没网络的话，先装显示可安装的包。</p>
-
-      <figure class="shot">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/macos-06-install-review.png" data-zoom-alt="确认安装弹窗：黄框1 框出四个包的清单，黄框2 框出确认按钮" data-zoom-caption="macOS 的确认弹窗：① 看一眼四个包；② 点确认。">
-          <img src="assets/macos-06-install-review.png" alt="确认安装弹窗：黄框1 四个包的清单，黄框2 确认按钮" width="1200" height="900" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap"><span class="figure-title">图 13 · 最后确认：点 2 号框</span><ul class="looks"><li><span class="keynum">1</span><span>弹窗里应该看到四个包。</span></li><li><span class="keynum">2</span><span>点「确认」才开始安装。</span></li></ul></figcaption>
-      </figure>
-
-      <details class="faq">
-        <summary>手机上的确认弹窗也长这样吗？点这里看</summary>
-        <div class="faq-body">
-          <figure class="shot shot--android" style="max-width:310px;margin:0 auto 12px">
-            <button class="shot-zoom" type="button" data-zoom-src="assets/android-07-install-review.png" data-zoom-alt="Android 确认安装弹窗：黄框1 框出确认按钮" data-zoom-caption="Android：确认安装弹窗，点黄框 1 的确认。">
-              <img src="assets/android-07-install-review.png" alt="Android 确认安装弹窗：黄框1 确认按钮" width="824" height="1830" loading="lazy" decoding="async">
-              <span class="zoom-hint">点击放大</span>
-            </button>
-            <figcaption class="figcap"><ul class="looks"><li><span class="keynum">1</span><span>手机上也点「确认」。</span></li></ul></figcaption>
-          </figure>
-        </div>
-      </details>
-
-      <div class="pair">
-        <figure class="shot shot--mac">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/macos-07-installed.png" data-zoom-alt="macOS 安装完成后：黄框1 绿色操作完成，黄框2 四个包的状态都写已安装" data-zoom-caption="macOS：① 绿色「操作完成」；② 四行都显示「已安装」。">
-            <img src="assets/macos-07-installed.png" alt="macOS：黄框1 操作完成，黄框2 四个包已安装" width="1200" height="900" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 14 · macOS：全部装好了</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「操作完成」。</span></li><li><span class="keynum">2</span><span>右边四行都写「已安装」。</span></li></ul></figcaption>
-        </figure>
-        <figure class="shot shot--android">
-          <button class="shot-zoom" type="button" data-zoom-src="assets/android-08-installed.png" data-zoom-alt="Android 安装完成后：黄框1 操作完成，黄框2 四个包的状态都写已安装" data-zoom-caption="Android：① 绿色操作完成；② 四行都显示已安装。">
-            <img src="assets/android-08-installed.png" alt="Android：黄框1 操作完成，黄框2 四个包已安装" width="824" height="1830" loading="lazy" decoding="async">
-            <span class="zoom-hint">点击放大</span>
-          </button>
-          <figcaption class="figcap"><span class="figure-title">图 15 · Android：同样装好了</span><ul class="looks"><li><span class="keynum">1</span><span>「操作完成」。</span></li><li><span class="keynum">2</span><span>四行「已安装」。</span></li></ul></figcaption>
-        </figure>
-      </div>
-
-      <details class="faq">
-        <summary>想确认 Android 四个包都装好了？点开看完整列表</summary>
-        <div class="faq-body">
-          <figure class="shot shot--android" style="max-width:310px;margin:0 auto 14px">
-            <button class="shot-zoom" type="button" data-zoom-src="assets/android-08-installed-packages.png" data-zoom-alt="Android 四个能力包列表：黄框1 框出右边四个已安装的版本号" data-zoom-caption="Android：黄框 1 里四行都是已安装。">
-              <img src="assets/android-08-installed-packages.png" alt="Android：四行都已安装" width="756" height="834" loading="lazy" decoding="async">
-              <span class="zoom-hint">点击放大</span>
-            </button>
-            <figcaption class="figcap"><ul class="looks"><li><span class="keynum">1</span><span>Foundation、a5CLI、照片强化、工程界面能力包都写「已安装」。</span></li></ul></figcaption>
-          </figure>
-        </div>
-      </details>
-    </section>
-
-    <section class="chapter" id="after">
-      <header class="chapter-head">
-        <p class="chapter-num">04</p>
-        <div><p class="chapter-kicker">装完以后 · 可选</p><h2>给照片换个风格：在相机里用 LUT</h2></div>
-      </header>
-      <p class="lead">「照片强化」装好后，可以把 .cube 调色文件放进相机，在拍照模式里直接套用 LUT。</p>
-
-      <ol class="do-list">
-        <li><strong>下载一个 .cube 文件</strong>可以用 <a href="https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/AC204%E8%BD%AF%E4%BB%B6/%E5%A4%A7%E5%B8%88%E6%BB%A4%E9%95%9C/DJI%20OSMO%20Action%205%20Pro%20Rec.709%20to%20Color%20Grading%20LUTs.zip">大疆官方入门 LUT 包</a>（梅、兰、竹、菊）或其他来源，详见 <a href="https://github.com/morningcraft/action5_enhance/blob/main/README.zh-CN.md">README 的 LUT 推荐</a>。用标准 Rec.709 的 LUT，不要选 V-Log / HLG 的。</li>
-        <li><strong>把 .cube 放进相机</strong>在内建存储或 SD 卡根目录找到 <code>A5Enhance/LUT/</code> 文件夹，把 .cube 复制进去。</li>
-        <li><strong>重启相机</strong>然后到拍照模式，打开 LUT 菜单。</li>
-        <li><strong>在菜单里</strong>选 LUT 名字（图 16 的 1）→ 打开 <code>ON</code>（2）→ 点「确定」（3）。</li>
-      </ol>
-
-      <figure class="shot">
-        <button class="shot-zoom" type="button" data-zoom-src="assets/camera-lut-menu.png" data-zoom-alt="相机内 LUT 菜单：黄框1 框出大师-兰，黄框2 框出 ON，黄框3 框出确定" data-zoom-caption="相机里的 LUT 菜单：① 选 LUT 名字；② 打开 ON；③ 点确定。">
-          <img src="assets/camera-lut-menu.png" alt="相机内 LUT 菜单：① 选大师-兰，② ON，③ 确定" width="800" height="488" loading="lazy" decoding="async">
-          <span class="zoom-hint">点击放大</span>
-        </button>
-        <figcaption class="figcap"><span class="figure-title">图 16 · 相机 LUT 菜单</span><ul class="looks"><li><span class="keynum">1</span><span>选你要的 LUT。</span></li><li><span class="keynum">2</span><span>打开 ON。</span></li><li><span class="keynum">3</span><span>点「确定」。</span></li></ul></figcaption>
-      </figure>
-
-      <div class="callout"><p><strong>另外还有：</strong>照片强化会在拍照菜单里加入 <strong>2x</strong>、<strong>1:1 / 2.39:1</strong> 画幅和 <strong>JPEG+RAW</strong>。不用一次全开，慢慢试就好。</p></div>
-    </section>
-
-    <section class="chapter" id="troubleshoot">
-      <header class="chapter-head">
-        <p class="chapter-num">05</p>
-        <div><p class="chapter-kicker">卡住了时看这里</p><h2>最常遇到的几个问题</h2></div>
-      </header>
-
-      <div class="faq">
-        <details>
-          <summary>一直不出现「9008/EDL 已连接」</summary>
-          <div class="faq-body"><p>确认深刷线按钮按住了，Android 可以等约 30 秒；换一个 USB 口或换根线，别进 Fastboot。如果出现「900e 中间态」，拔掉深刷线，长按相机电源 10–20 秒，再重新进 9008。</p></div>
-        </details>
-        <details>
-          <summary>macOS 点「备份并解锁相机」没反应</summary>
-          <div class="faq-body"><p>之前版本有过确认弹窗不出现的问题。请下载并使用最新的 macOS 版（0.5.2.1 或更新），再点一次。</p></div>
-        </details>
-        <details>
-          <summary>换线后，启动验证一直等 / 超过 120 秒</summary>
-          <div class="faq-body"><p>确认拔掉了深刷线、换上普通 USB-C 数据线、按电源键唤醒，并且相机 USB 菜单选了「仅充电」。等 30–60 秒，再点「重新检测启动状态」。它只是再检查，不会重复写入。</p></div>
-        </details>
-        <details>
-          <summary>Android 手机在充电 / 没有弹出 USB 权限</summary>
-          <div class="faq-body"><p>这是 USB 主从方向反了：拔掉重插、换个方向或 OTG 转接头，直到<strong>相机被充电</strong>，手机弹出 USB 权限并点「允许」。不要用只充电、无数据的线。</p></div>
-        </details>
-        <details>
-          <summary>安装完一直「等待相机重新连接」</summary>
-          <div class="faq-body"><p>先等 10–60 秒，不要重复点。连接没回来时，拔掉 USB 线重新插，相机 USB 菜单选「仅充电」，再点页面上的「刷新状态」。</p></div>
-        </details>
-        <details>
-          <summary>找不到「照片强化」或「工程界面能力包」</summary>
-          <div class="faq-body"><p>先点「检查更新」，看到新版本后点「下载并导入」；回来后把对应方框勾上，再点「安装所选项」。</p></div>
-        </details>
-      </div>
-      <div class="callout warn"><p><strong>不要乱点：</strong>「恢复原厂 / 回滚」「修复原厂启动」「清除准备进度」这些按钮不是本教程的步骤。跟着上面的顺序做就好。</p></div>
-    </section>
-
-    <section class="chapter" id="photo-list">
-      <header class="chapter-head">
-        <p class="chapter-num">06</p>
-        <div><p class="chapter-kicker">现场实拍 · 待补</p><h2>还有 4 个实拍位</h2></div>
-      </header>
-      <p>这四处现在用示意图占位，等作者补上实拍。拍照时注意不要拍到序列号或快递单。</p>
-      <ol class="photo-list">
-        <li><b>P1 · 准备器材平铺</b><span>Action 5 Pro、深刷线、普通 USB-C 数据线、Mac 或 Android 手机。</span></li>
-        <li><b>P2 · 深刷线连接 + 按住按钮</b><span>相机 USB-C 插头和线控按钮特写，手指按住。</span></li>
-        <li><b>P3 · 换普通数据线：USB 菜单选「仅充电」</b><span>相机屏幕菜单特写。</span></li>
-        <li><b>P4 · Android OTG 连接 + USB 授权</b><span>手机、OTG 转接/数据线与相机的连接，以及 USB 权限弹窗。</span></li>
-      </ol>
-      <p class="small">文件名和拍摄要求见 <a href="PHOTO_SHOTS.md">PHOTO_SHOTS.md</a>。</p>
-    </section>
-
-    <div class="end-note">
-      <h2>再记一遍，只需 5 步</h2>
-      <ol>
-        <li>接深刷线，按住按钮，直到绿色「9008/EDL 已连接」出现。</li>
-        <li>macOS 点「备份并解锁相机」；Android 点「写入解锁并重启（CP4）」。</li>
-        <li>看到「写入完成」后，换成普通 USB-C 数据线，唤醒相机，选「仅充电」。</li>
-        <li>macOS 自动做「启动验证」；Android 点「验证 Root 状态」。变绿就成功了。</li>
-        <li>去「扩展包」→ 四个都勾上 →「安装所选项」→「确认」→ 等「操作完成」。</li>
-      </ol>
-      <p>装完后再去试试<a href="#after">拍照 LUT</a>。遇到问题：<a href="https://github.com/morningcraft/action5_enhance/issues">GitHub Issues</a>。</p>
-      <ul class="chips"><li>2026-12-20</li><li>macOS 0.5.2.1</li><li>Android 0.5.2</li></ul>
+      <p class="small">如果装不上，先卸载之前的旧版再装。手机要支持 USB Host；多数手机加一个 OTG 转接头就行。</p>
     </div>
 
-    <footer class="page-footer">
-      <div class="footer-row">
-        <p>非官方项目，与 DJI 没有隶属或授权关系。解锁、写分区有风险；请以你屏幕上的实际提示为准。</p>
-        <p class="top-link"><a href="#top">回到顶部 ↑</a></p>
+    <div class="callout warn"><p><strong>开始前看一下：</strong>解锁不会清掉你的照片和设置；过程中不要拔线、不要关 App、不要重复点。出现「失败」或红字就先停下来，看<a href="#troubleshoot">常见问题</a>。</p></div>
+
+    <div class="gallery gallery--2">
+<figure class="shot shot--photo">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/photo-01-kit.svg" data-zoom-alt="现场实拍占位 P1：准备器材平铺" data-zoom-caption="现场实拍位 P1 · 待补">
+    <img src="assets/photo-01-kit.svg" alt="现场实拍占位 P1：准备器材平铺" width="1200" height="720" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">现场实拍位 P1 · 待补</span><ul class="looks"><li><span class="keynum">待补</span><span>相机、深刷线、普通 USB-C 数据线、Mac 或 Android 手机。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--photo">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/photo-02-deep-flash.svg" data-zoom-alt="现场实拍占位 P2：深刷线连接与按住按钮" data-zoom-caption="现场实拍位 P2 · 待补">
+    <img src="assets/photo-02-deep-flash.svg" alt="现场实拍占位 P2：深刷线连接与按住按钮" width="1200" height="720" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">现场实拍位 P2 · 待补</span><ul class="looks"><li><span class="keynum">待补</span><span>深刷线接在相机 USB-C 上的特写，手指按住线上的按钮。</span></li></ul></figcaption>
+</figure>
+</div>
+  </section>
+
+  <section class="route route-macos" data-route="macos" aria-labelledby="mac-title">
+    <header class="route-head">
+      <p class="route-kicker">你选的是 · macOS</p>
+      <h2 id="mac-title">macOS：解锁 → 换线 → 启动验证</h2>
+      <p class="lead">下面只有 macOS 的步骤和截图。</p>
+      <p class="route-back"><a href="#os-picker">要换系统？回到上面重新选 ↑</a></p>
+      <nav class="route-nav" aria-label="macOS 路线步骤">
+        <a href="#mac-state">1 看状态</a><a href="#mac-unlock">2 点解锁</a><a href="#mac-switch">3 换线验证</a><a href="#extensions">4 选扩展包</a><a href="#after">拍照 LUT</a><a href="#troubleshoot">排错</a>
+      </nav>
+    </header>
+
+    <aside class="prompt-with-image" aria-labelledby="mac-adb-title">
+      <h3 id="mac-adb-title">打开 Workbench 时，如果弹出这个窗口</h3>
+      <p>点橙色框里蓝色的<strong>「结束并重启内置 ADB」</strong>。没弹出这个窗口就不用管。</p>
+      <figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-adb-conflict.png" data-zoom-alt="macOS 提示检测到其他 ADB 服务：橙色箭头和方框指向结束并重启内置 ADB 按钮" data-zoom-caption="打开时如果弹出这个窗口">
+    <img src="assets/macos-adb-conflict.png" alt="macOS 提示检测到其他 ADB 服务：橙色箭头和方框指向结束并重启内置 ADB 按钮" width="1180" height="658" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">打开时如果弹出这个窗口</span></figcaption>
+</figure>
+    </aside>
+
+    <section class="step" id="mac-state">
+      <div class="step-head"><span class="step-num">1</span><div><h3>先看状态：现在能不能点解锁？</h3></div></div>
+      <p>把深刷线接到 Mac 和相机，<strong>按住线上的按钮别松</strong>。页面会自己刷新。看顶部的状态：</p>
+      <div class="gallery gallery--3">
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-state-none.png" data-zoom-alt="macOS 未连接状态：黄框 1 标出顶部等待设备标签" data-zoom-caption="没连接相机">
+    <img src="assets/macos-state-none.png" alt="macOS 未连接状态：黄框 1 标出顶部等待设备标签" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">没连接相机</span><ul class="looks"><li><span class="keynum">1</span><span>顶部写「等待设备」 = 还没连上。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-01-normal-usb.png" data-zoom-alt="macOS 普通 USB 状态：顶部写普通 USB 已连接，解锁按钮为灰色" data-zoom-caption="普通 USB 已连接">
+    <img src="assets/macos-01-normal-usb.png" alt="macOS 普通 USB 状态：顶部写普通 USB 已连接，解锁按钮为灰色" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">普通 USB 已连接</span><ul class="looks"><li><span class="keynum">1</span><span>虽然变绿了，但写的是「普通 USB 已连接」——还不是 9008。</span></li><li><span class="keynum">2</span><span>这个按钮现在是灰的，先别点。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-02-9008-ready.png" data-zoom-alt="macOS 9008 已连接：顶部绿色 9008/EDL 已连接，备份并解锁相机按钮可点" data-zoom-caption="9008 已连接">
+    <img src="assets/macos-02-9008-ready.png" alt="macOS 9008 已连接：顶部绿色 9008/EDL 已连接，备份并解锁相机按钮可点" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">9008 已连接</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「9008/EDL 已连接」= 到了。</span></li><li><span class="keynum">2</span><span>这时才点这个「备份并解锁相机」。</span></li></ul></figcaption>
+</figure>
+</div>
+      <p>看到第 3 张图的绿色「9008/EDL 已连接」才松手。还没出现就再按住等一会儿；到 9008 后，才点下一节的按钮。</p>
+      <div class="callout warn"><p><strong>普通 USB 也显示绿色，但写的是「普通 USB 已连接」。</strong>那是说相机连上了，还没进 9008。换成深刷线，再按住按钮。如果出现「900e 中间态」：拔掉深刷线，长按电源 10–20 秒，再重来。</p></div>
+    </section>
+
+    <section class="step" id="mac-unlock">
+      <div class="step-head"><span class="step-num">2</span><div><h3>点「备份并解锁相机」→ 弹窗点「继续」</h3></div></div>
+      <p>到上面第 3 张图的 9008 画面后，点 2 号框的<strong>「备份并解锁相机」</strong>。会弹出一个确认窗：</p>
+      <div class="dialog-mock">
+        <div class="dialog-window">
+          <h4>确认解锁</h4>
+          <p>检测到 9008 相机 A1B2C3D4。
+会先备份，再准备解锁。
+保留照片与当前设置。
+完成后还会检查启动。是否继续？</p>
+          <div class="dialog-actions"><span>取消</span><span class="primary">继续</span></div>
+        </div>
+        <div class="dialog-side"><strong>点黄边高亮的「继续」。</strong><br>确认后，等页面显示「9008 写入完成」。期间不要拔线。<br><span class="small">弹窗原文较长，这里写的是意思。</span></div>
       </div>
-      <p class="small">教程最近更新：2026-12-20 · 源码与修改记录：<a href="https://github.com/morningcraft/action5_enhance/tree/main/docs/tutorial">GitHub / docs/tutorial</a> · 有问题可到 <a href="https://github.com/morningcraft/action5_enhance/issues">Issues</a> 反馈。</p>
-    </footer>
-  </div>
+    </section>
+
+    <section class="step" id="mac-switch">
+      <div class="step-head"><span class="step-num">3</span><div><h3>看到「写入完成」→ 换线 → 等「启动验证通过」</h3></div></div>
+      <p>写入完成后，页面会自动开始验证。按它的提示做这 4 件事：</p>
+      <ol class="do-list">
+        <li><strong>拔掉深刷线</strong>；</li>
+        <li><strong>换普通 USB-C 数据线</strong>接回 Mac；</li>
+        <li><strong>按相机电源键唤醒</strong>，在相机 USB 菜单里选「仅充电」；</li>
+        <li><strong>等 30–60 秒</strong>。</li>
+      </ol>
+      <div class="gallery gallery--2">
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-03-waiting-boot.png" data-zoom-alt="macOS 解锁后的等待状态：黄框 1 是等待启动验证，黄框 2 是换线指引" data-zoom-caption="解锁完：还在等启动验证">
+    <img src="assets/macos-03-waiting-boot.png" alt="macOS 解锁后的等待状态：黄框 1 是等待启动验证，黄框 2 是换线指引" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">解锁完：还在等启动验证</span><ul class="looks"><li><span class="keynum">1</span><span>这里还在「等待启动验证」，还没通过。</span></li><li><span class="keynum">2</span><span>按这块提示换线：拔深刷线 → 普通 USB 线 → 唤醒相机 → 选「仅充电」。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-04-boot-verified.png" data-zoom-alt="macOS 启动验证通过：黄框 1 顶部相机已 Root，黄框 2 启动验证通过" data-zoom-caption="成功：启动验证通过">
+    <img src="assets/macos-04-boot-verified.png" alt="macOS 启动验证通过：黄框 1 顶部相机已 Root，黄框 2 启动验证通过" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">成功：启动验证通过</span><ul class="looks"><li><span class="keynum">1</span><span>顶部变绿「相机已 Root」。</span></li><li><span class="keynum">2</span><span>绿色「启动验证：启动验证通过」 = 成功，接着去装扩展包。</span></li></ul></figcaption>
+</figure>
+</div>
+      <figure class="shot shot--photo">
+        <button class="shot-zoom" type="button" data-zoom-src="assets/photo-03-charge-only.jpg" data-zoom-alt="相机 USB 菜单照片：黄框 1 标出最下面的仅充电选项" data-zoom-caption="换线后，在相机 USB 菜单点 1 号框的「仅充电」。">
+          <img src="assets/photo-03-charge-only.jpg" alt="相机 USB 菜单：黄框 1 标出仅充电" width="1200" height="800" loading="lazy" decoding="async">
+          <span class="zoom-hint">点击放大</span>
+        </button>
+        <figcaption class="figcap"><span class="figure-title">换线后，相机 USB 菜单选 1 号框「仅充电」</span></figcaption>
+      </figure>
+      <div class="callout info"><p><strong>120 秒后还没看到绿色？</strong>确认已经换普通 USB 线、相机已唤醒并选了「仅充电」，再点页面上的<strong>「重新检测启动状态」</strong>。它只是检查，<strong>不要</strong>再点一次「备份并解锁相机」。</p></div>
+      <p>看到绿色「启动验证：启动验证通过」和顶部「相机已 Root」就成功了。去下面<a href="#extensions">选扩展包</a>。</p>
+    </section>
+  </section>
+
+  <section class="route route-android" data-route="android" aria-labelledby="and-title">
+    <header class="route-head">
+      <p class="route-kicker">你选的是 · Android</p>
+      <h2 id="and-title">Android：写入解锁 → 换线 → 验证 Root</h2>
+      <p class="lead">下面只有 Android 的步骤和截图。</p>
+      <p class="route-back"><a href="#os-picker">要换系统？回到上面重新选 ↑</a></p>
+      <nav class="route-nav" aria-label="Android 路线步骤">
+        <a href="#and-state">1 接手机 / 看状态</a><a href="#and-write">2 写入解锁</a><a href="#and-root">3 换线 / 验 Root</a><a href="#extensions">4 选扩展包</a><a href="#after">拍照 LUT</a><a href="#troubleshoot">排错</a>
+      </nav>
+    </header>
+
+    <section class="step" id="and-state">
+      <div class="step-head"><span class="step-num">1</span><div><h3>接好手机，先看这两个提示</h3></div></div>
+      <p>用深刷线连着手机和相机（可能需要 OTG 转接头），<strong>按住深刷线按钮</strong>，手机端可能要等约 30 秒。</p>
+      <div class="gallery gallery--2">
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/photo-04-android-reversed.jpg" data-zoom-alt="Android 顶部显示反充中：手机在充电，说明 USB 主从方向反了" data-zoom-caption="手机在充电 = 接反了">
+    <img src="assets/photo-04-android-reversed.jpg" alt="Android 顶部显示反充中：手机在充电，说明 USB 主从方向反了" width="560" height="790" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">手机在充电 = 接反了</span><ul class="looks"><li><span class="keynum">1</span><span>顶部出现「反充中」：手机在充电。这表示接反了，换个方向或线，直到相机被充电。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/photo-04-android-permission.jpg" data-zoom-alt="Android USB 权限弹窗：黄框 1 标出确定按钮，序列号已隐藏" data-zoom-caption="弹出 USB 权限窗">
+    <img src="assets/photo-04-android-permission.jpg" alt="Android USB 权限弹窗：黄框 1 标出确定按钮，序列号已隐藏" width="1060" height="660" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">弹出 USB 权限窗</span><ul class="looks"><li><span class="keynum">1</span><span>点「确定」，允许 Action 5 工作台访问相机。</span></li></ul></figcaption>
+</figure>
+</div>
+      <p>接好后，再看 Workbench 顶部的三种状态：</p>
+      <div class="gallery gallery--3">
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-state-none.png" data-zoom-alt="Android 未连接状态：黄框 1 标出顶部等待设备标签" data-zoom-caption="没连接相机">
+    <img src="assets/android-state-none.png" alt="Android 未连接状态：黄框 1 标出顶部等待设备标签" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">没连接相机</span><ul class="looks"><li><span class="keynum">1</span><span>顶部写「等待设备」 = 还没连上。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-01-normal-usb.png" data-zoom-alt="Android 普通 USB 状态：顶部绿色普通 USB 已连接，提示扩展包可直接使用" data-zoom-caption="普通 USB 已连接">
+    <img src="assets/android-01-normal-usb.png" alt="Android 普通 USB 状态：顶部绿色普通 USB 已连接，提示扩展包可直接使用" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">普通 USB 已连接</span><ul class="looks"><li><span class="keynum">1</span><span>顶部写「普通 USB 已连接」——不是 9008。换深刷线。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-01-9008-ready.png" data-zoom-alt="Android 9008 已连接：顶部绿色 9008/EDL 已连接" data-zoom-caption="9008 已连接">
+    <img src="assets/android-01-9008-ready.png" alt="Android 9008 已连接：顶部绿色 9008/EDL 已连接" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">9008 已连接</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「9008/EDL 已连接」= 到了。下一步往下滑看按钮。</span></li></ul></figcaption>
+</figure>
+</div>
+      <div class="callout info"><p><strong>绿色不一定就是 9008。</strong>写「普通 USB 已连接」说明还需换深刷线；写<strong>「9008/EDL 已连接」</strong>才是到了。若是「等待 USB 授权」，点开手机弹窗选「允许」。</p></div>
+    </section>
+
+    <section class="step" id="and-write">
+      <div class="step-head"><span class="step-num">2</span><div><h3>往下滑：先只读备份（可选），再点写入解锁</h3></div></div>
+      <p>看到 9008 后向下滑，找到这两个按钮：</p>
+      <figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-01b-9008-write-panel.png" data-zoom-alt="Android 9008 页面下方：黄框 1 是读取并备份（只读），黄框 2 是写入解锁并重启（CP4）" data-zoom-caption="两个按钮">
+    <img src="assets/android-01b-9008-write-panel.png" alt="Android 9008 页面下方：黄框 1 是读取并备份（只读），黄框 2 是写入解锁并重启（CP4）" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">两个按钮</span><ul class="looks"><li><span class="keynum">1</span><span>「读取并备份（只读）」：想备份就点，不想可以跳过；它不会写相机。</span></li><li><span class="keynum">2</span><span>「写入解锁并重启（CP4）」：要点这个，才会开始解锁。</span></li></ul></figcaption>
+</figure>
+      <p>点 2 号框后会连续弹出两次确认，<strong>两次都点「确定」</strong>。内容大致是：</p>
+      <div class="dialog-mock">
+        <div class="dialog-window">
+          <h4>会出现两次确认</h4>
+          <p>第一次：要把解锁信息写入相机吗？
+会先备份；失败会自动恢复原样，不动你的照片。</p>
+          <p>第二次：写入期间请保持深刷线连接，并让 App 留在前台。开始写入？</p>
+          <div class="dialog-actions"><span>取消</span><span class="primary">确定</span></div>
+        </div>
+        <div class="dialog-side"><strong>两次都点「确定」。</strong><br>写入的时候不要拔线，也不要切走 App。<br><span class="small">弹窗原文较长，这里写的是意思。</span></div>
+      </div>
+    </section>
+
+    <section class="step" id="and-root">
+      <div class="step-head"><span class="step-num">3</span><div><h3>等写入完成 → 换线 → 验证 Root</h3></div></div>
+      <div class="gallery gallery--3">
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-02-write-progress.png" data-zoom-alt="Android 正在写入解锁，黄框 1 是进度提示" data-zoom-caption="正在写入">
+    <img src="assets/android-02-write-progress.png" alt="Android 正在写入解锁，黄框 1 是进度提示" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">正在写入</span><ul class="looks"><li><span class="keynum">1</span><span>出现「正在写入解锁…」：手离开屏幕，别拔线，别切 App。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-03-write-complete-top.png" data-zoom-alt="Android 写入完成：黄框 1 是绿色写入完成提示" data-zoom-caption="写入完成">
+    <img src="assets/android-03-write-complete-top.png" alt="Android 写入完成：黄框 1 是绿色写入完成提示" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">写入完成</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「写入完成」。下一步按页面提示换线。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-03b-write-complete-guide.png" data-zoom-alt="Android 写入完成后的换线指引：黄框 2 是完整的四步提示" data-zoom-caption="照这 4 步换线">
+    <img src="assets/android-03b-write-complete-guide.png" alt="Android 写入完成后的换线指引：黄框 2 是完整的四步提示" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">照这 4 步换线</span><ul class="looks"><li><span class="keynum">2</span><span>按它写好的 4 步换线。</span></li></ul></figcaption>
+</figure>
+</div>
+      <p>换线步骤：<strong>拔深刷线 → 换普通 USB-C 数据线 → 相机开机等 30–60 秒 → 相机 USB 菜单选「仅充电」</strong>。等页面出现「Root ADB 已连接」：</p>
+      <div class="gallery gallery--3">
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-04-root-adb.png" data-zoom-alt="Android 换线后：黄框 1 相机已 Root，黄框 2 验证 Root 状态按钮" data-zoom-caption="Root ADB 已连接">
+    <img src="assets/android-04-root-adb.png" alt="Android 换线后：黄框 1 相机已 Root，黄框 2 验证 Root 状态按钮" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">Root ADB 已连接</span><ul class="looks"><li><span class="keynum">1</span><span>顶部变绿「相机已 Root」。</span></li><li><span class="keynum">2</span><span>点「验证 Root 状态」，再确认一次。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-05-root-verified.png" data-zoom-alt="Android Root 验证通过：黄框 1 是 Root 验证完成" data-zoom-caption="Root 验证通过">
+    <img src="assets/android-05-root-verified.png" alt="Android Root 验证通过：黄框 1 是 Root 验证完成" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">Root 验证通过</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「Root 验证完成」+「Root 验证通过」→ 成功，接着去选扩展包。</span></li></ul></figcaption>
+</figure>
+</div>
+    </section>
+  </section>
+
+  <section class="chapter requires-os" id="extensions">
+    <header class="chapter-head">
+      <p class="chapter-num">下一步</p>
+      <div><p class="chapter-kicker">扩展包 · 不是全都必须装</p><h2>看功能，自己选想装的包</h2></div>
+    </header>
+    <p class="lead">解锁成功以后，页面会显示「可以安装扩展包」。四个包各做各的事——先看下面的说明，再勾你需要的。</p>
+    <div class="package-grid">
+      <article class="package-card">
+        <h3>Foundation <span class="pkg-label">基础框架</span></h3>
+        <p class="pkg-do">相机端的基础运行框架：安装、依赖、回退和恢复都靠它。</p>
+        <p class="pkg-choose"><strong>建议先勾：</strong>要装其它能力包时，带上它。</p>
+      </article>
+      <article class="package-card">
+        <h3>照片强化 <span class="pkg-label">照片效果</span></h3>
+        <p class="pkg-do">拍照时直接套 LUT 滤镜、预览和调浓度；还能用 2x 变焦、1:1 / 2.39:1 画幅、JPEG+RAW。</p>
+        <p class="pkg-choose"><strong>想拍照调色、换构图 → 选它。</strong></p>
+      </article>
+      <article class="package-card">
+        <h3>a5CLI <span class="pkg-label">命令行</span></h3>
+        <p class="pkg-do">给会写命令或脚本的人：读状态、切模式、调参数、直接控制相机，也支持双屏诊断。</p>
+        <p class="pkg-choose"><strong>不写脚本，可以不装。</strong></p>
+      </article>
+      <article class="package-card">
+        <h3>工程界面能力包 <span class="pkg-label">调试用</span></h3>
+        <p class="pkg-do">提供 FactoryMode 与二次下拉工程调试页。</p>
+        <p class="pkg-choose"><strong>普通拍照可以不用装。</strong></p>
+      </article>
+    </div>
+    <p class="choose-help"><strong>只想拍照调色？</strong>勾 Foundation + 照片强化就够了。想用命令行再加 a5CLI；想进调试页再勾工程界面能力包。以后还可以回来补装或卸载。</p>
+
+    <ol class="do-list">
+      <li><strong>点顶部的「扩展包」</strong>，就会看到这四行。</li>
+      <li><strong>只勾你想要的包</strong>（Foundation 建议和别的包一起勾）。</li>
+      <li><strong>往下滑，点「安装所选项」→ 在弹窗里点「确认」</strong>。</li>
+      <li><strong>等相机重启完</strong>。出现绿色「操作完成」，你选的包显示「已安装」就装好了。</li>
+    </ol>
+
+    <div class="only-mac">
+      <div class="gallery gallery--3">
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-05-extensions.png" data-zoom-alt="macOS 扩展包页面：黄框 1 是扩展包标签，黄框 2 是四个能力包" data-zoom-caption="扩展包页面">
+    <img src="assets/macos-05-extensions.png" alt="macOS 扩展包页面：黄框 1 是扩展包标签，黄框 2 是四个能力包" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">扩展包页面</span><ul class="looks"><li><span class="keynum">1</span><span>顶部切到「扩展包」。</span></li><li><span class="keynum">2</span><span>四个能力包的说明和勾选框。按需要选。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-06-install-review.png" data-zoom-alt="macOS 确认安装弹窗：黄框 1 是安装清单，黄框 2 是确认按钮" data-zoom-caption="确认安装">
+    <img src="assets/macos-06-install-review.png" alt="macOS 确认安装弹窗：黄框 1 是安装清单，黄框 2 是确认按钮" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">确认安装</span><ul class="looks"><li><span class="keynum">1</span><span>确认清单（这张示例里四个都选了）。</span></li><li><span class="keynum">2</span><span>核对好，点「确认」才开始。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--mac">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/macos-07-installed.png" data-zoom-alt="macOS 安装完成：黄框 1 是操作完成，黄框 2 是四个包都显示已安装" data-zoom-caption="装好了">
+    <img src="assets/macos-07-installed.png" alt="macOS 安装完成：黄框 1 是操作完成，黄框 2 是四个包都显示已安装" width="1200" height="900" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">装好了</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「操作完成」。</span></li><li><span class="keynum">2</span><span>已选的包都显示「已安装」。</span></li></ul></figcaption>
+</figure>
+</div>
+    </div>
+    <div class="only-android">
+      <div class="gallery gallery--3">
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-06b-extension-packages.png" data-zoom-alt="Android 扩展包列表：黄框 2 框出四行能力包" data-zoom-caption="扩展包页面">
+    <img src="assets/android-06b-extension-packages.png" alt="Android 扩展包列表：黄框 2 框出四行能力包" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">扩展包页面</span><ul class="looks"><li><span class="keynum">2</span><span>往下滑，四个能力包都在这里；勾你想要的。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-07-install-review.png" data-zoom-alt="Android 确认安装弹窗：黄框 1 是确认按钮" data-zoom-caption="确认安装">
+    <img src="assets/android-07-install-review.png" alt="Android 确认安装弹窗：黄框 1 是确认按钮" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">确认安装</span><ul class="looks"><li><span class="keynum">1</span><span>手机上也会弹确认窗，核对后点「确认」。</span></li></ul></figcaption>
+</figure>
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-08-installed.png" data-zoom-alt="Android 安装完成：黄框 1 是操作完成，黄框 2 状态列为已安装" data-zoom-caption="装好了">
+    <img src="assets/android-08-installed.png" alt="Android 安装完成：黄框 1 是操作完成，黄框 2 状态列为已安装" width="824" height="1830" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">装好了</span><ul class="looks"><li><span class="keynum">1</span><span>绿色「操作完成」。</span></li><li><span class="keynum">2</span><span>已选的包显示「已安装」。</span></li></ul></figcaption>
+</figure>
+</div>
+      <details class="faq">
+        <summary>看清完整列表：每个包右边都显示「已安装」</summary>
+        <div class="faq-body">
+<figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-08-installed-packages.png" data-zoom-alt="Android 四个能力包状态：右边每行都显示已安装" data-zoom-caption="四行都已安装（示例）">
+    <img src="assets/android-08-installed-packages.png" alt="Android 四个能力包状态：右边每行都显示已安装" width="756" height="834" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">四行都已安装（示例）</span><ul class="looks"><li><span class="keynum">1</span><span>你选的包，右边会显示「已安装」。</span></li></ul></figcaption>
+</figure>
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>这是一张真手机上的扩展包页面（点开看）</summary>
+        <div class="faq-body">
+          <figure class="shot shot--android">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/android-real-extensions.jpg" data-zoom-alt="Android 真机上的扩展包页面：Foundation、a5CLI、照片强化、工程界面能力包及说明" data-zoom-caption="真机截图：每个包下面都有功能说明">
+    <img src="assets/android-real-extensions.jpg" alt="Android 真机上的扩展包页面：Foundation、a5CLI、照片强化、工程界面能力包及说明" width="560" height="895" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">真机截图：每个包下面都有功能说明</span><ul class="looks"><li><span class="keynum">看</span><span>这台手机之前已经装过四个包，所以右边写着「已安装」。你只勾需要的就行。</span></li></ul></figcaption>
+</figure>
+        </div>
+      </details>
+    </div>
+
+    <div class="callout info"><p><strong>如果「照片强化」显示「未导入」：</strong>点页面上的「检查更新」→ 看到它以后点「下载并导入」，回来再勾。也可以不装——它不是必须项。</p></div>
+  </section>
+
+  <section class="chapter requires-os" id="after">
+    <header class="chapter-head">
+      <p class="chapter-num">可选</p>
+      <div><p class="chapter-kicker">装了照片强化才用得上</p><h2>给照片换风格：相机里的 LUT</h2></div>
+    </header>
+    <p class="lead">「照片强化」装好后，把 .cube 调色文件放进相机，就能在拍照模式里直接套 LUT。</p>
+    <ol class="do-list">
+      <li><strong>下载一个 .cube 文件</strong>：可以用 <a href="https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/AC204%E8%BD%AF%E4%BB%B6/%E5%A4%A7%E5%B8%88%E6%BB%A4%E9%95%9C/DJI%20OSMO%20Action%205%20Pro%20Rec.709%20to%20Color%20Grading%20LUTs.zip">大疆官方入门 LUT 包</a>（梅、兰、竹、菊），或 <a href="https://github.com/morningcraft/action5_enhance/blob/main/README.zh-CN.md">README 的 LUT 推荐</a>。用标准 Rec.709 的 LUT，不要选 V-Log / HLG 的。</li>
+      <li><strong>放进相机</strong>：在内建存储或 SD 卡根目录找到 <code>A5Enhance/LUT/</code>，把 .cube 复制进去。</li>
+      <li><strong>重启相机</strong>，到拍照模式打开 LUT 菜单。</li>
+      <li><strong>在菜单里</strong>：选 LUT（1）→ 打 ON（2）→ 点「确定」（3）。</li>
+    </ol>
+    <figure class="shot shot--photo">
+  <button class="shot-zoom" type="button" data-zoom-src="assets/camera-lut-menu.png" data-zoom-alt="相机内 LUT 菜单：黄框 1 框出大师-兰，黄框 2 框出 ON，黄框 3 框出确定" data-zoom-caption="相机 LUT 菜单">
+    <img src="assets/camera-lut-menu.png" alt="相机内 LUT 菜单：黄框 1 框出大师-兰，黄框 2 框出 ON，黄框 3 框出确定" width="800" height="488" loading="lazy" decoding="async">
+    <span class="zoom-hint">点击放大</span>
+  </button>
+  <figcaption class="figcap"><span class="figure-title">相机 LUT 菜单</span><ul class="looks"><li><span class="keynum">1</span><span>选你要的 LUT。</span></li><li><span class="keynum">2</span><span>打开 ON。</span></li><li><span class="keynum">3</span><span>点「确定」。</span></li></ul></figcaption>
+</figure>
+    <div class="callout"><p><strong>另外：</strong>照片强化还会在拍照菜单里加入 2x、1:1 / 2.39:1 画幅和 JPEG+RAW。不用全开，慢慢试。</p></div>
+  </section>
+
+  <section class="chapter requires-os" id="troubleshoot">
+    <header class="chapter-head">
+      <p class="chapter-num">排错</p>
+      <div><p class="chapter-kicker">卡住了时看这里</p><h2>最常遇到的几个问题</h2></div>
+    </header>
+    <div class="faq only-mac">
+      <details><summary>macOS：一直不出现「9008/EDL 已连接」</summary><div class="faq-body"><p>确认按住深刷线按钮，换个 USB 口或线；如果出现「900e 中间态」，拔深刷线，长按相机电源 10–20 秒后再进。</p></div></details>
+      <details><summary>macOS：点「备份并解锁相机」没反应</summary><div class="faq-body"><p>旧版 macOS 0.5.2 有这个问题。请下载最新版（0.5.2.1 或更新）再试。</p></div></details>
+      <details><summary>macOS：换线后，启动验证一直等 / 超过 120 秒</summary><div class="faq-body"><p>确认已拔深刷线、换普通 USB-C 线、按电源键唤醒、并在相机 USB 菜单选了「仅充电」。等 30–60 秒，再点「重新检测启动状态」。</p></div></details>
+      <details><summary>macOS：打开时弹出「检测到其他 ADB 服务」</summary><div class="faq-body"><p>到 macOS 路线开头的截图，点橙色框里的「结束并重启内置 ADB」。没有这个弹窗就不用管。</p></div></details>
+      <details><summary>安装后一直「等待相机重新连接」</summary><div class="faq-body"><p>先等 10–60 秒，不要重复点。连接没回来时拔掉 USB 线重新插，相机 USB 菜单选「仅充电」，再点「刷新状态」。</p></div></details>
+    </div>
+    <div class="faq only-android">
+      <details><summary>Android：手机在充电 / 顶部显示「反充中」</summary><div class="faq-body"><p>这是接反了：换 USB 线、换方向或换 OTG 转接头，直到<strong>相机被充电</strong>，手机弹出 USB 权限并点「允许」。</p></div></details>
+      <details><summary>Android：一直不出现「9008/EDL 已连接」</summary><div class="faq-body"><p>深刷线按钮要一直按住，手机端可能要等约 30 秒。换一个 USB 口或线；出现「900e 中间态」就拔线、长按电源 10–20 秒再进。</p></div></details>
+      <details><summary>Android：换线后没出现 Root ADB</summary><div class="faq-body"><p>用普通 USB 3 全功能线；让相机开机等 30–60 秒；在相机 USB 菜单选「仅充电」；然后点页面上的「刷新状态」。</p></div></details>
+      <details><summary>Android：验证 Root 没通过</summary><div class="faq-body"><p>确认页面顶部写「相机已 Root」的情况下才点「验证 Root 状态」。如果提示失败，先看页面说明；不要重复点「写入解锁并重启」。</p></div></details>
+      <details><summary>安装后一直「等待相机重新连接」</summary><div class="faq-body"><p>先等 10–60 秒，不要重复点。连接没回来时拔掉 USB 线重新插，相机 USB 菜单选「仅充电」，再点「刷新状态」。</p></div></details>
+    </div>
+    <div class="callout warn"><p><strong>不要乱点：</strong>「恢复原厂 / 回滚」「修复原厂启动」「清除准备进度」不是本教程的步骤。跟着上面的顺序做就好。</p></div>
+  </section>
+
+  <section class="chapter requires-os" id="photo-list">
+    <header class="chapter-head">
+      <p class="chapter-num">照片</p>
+      <div><p class="chapter-kicker">现场实拍位</p><h2>还差两张现场照片</h2></div>
+    </header>
+    <p>P3 的「仅充电」菜单和 P4 的 Android USB 弹窗已经换成实拍。还差 <strong>P1 器材平铺</strong> 和 <strong>P2 深刷线接相机 + 按住按钮</strong>，现在暂时用示意图占位。</p>
+    <p class="small">实拍清单和拍摄要求：<a href="PHOTO_SHOTS.md">PHOTO_SHOTS.md</a>。图片里的序列号已经遮住。</p>
+  </section>
+
+  <footer class="page-footer">
+    <div class="footer-row">
+      <p>非官方项目，与 DJI 没有隶属或授权关系。解锁、写分区有风险；请以你屏幕上的实际提示为准。</p>
+      <p class="top-link"><a href="#top">回到顶部 ↑</a></p>
+    </div>
+    <p class="small">教程最近更新：2026-12-20 · 源码与修改记录：<a href="https://github.com/morningcraft/action5_enhance/tree/main/docs/tutorial">GitHub / docs/tutorial</a> · 问题反馈：<a href="https://github.com/morningcraft/action5_enhance/issues">GitHub Issues</a></p>
+  </footer>
 </main>
 
 <dialog id="lightbox" aria-labelledby="lightbox-title">

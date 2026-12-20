@@ -1,77 +1,89 @@
 {
-  "generated_at": "2026-12-20T15:06:00+08:00",
+  "generated_at": "2026-12-20T17:20:00+08:00",
+  "base_commit": "49ce241",
+  "revision": "platform-first + screenshot annotations + supplied photos",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
-  "file_count": 30,
+  "file_count": 35,
   "files": [
     {
       "path": "PHOTO_SHOTS.md",
-      "bytes": 1127,
-      "sha256": "65f3f93a076c2b8705dc3a6bd04919f2d9da11b584e4f18de6b0134fd9cbe633"
+      "bytes": 1988,
+      "sha256": "8088a65ce6d9c16c61a999fc7b4ebf0b2c2bd4b0d66c4a93685cf9248489e651"
     },
     {
       "path": "README.md",
-      "bytes": 736,
-      "sha256": "3fd7e1ac357e206f2775f7ebcfe0a0dbdffd8b157df875d4cce638cf474ad00d"
+      "bytes": 1128,
+      "sha256": "4d392a557d7ca48b7f7e3709a7a705b76cac2a73f0ffbdcb6db7d4f2aa27c865"
     },
     {
       "path": "assets/android-01-9008-ready.png",
-      "bytes": 310599,
-      "sha256": "844d18a7f336bb1d1444161b6cd585ea207cc130f2fe75f03782feacf52b2c0b"
+      "bytes": 309907,
+      "sha256": "2acd5760444523df69b94ccb4ee8599df3324791c2bef6c182c49b77e10202e9"
+    },
+    {
+      "path": "assets/android-01-normal-usb.png",
+      "bytes": 270283,
+      "sha256": "441a744ebd54ea56e8499da5990b48c829ecba7ba59e1e6254ab8c5a345bc8c4"
     },
     {
       "path": "assets/android-01b-9008-write-panel.png",
-      "bytes": 212639,
-      "sha256": "9036d507f6ece1eb72987960ae969007fde414ca1d83d8a96dbed4452dd6e031"
+      "bytes": 215281,
+      "sha256": "3f6cae9b2afb804099eab5f06fa67c4beae1e682c6606c7eeec4ac53d33320b9"
     },
     {
       "path": "assets/android-02-write-progress.png",
-      "bytes": 199321,
-      "sha256": "8831e87ac823e2731d01ea724450124007c11c1bbc0db21cb2e47d15c3f2c69e"
+      "bytes": 198941,
+      "sha256": "0fff74228acdad484954855eb44ca3c5e34e0be588c23159cfef24ad38ef3ee1"
     },
     {
       "path": "assets/android-03-write-complete-top.png",
-      "bytes": 319899,
-      "sha256": "7705aead2557002b56f47d93ba68735c86e6b4d8c6ac7bac8f106532d29c268c"
+      "bytes": 319874,
+      "sha256": "defea4b36c284fca83195b38851c43fa042b534bebe09f79ebd4aa8b4fd5a964"
     },
     {
       "path": "assets/android-03b-write-complete-guide.png",
-      "bytes": 301311,
-      "sha256": "b7c34bec5314b4ef9640657a8a64aa3ac43fa84835bc421360ba1cf3589a4a24"
+      "bytes": 301038,
+      "sha256": "475224d0218b5f5fcbc2d9b2487068194e8c5ab4f0e4b222ed716cb4ab8b0e0f"
     },
     {
       "path": "assets/android-04-root-adb.png",
-      "bytes": 302628,
-      "sha256": "b6b7d16a682d8bdb7105589ced92b230bf7380935eedf26bcddc81722c4eccc9"
+      "bytes": 302776,
+      "sha256": "da36b64de16abaacdb6b9e541559fc4169d8bb928b93dfc194a0faa5cbe69a9d"
     },
     {
       "path": "assets/android-05-root-verified.png",
-      "bytes": 294914,
-      "sha256": "04a8b8221e0318a0c5c68dc2d53b5e6c6edee948a2d4ac3549d781a6ef69c59b"
-    },
-    {
-      "path": "assets/android-06-extensions.png",
-      "bytes": 225534,
-      "sha256": "5bf66b155c9620ab91b8b55a5054a3c29dcc29c8c00f862581390cd44eed0018"
+      "bytes": 294927,
+      "sha256": "92b894fa1f6c2246090784d55fa3e35b72ce1661c4cb11c3dd0315c3a845decd"
     },
     {
       "path": "assets/android-06b-extension-packages.png",
-      "bytes": 242428,
-      "sha256": "64875f8302aab8a4a3ffbe8bf9fbbc4441292f5ae5f06cf3e98519df1aed3ab3"
+      "bytes": 242083,
+      "sha256": "3fbbb58b57cf3419d389a494d32dc5a684863b746d6c9e4ee46f575a8dff01c5"
     },
     {
       "path": "assets/android-07-install-review.png",
-      "bytes": 242125,
-      "sha256": "d28ff034de3a5d607857dedcc472710c157794f0ed8d1f17a56d245effd0efc3"
+      "bytes": 246204,
+      "sha256": "5177dbfca62bc59216e2d05c4467c22e8108ccbdacf140c1e54ae9923f529b7d"
     },
     {
       "path": "assets/android-08-installed-packages.png",
-      "bytes": 93607,
-      "sha256": "c7452515a8f1d67f13074f71a70bce2c65881fba59d4196ecd33dfd819e40a25"
+      "bytes": 93507,
+      "sha256": "67fb23a82551bd5ce86ed15d4ef27916460e8d35ea643c508e6a87b9dfa58c27"
     },
     {
       "path": "assets/android-08-installed.png",
-      "bytes": 233709,
-      "sha256": "4e80e341ed986c7b5bdd02a82aef3917a0154203bf2608415b63845a4ec00a5e"
+      "bytes": 232506,
+      "sha256": "b504b26fc61fd0628ab436766498d1cb51667881738dd11503e10a9235221aff"
+    },
+    {
+      "path": "assets/android-real-extensions.jpg",
+      "bytes": 80120,
+      "sha256": "3824541a2d18ae64873a8a63c2ab6a5a006103c996d5edb9d89513e77204a90d"
+    },
+    {
+      "path": "assets/android-state-none.png",
+      "bytes": 277948,
+      "sha256": "d58ed734fcf6879b6af1b28a54cb44cf9e80aa6b85303b9dfb3912afeac55302"
     },
     {
       "path": "assets/camera-lut-menu.png",
@@ -85,38 +97,48 @@
     },
     {
       "path": "assets/macos-01-normal-usb.png",
-      "bytes": 209280,
-      "sha256": "95a70ff2a3ba4c2643a77cd4e4de11bff716cbaa442f4dbba9745512ec653dc4"
+      "bytes": 209431,
+      "sha256": "9290b70f4129686a8fd8190e868278e260c31fe28a23dfe7c037d98acbcee468"
     },
     {
       "path": "assets/macos-02-9008-ready.png",
-      "bytes": 209618,
-      "sha256": "9190430294d64ec1163c03cd40f32718a5b494922c34b3121225264a41bcec06"
+      "bytes": 211924,
+      "sha256": "5be5afa31601a3b36d087578b43979ec35a78533d8e24f23d300f43fcbca3a07"
     },
     {
       "path": "assets/macos-03-waiting-boot.png",
-      "bytes": 242706,
-      "sha256": "5deebcc08e6c2798b82878a64bf65b741e845ede623eddfcd79d7e8d46e15fc3"
+      "bytes": 242815,
+      "sha256": "02f3df1d272e49e37f5e2588d3c37ee8db1d67361e9ad4d20043deae3bce31a4"
     },
     {
       "path": "assets/macos-04-boot-verified.png",
-      "bytes": 222286,
-      "sha256": "9bd2388f62911f07a0ef7dd45767ddfab51b85d616188f9c198b8c59de3ceebd"
+      "bytes": 234755,
+      "sha256": "22c064d780ed44d191f9a36d3e14da7ef33253da12a2245333996f2e93680482"
     },
     {
       "path": "assets/macos-05-extensions.png",
-      "bytes": 200612,
-      "sha256": "36ca658e860e7c272d4262159f7d9f44a7293690beae712b49cbdc4b05367c4a"
+      "bytes": 200775,
+      "sha256": "dae6a29535394c5ec3503291b36de64a3567501f17545ebc5d064c4f8d5078ce"
     },
     {
       "path": "assets/macos-06-install-review.png",
-      "bytes": 171766,
-      "sha256": "a0ca12499447475091f37b9dbf99718bf128729d60feffe1ac5808f8e4b3dc4c"
+      "bytes": 171669,
+      "sha256": "971ee7250488a1edd0e4ee84c637d225ec1dc5029ec202a5fe1c39c5f67cb28b"
     },
     {
       "path": "assets/macos-07-installed.png",
-      "bytes": 176338,
-      "sha256": "43d71883efbd17d67fd7eb2b3746bef1c07cbcc6d14804703a151a4fc669c5ea"
+      "bytes": 176066,
+      "sha256": "1f66dfd6e5bf246ca9dab457e848d4ac2d0bdeb4191b1cfe49c7007ad028aee0"
+    },
+    {
+      "path": "assets/macos-adb-conflict.png",
+      "bytes": 185959,
+      "sha256": "af5a2d81148c1ba3fe107cae9c70188011edeba305c3bd65af55f4000d9a6af1"
+    },
+    {
+      "path": "assets/macos-state-none.png",
+      "bytes": 198563,
+      "sha256": "577b5861a56dfaf5e09a493194b59c0cfb2c481b612e96a80ae25d1f3df06a68"
     },
     {
       "path": "assets/photo-01-kit.svg",
@@ -129,33 +151,36 @@
       "sha256": "3f773ed5e45068cfd12bc49857d07b1ec5d2b7e39de7e5379912706ee158b3f4"
     },
     {
-      "path": "assets/photo-03-charge-only.svg",
-      "bytes": 2063,
-      "sha256": "1f12309051a0bb2f8e8c683b01d3b35499e4c82af51294d5a3cda2b8fbce23f4"
+      "path": "assets/photo-03-charge-only.jpg",
+      "bytes": 117329,
+      "sha256": "d2ec161df611ead96880b970511440465dfa161ed0b350ab4360843ebcebc060"
     },
     {
-      "path": "assets/photo-04-android-otg.svg",
-      "bytes": 2051,
-      "sha256": "1414eaff5d7e2933876d9f6a338aaa78957ce9db3cad0c7c17e669092338342a"
+      "path": "assets/photo-04-android-permission.jpg",
+      "bytes": 49107,
+      "sha256": "38d0676b6c413b3ad55409f11f4e4ff371a8f9bcaec5d39f1bca105fce9688e1"
+    },
+    {
+      "path": "assets/photo-04-android-reversed.jpg",
+      "bytes": 50630,
+      "sha256": "b2c7949691877954d7359a508aa6f09168f4d40f2ec1da373d93c2f81d298782"
     },
     {
       "path": "index.html",
-      "bytes": 42628,
-      "sha256": "cc25b46840ae8260c78fb631da20bcb3d86d6d6208945936552f0a0b1bb506db"
+      "bytes": 44753,
+      "sha256": "a589af08cf2dc4b04b65d4e209e1a5b59c26f03ae1ac293b7758bef2d959276f"
     },
     {
       "path": "style.css",
-      "bytes": 22204,
-      "sha256": "17a594568757be2d563a0d3dec74edc8b12ff5346ef080d2f621d3f4a9ef1294"
+      "bytes": 30229,
+      "sha256": "3e0630f75ea43378d78628c9bd93ce15d15dda8763fdc51a711d05486702c643"
     },
     {
       "path": "zoom.js",
-      "bytes": 2430,
-      "sha256": "69789780751e5cf02308a9e821ebc621f5d99f93b0fc27ca5128f7b7d3a7a095"
+      "bytes": 3394,
+      "sha256": "5d57f87659f7d337857be083f58d3b730d3f0245f8a1d8120ca7592b8bf17b36"
     }
   ],
-  "cloudflare_alias": "action_enhance/workbench/tutorial/ (same bytes as index.html)",
-  "note": "普通用户版修订：20 张带黄框+编号的界面截图（+4 个 SVG 实拍占位），不再包含 loader/路线/SHA-256/版本 profile 等专业细节；删除 macos-02b-route-materials.png。",
-  "base_commit": "03dd5d5",
-  "revision": "plain-language + annotated screenshots (2026-12-20 15:12 CST)"
+  "cloudflare_objects": 36,
+  "cloudflare_alias": "action_enhance/workbench/tutorial/ (same bytes as index.html)"
 }

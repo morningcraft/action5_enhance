@@ -1,3 +1,12 @@
+## 2026-12-20 — 图文教程再版：先选系统、状态对比图、按需选扩展包、补入实拍
+
+- 首屏先选 macOS / Android，选中后只显示该系统内容；可用 `?os=` 和 localStorage 记忆；删掉原先大标题与「颜色小抄」大段。首页标题缩为一行，首屏即可看到系统选择。
+- 两个平台各补 3 张状态对比：未连接 / 普通 USB / 9008；所有截图改为黄框 + 编号 + 动作箭头。新增 macOS「检测到其他 ADB 服务」弹窗截图、确认弹窗文字示意。
+- 扩展包改成 4 张功能说明卡，按需选择（Foundation + 照片强化为常见拍照组合），不再让用户全装。Android 分阶段截图 3 列横排，避免过高。
+- 用入用户 16:56–16:58 传来的 4 张图：`photo-03-charge-only.jpg`、`photo-04-android-permission.jpg`、`photo-04-android-reversed.jpg`（截图里的序列号已遮住）、`android-real-extensions.jpg`；P1/P2 仍待补。
+- 本地/公网 Playwright 通过（mac 13 个可见 shot / android 19、无 console error / 图全载 / 移动 390 无溢出）；Cloudflare 上传 35 文件 + 裸目录 index，删除 3 个旧对象。
+- 证据：release/evidence/2026-12-20_workbench_tutorial/。
+
 ## 2026-12-20 — 图文教程改为普通用户版：颜色小抄 + 黄色标注截图
 
 - 按用户反馈去掉 Firehose loader / 路线 / SHA-256 / profile 等专业细节；正文改短、改口语，首页为「照着图走，第一次也能装好」。

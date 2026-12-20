@@ -1,8 +1,9 @@
-# Action 5 Workbench 完整图文教程
+# Action 5 Workbench 图文教程
 
 - 页面：`index.html`（部署后：https://download.morningcraft.cc/action_enhance/workbench/tutorial/）
-- 依据：macOS Workbench 0.5.2.1 与 Android Workbench 0.5.2；编写日期 2026-12-20。
-- 界面截图：`assets/macos-*.png`、`assets/android-*.png`，由实际前端 + 本地 fixture 状态生成。截图已加黄色框、编号和简短图注；截图中的示例序列号为 A1B2C3D4。
-- 实拍占位：`assets/photo-0*.svg`，待补清单见 [PHOTO_SHOTS.md](PHOTO_SHOTS.md)。
-- 另：`camera-lut-menu.png` 取自仓库 docs/images（相机内真实截图）。
-- 页面是自包含的静态站：`index.html` + `style.css` + `zoom.js` + `assets/`，无外部 CDN 依赖。
+- 第一屏先选系统：**macOS** 或 **Android**；选一个后只显示该系统的步骤与图片。支持 `?os=macos` / `?os=android` 和 localStorage 记忆。
+- 内容：状态对比（未连接 / 普通 USB / 9008）→ 解锁 → 换线验证 → 按需选扩展包 → 拍照 LUT；含确认弹窗提示、Android 反充与 USB 权限实拍。
+- 界面截图：`assets/macos-*.png`、`assets/android-*.png`，由实际前端 + 本地 fixture 状态生成；已加黄框、数字、按钮箭头。示例序列号 A1B2C3D4。
+- 用户提供的实拍：P3 的 `photo-03-charge-only.jpg`、P4 的 `photo-04-android-permission.jpg` / `photo-04-android-reversed.jpg`，另用 `android-real-extensions.jpg`；都做了裁切、标注与序列号遮挡。
+- 仍待补：P1 / P2（`photo-01-kit.svg`、`photo-02-deep-flash.svg`），见 [PHOTO_SHOTS.md](PHOTO_SHOTS.md)。
+- 页面是自包含静态站：`index.html` + `style.css` + `zoom.js` + `assets/`，无外部 CDN 依赖。
