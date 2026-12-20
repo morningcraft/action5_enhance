@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-20T20:55:00+08:00",
-  "base_commit": "c01687e",
-  "revision": "round 8: macOS startup gate correction",
+  "generated_at": "2026-12-20T21:16:00+08:00",
+  "base_commit": "fba7d8c",
+  "revision": "round 9 wording corrections",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
   "file_count": 40,
   "files": [
@@ -12,8 +12,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 2080,
-      "sha256": "02606a63a789a818b6cf597136bf33714af3ed3e9c0228fa8186b52ddab6c641"
+      "bytes": 2485,
+      "sha256": "db1cb5837a3c1d94f66da2586fdfa5563d8aa7fa210017d529c3ee983b0fb1e7"
     },
     {
       "path": "assets/android-01-9008-ready.png",
@@ -192,8 +192,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 59990,
-      "sha256": "d4379d99d8481fb0319dd673febf0ae8bce5da327132651475ced88c1055941f"
+      "bytes": 61494,
+      "sha256": "7dc43578173486f1e05664ad2b3c35c53156b2ccebbacfd2307c566bf47642da"
     },
     {
       "path": "style.css",

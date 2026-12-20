@@ -7,6 +7,7 @@
 - 主流程：准备器材 → macOS 先普通 USB 打开 App（Android 直接开始）→ 关机取电池 → 按住深刷线按钮插线 → 等 9008/EDL 已连接（Android 还有 QUSB 授权弹窗）→ 写入解锁 → 拔线 → 装回电池 → 普通 USB 线开机 → 启动验证 / 验证 Root → 按需选扩展包。
 - 图片展示尺寸 = 每张图自身 source width × 0.5（`--shot-w`）；并用 70vh 限制超高手机图，保证笔记本屏内能看完整张。例：1200×900→600×450，1180×658→590×329，800×488→400×244；824×1830 受 70vh 限制→约284×620。
 - 页面自包含：不再链接 `PHOTO_SHOTS.md`、README 或 GitHub docs 等 Markdown。旧的 P1/P2 占位、待补照片章节已删除。
+- 小修正：看到 9008/EDL 后明确可松开深刷线按钮；Android 的 QUSB USB 授权窗会连续出现两次，两次都点「确定」；「正在快充／正在充电」改成 C-to-C 握手随机性（先拔插重试，别直接换线）；删掉 FactoryMode 判断/FAQ；加 USB 数据线重插提示和最终回原厂步骤（Workbench 恢复原厂/回滚 → Action 恢复出厂设置）。
 - 未采用 FactoryMode 实拍：当前代码里 FactoryMode 需要可选「工程界面能力包」+「显示 FactoryMode 和工程调试页」开关（默认关），仅解锁/Root 不会自动显示；不能用它判断 Root。页面以 Workbench 的「相机已 Root / 启动验证通过 / Root 验证通过」为准。
 
 ## 文件
