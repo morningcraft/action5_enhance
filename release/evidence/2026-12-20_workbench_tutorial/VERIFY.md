@@ -1,27 +1,21 @@
-# Workbench 图文教程验证记录 · 2026-12-20 round 6（按每张原图自身的 70%）
+# Workbench 图文教程验证记录 · 2026-12-20 round 7（深刷线电池流程 + 新实拍 + 50% 尺寸 + 自包含清理）
 
-上一轮把图统一裁成“容器宽度的 70%”（3列截图变成 179px）过头了；本轮改成每张图按自己的源图像素 ×0.7 算展示尺寸，并取消统一列宽限制。
+## 本轮改动
 
-## 规则
+- **深刷线动作**（两个平台同步）：先关机→取下相机电池→先按住深刷线按钮→再把 Type-C 插进相机→一直按到 Workbench 显示「9008/EDL 已连接」再松手。写入完成前电池不装回。
+- **写后动作**：写入完成→拔掉深刷线→**把电池装回相机、盖好电池盖**→换普通 USB-C 数据线→按电源键开机→等 30–60 秒→相机 USB 菜单选「仅充电」。两个平台的大小标题、步骤列表、图注、FAQ 均同步。
+- **Android QUSB 授权**：新增 9008 的 QUSB 系统弹窗（1 允许访问 → 确定，2 要打开工作台 → 确定）。普通 USB 的 Osmo 权限窗收进可展开 FAQ。
+- **7 张新照片**：使用 6 张（macOS/Android 器材、取下电池、按住按钮、两张 QUSB 弹窗），替换 P1/P2 占位 SVG 并删除占位。MVIMG_20261220_201927.jpg（FactoryMode 画面）未使用。
+  - 原因：当前代码里 FactoryMode 来自可选「工程界面能力包」，且还要在 Workbench 里开启「显示 FactoryMode 和工程调试页」开关（默认关）；仅解锁并不自动显示。以「相机已 Root / 启动验证通过 / Root 验证通过」为准。页面加入此说明与 FAQ。
+- **50% 尺寸**：每张图 shot-w = 原图宽 × 0.5（1200×900→600×450；1180×658→590×330；800×488→400×244；1060×660→530×330；600×1114→300×555；900×1200→450×599；1200×1260→600×619/630）。Android 824×1830 原已受 70vh 屏高限制为约284×620；按50%原图宽会是412×915且更大，与“笔记本看完整高度”冲突，因此那些高图保持屏高上限 284×620，不再放大。
+- **自包含清理**：删除 photo-list 章节、P1/P2 待补、PHOTO_SHOTS 链接、README LUT 推荐链接、footer docs/Issues 链接、hero GitHub 链接；href$=".md" = 0。页面只保留下载/官方 LUT 等必要外链。删除 photo-01-kit.svg、photo-02-deep-flash.svg。
+- **缓存**：所有样式、脚本、资源 URL 用 ?v=7。Cloudflare 39 文件 + 裸目录 index = 40 对象；删除 2 个旧 SVG。
 
-- 每张 figure 的 inline 变量：`--shot-w = round(原图宽 × 0.7)px`，`--shot-ratio = 宽/高`。
-- CSS: `width: min(var(--shot-w), calc(70vh * var(--shot-ratio)), 100%)`。
-- `.gallery` 从 grid 改成 flex-wrap；不再限制 574/490px 列宽。宽图 840px 时一行一张；高手机图 284px 时 3 张仍在一行。
-- 70vh 只用于防止 824×1830 这类长截图在笔记本上装不下：它的理论 70%宽是 577（高 1281），再受 70vh（900 视口=630）压到 284×620。1366×768 时 maxH 537，仍是 70vh。
+## 本地 & 公网（Chromium 1440×900）
 
-## 实测（1440×900，Chromium）
-
-- macOS：13 个可见 shot，maxW 840、maxH 630；全部宽图的 `宽/源图宽 = 70%`（1200×900→840×630，1200×800→840×561，1200×720→840×505，1180×658→826×461，800×488→560×342）。
-- Android：19 个可见 shot；1060×660→742×466；560×790→392×549；756×834→529×583；560×895→392×621；824×1830→284×620（高 69% 视口）。
-- Android 状态 3 张仍同排（stateRows=1），扩展包 3 张仍同排（extRows=1）；Mac 的 840 宽状态图从一行变成三行（stateRows=3），因为 3 张 840 放不进 1180 容器。
-- 1440×900：maxFrac Android 0.69；1366×768：maxFrac 0.70、maxH 537、scrollWidth 1366。
-- 390×844：innerWidth=scrollWidth=390，最大 shot 宽 362。
-- 全部图片滚动后加载：broken=0；console error=0（复测）；lightbox 打开/关闭 OK。
-- 静态：29 个 figure 全部拿到 `--shot-w` 变量；重复 id 0；缺失本地资源 0；无旧 reversed 文件引用。
-
-## 公网（Cloudflare）
-
-- 上传 35 文件 + 裸目录 index = 36 对象，无 extras。
-- 所有链接 `?v=6`（style.css、zoom.js、全部 assets），破掉上一轮 v=5 的 4 小时 CSS 缓存。
-- 公网 1440×900 实测 mac 13 shot maxW 840 maxH 630；android 19 shot maxH 621 maxFrac .69 stateRows1；broken0（复测）；console errs 0（复测）；lightbox true；mobile 390 无溢出；`styles` URL 为 style.css?v=6。
-- 上一轮的：按平台切换、0 route before choice、弹窗文案、反充中=正确、正在快充/正在充电=接反、只遮 SN 末位，均保留。
+- 无 OS：0 route 可见；点 macOS 后 14 个可见 shot（多了 new kit 与2张动作照）；maxW 600、maxH 599；含「先取下相机电池」；旧「把深刷线接到 Mac 和相机」不存在。
+- Android：22 个可见 shot；maxW 600、maxH 630、maxFrac 0.70；含 QUSB 与电池文字。
+- 所有图片加载（包括新实拍与 QUSB 图）：broken 0；console errs 0；lightbox 打开正常；查看 details 后图片全载（35 loaded）。
+- 1366×768：Android maxFrac .70，scrollWidth=1366；390×844：scrollWidth=390，无溢出。
+- 静态：无重复 id，无缺失资源；34 个资产全部引用。
+- 公网 200；style.css?v=7 生效；同样通过上述检查；a[href$=".md"] = 0；details / dialog 正常。

@@ -1,33 +1,27 @@
-# 现场实拍位清单（2026-12-20）
+# 实拍素材记录（维护用；教程页面不链接本文件）
 
-## 已收到并已用上（用户 16:56–16:58 同步到 Downloads）
+最后更新：2026-12-20 晚。页面现在已经自包含，不链接任何 Markdown 文件。
 
-| 位置 | 画面 | 最终文件 | 处理 |
-|---|---|---|---|
-| P3 | 相机屏幕 USB 菜单，选「仅充电」 | `assets/photo-03-charge-only.jpg` | 1200×800 裁切；黄框 + 箭头 + 数字 1 标出「仅充电」 |
-| P4 | Android USB 权限弹窗「要允许 Action 5 工作台访问…」 | `assets/photo-04-android-permission.jpg` | 1060×660 裁切；只遮 SN 末尾两位（FF）；黄框箭头标出「确定」 |
-| P4（正确状态：反充中） | 小米手机顶部「反充中」+ 中间「要打开 Action 5 工作台来处理」权限弹窗 | `assets/photo-04-android-permission-charging.jpg` | 560×790；只遮 SN 末尾四位（FF23）；不把「反充中」当错误；黄框箭头标出「确定」 |
-| 额外 | Android 手机上的实际扩展包页面 | `assets/android-real-extensions.jpg` | 560×895 裁切；作“真手机页面”补充截图 |
+## 本轮 7 张 Downloads 原片
 
-原始文件来自 `~/Downloads`：
-`MVIMG_20261220_165641.jpg`、
-`Screenshot_2026-12-20-16-57-42-252_com.android.systemui.jpg`、
-`Screenshot_2026-12-20-16-57-44-323_com.android.systemui.jpg`、
-`Screenshot_2026-12-20-16-58-08-213_dev.action5.workbench.jpg`。
+| 原片 | 成品 | 用途/处理 |
+|---|---|---|
+| `MVIMG_20261220_201516.jpg` | `assets/photo-01-kit-mac.jpg` | macOS 准备器材（1200×900）；黄框 1 深刷线 / 2 普通 USB-C 数据线 / 3 Action 5 Pro |
+| `MVIMG_20261220_201613.jpg` | `assets/photo-01-kit-android.jpg` | Android 准备器材（1200×900）；增加 4 Android 手机 |
+| `MVIMG_20261220_201741.jpg` | `assets/photo-02-battery-out.jpg` | 裁到相机+电池区域；1 先取下电池 / 2 按住按钮；页面两系统共用 |
+| `MVIMG_20261220_201758.jpg` | `assets/photo-03-button-hold.jpg` | 手指按住深刷线红色按钮（900×1200）；两系统共用；箭头指按钮 |
+| `Screenshot_2026-12-20-20-18-04-833_com.android.systemui.jpg` | `assets/android-09-9008-usb-permission.png` | 1200×1260 裁切；QUSB 9008 USB 权限窗，顶部「等待 USB 授权」；SN 尾四位遮住；黄框 1 确定 |
+| `Screenshot_2026-12-20-20-18-08-597_com.android.systemui.jpg` | `assets/android-10-9008-usb-open-permission.png` | 同上，第二张「要打开 Action 5 工作台」；SN 尾四位遮住；黄框 1 确定 |
+| `MVIMG_20261220_201927.jpg` | **未使用** | 相机屏显 FactoryMode；当前机制下仅解锁/Root 不会自动显示，要可选工程界面包 + 开关。不要拿它判断 Root；没有放入页面/资产 |
 
-> **关于「反充中」：** 小米手机顶部显示「反充中」= 手机在给相机供电，是 USB 方向正确的状态。若手机顶部显示「正在快充」或「正在充电」= 手机在充电，方向接反了，要拔掉数据线换方向或换线重插。
-> 这两张截图展示的重点是中间的 Android USB 权限弹窗；只遮住 SN 后几位，弹窗正文都保留。
+## 前几轮已使用的原片
 
-## 仍待补的实拍（2 张）
+- `MVIMG_20261220_165641.jpg` → `photo-03-charge-only.jpg`（「仅充电」菜单，1200×800）
+- 16:57:42 系统截图 → `photo-04-android-permission.jpg`（Osmo 普通 USB 权限窗，1060×660，只遮 SN 末尾 FF）
+- 16:57:44 系统截图 → `photo-04-android-permission-charging.jpg`（顶部「反充中」是正常 + Osmo 权限窗，560×790，只遮 SN 末尾 FF23）
+- 16:58:08 工作台截图 → `android-real-extensions.jpg`（560×895）
+- 用户给的 macOS ADB 冲突窗截图 → `macos-adb-conflict.png`
 
-| 编号 | 对应段落 | 要拍的画面 | 当前占位 | 将来文件 |
-|---|---|---|---|---|
-| P1 | 开始前 | Action 5 Pro、深刷线、普通 USB-C 数据线、Mac 或 Android 手机平铺 | `assets/photo-01-kit.svg` | `assets/photo-01-kit.jpg` |
-| P2 | 路线第 1 步 | 深刷线接相机 USB-C 的特写，带线控按钮和按住按钮的手指 | `assets/photo-02-deep-flash.svg` | `assets/photo-02-deep-flash.jpg` |
+## 已删除的旧占位
 
-拍摄时不要包含机身序列号、快递单或其他隐私信息。
-
-## 使用说明
-
-当前页面已经按 **macOS / Android 分平台显示**：通过页面最上面的两个卡片选系统（也支持 `?os=macos` / `?os=android`），另一套的步骤和图片会隐藏。
-照片已直接引用；P1/P2 以后替换时，把对应 `.svg` 引用改成新的 `.jpg` 并更新 alt / width / height。
+`photo-01-kit.svg`、`photo-02-deep-flash.svg` 已删除；不再有“还差现场照片/待补”的内容。

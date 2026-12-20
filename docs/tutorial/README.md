@@ -1,9 +1,16 @@
-# Action 5 Workbench 图文教程
+# Action 5 Workbench 图文教程（最终用户版）
 
-- 页面：`index.html`（部署后：https://download.morningcraft.cc/action_enhance/workbench/tutorial/）
-- 第一屏先选系统：**macOS** 或 **Android**；选一个后只显示该系统的步骤与图片。支持 `?os=macos` / `?os=android` 和 localStorage 记忆。
-- 内容：状态对比（未连接 / 普通 USB / 9008）→ 解锁 → 换线验证 → 按需选扩展包 → 拍照 LUT；含确认弹窗提示、Android 反充中（正确状态）与 USB 权限弹窗实拍。截图逐张按自己原图像素 ×70% 展示（如 1200×900→840×630、1180×658→826×461、800×488→560×342）；824×1830 的 Android 长图再由 70vh 屏高上限压到约 284×620，避免笔记本看不全。
-- 界面截图：`assets/macos-*.png`、`assets/android-*.png`，由实际前端 + 本地 fixture 状态生成；已加黄框、数字、按钮箭头。示例序列号 A1B2C3D4。
-- 用户提供的实拍：P3 的 `photo-03-charge-only.jpg`、P4 的 `photo-04-android-permission.jpg` / `photo-04-android-permission-charging.jpg`，另用 `android-real-extensions.jpg`；都做了裁切、标注。SN 仅遮末尾几位（FF / FF23），弹窗正文保留。
-- 仍待补：P1 / P2（`photo-01-kit.svg`、`photo-02-deep-flash.svg`），见 [PHOTO_SHOTS.md](PHOTO_SHOTS.md)。
-- 页面是自包含静态站：`index.html` + `style.css` + `zoom.js` + `assets/`，无外部 CDN 依赖。
+- 页面：`index.html`
+- 线上：https://download.morningcraft.cc/action_enhance/workbench/tutorial/
+- 第一屏先选 **macOS** 或 **Android**，之后只显示该系统的步骤和图片（支持 `?os=macos` / `?os=android` 和 localStorage 记忆）。
+- 主流程：准备器材 → 关机取电池 → 按住深刷线按钮插线 → 等 9008/EDL 已连接（Android 还有 QUSB 授权弹窗）→ 写入解锁 → 拔线 → 装回电池 → 普通 USB 线开机 → 启动验证 / 验证 Root → 按需选扩展包。
+- 图片展示尺寸 = 每张图自身 source width × 0.5（`--shot-w`）；并用 70vh 限制超高手机图，保证笔记本屏内能看完整张。例：1200×900→600×450，1180×658→590×329，800×488→400×244；824×1830 受 70vh 限制→约284×620。
+- 页面自包含：不再链接 `PHOTO_SHOTS.md`、README 或 GitHub docs 等 Markdown。旧的 P1/P2 占位、待补照片章节已删除。
+- 未采用 FactoryMode 实拍：当前代码里 FactoryMode 需要可选「工程界面能力包」+「显示 FactoryMode 和工程调试页」开关（默认关），仅解锁/Root 不会自动显示；不能用它判断 Root。页面以 Workbench 的「相机已 Root / 启动验证通过 / Root 验证通过」为准。
+
+## 文件
+
+- `index.html` / `style.css` / `zoom.js`
+- `assets/`：所有界面截图、实拍以及 annotation 后的成品。
+- 图片内部来源和遮挡记录：`PHOTO_SHOTS.md`（仅供维护，不在页面链接）。
+- 注：`README.md` 与 `PHOTO_SHOTS.md` 是维护文档，不是用户教程正文。

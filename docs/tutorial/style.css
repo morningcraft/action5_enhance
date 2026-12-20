@@ -425,8 +425,8 @@ html:not([data-os]) .route-macos, html:not([data-os]) .route-android { display: 
 .do-list > li > strong:first-child { display: inline; }
 .do-list > li > strong:first-child::after { content: none !important; }
 
-/* round 6: scale each screenshot from its OWN source pixels (source * 0.7), not a shared column width.
-   --shot-w is 70% of the source width; --shot-ratio gives a 70vh ceiling for very tall phone captures. */
+/* round 7: scale each screenshot from its OWN source pixels (source * 0.5), not a shared column width.
+   --shot-w is 50% of the source width; --shot-ratio gives a 70vh ceiling for very tall phone captures. */
 .gallery { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
 .gallery--3, .gallery--2 { max-width: none; }
 .shot,

@@ -1,57 +1,70 @@
 {
-  "checked_at": "2026-12-20T17:58:00+08:00",
-  "base_commit": "b402bed",
+  "checked_at": "2026-12-20T20:44:00+08:00",
+  "base_commit": "ad236ef",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
-  "revision": "round 6 per-image 70% scaling",
-  "files": 35,
-  "r2_objects": 36,
-  "auth_cache_bust": "?v=6",
-  "viewport_1440x900": {
-    "macos": {
-      "visible_shot_zoom": 13,
-      "max_width": 840,
-      "max_height": 630
-    },
-    "android": {
-      "visible_shot_zoom": 19,
-      "max_width": 840,
-      "max_height": 621,
-      "max_height_viewport_fraction": 0.69,
-      "state_rows": 1,
-      "extension_rows": 1
-    }
+  "files": 39,
+  "r2_objects": 40,
+  "cache_bust": "?v=7",
+  "revision": "round 7 battery flow, source x 0.5 sizing, new 6 photos, self-contained cleanup",
+  "battery_flow": {
+    "remove_battery": true,
+    "hold_until_9008": true,
+    "reinstall_after_write": true,
+    "android_qusb_permission": true
   },
-  "viewport_1366x768": {
-    "max_fraction": 0.7,
-    "max_height": 537,
-    "scroll_width": 1366
+  "factorymode_photo_used": false,
+  "factorymode_reason": "FactoryMode requires optional devtools-ui package + Workbench display toggle, not automatic after unlock/root",
+  "photo_files_added": [
+    "photo-01-kit-mac.jpg",
+    "photo-01-kit-android.jpg",
+    "photo-02-battery-out.jpg",
+    "photo-03-button-hold.jpg",
+    "android-09-9008-usb-permission.png",
+    "android-10-9008-usb-open-permission.png"
+  ],
+  "placeholders_deleted": [
+    "photo-01-kit.svg",
+    "photo-02-deep-flash.svg"
+  ],
+  "sizes": {
+    "basis": "source width * 0.5; 70vh ceiling for tall Android keeps them at 284x620",
+    "examples": [
+      "1200x900->600x450",
+      "1180x658->590x330",
+      "800x488->400x244",
+      "1060x660->530x330",
+      "600x1114->300x555",
+      "900x1200->450x599",
+      "1200x1260->600x619"
+    ],
+    "android_long": "824x1830 stays 284x620 due 70vh ceiling"
   },
-  "viewport_390x844": {
-    "inner_width": 390,
-    "scroll_width": 390,
-    "max_shot_width": 362
-  },
-  "examples": {
-    "1200x900": "840x630",
-    "1200x800": "840x561",
-    "1200x720": "840x505",
-    "1180x658": "826x461",
-    "800x488": "560x342",
-    "1060x660": "742x466",
-    "560x790": "392x549",
-    "756x834": "529x583",
-    "560x895": "392x621",
-    "824x1830": "284x620 (70vh ceiling)"
-  },
-  "verification": {
+  "validation": {
+    "initial_route_visible": 0,
+    "macos_visible_shots": 14,
+    "macos_max_width": 600,
+    "macos_max_height": 599,
+    "android_visible_shots": 22,
+    "android_max_width": 600,
+    "android_max_height": 630,
+    "android_max_height_fraction": 0.7,
     "broken_images": 0,
     "console_errors": 0,
     "lightbox": true,
-    "missing_assets": 0
+    "details_images_loaded": 35,
+    "markdown_links": 0,
+    "anchor_orphans": 0,
+    "unused_assets": 0,
+    "mobile_scroll_width": 390,
+    "desktop_1366_max_fraction": 0.7
   },
-  "notes": [
-    "width=min(sourceWidth*0.7, 70vh*sourceW/sourceH, 100%) per figure via CSS custom properties",
-    "gallery switched from equal grid columns to flex-wrap; no forced 179px column widths",
-    "the 824x1830 Android captures get 284x620 under 70vh, instead of 577x1281 which would not fit a laptop viewport"
-  ]
+  "cloudflare": {
+    "status": 200,
+    "style_url_has_v7": true,
+    "objects": 40,
+    "stale_objects_deleted": [
+      "photo-01-kit.svg",
+      "photo-02-deep-flash.svg"
+    ]
+  }
 }

@@ -1,19 +1,19 @@
 {
-  "generated_at": "2026-12-20T17:58:00+08:00",
-  "base_commit": "b402bed",
-  "revision": "round 6: per-image 70% source scaling",
+  "generated_at": "2026-12-20T20:44:00+08:00",
+  "base_commit": "ad236ef",
+  "revision": "round 7: battery flow + new photos + source x 0.5 sizing + self-contained cleanup",
   "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
-  "file_count": 35,
+  "file_count": 39,
   "files": [
     {
       "path": "PHOTO_SHOTS.md",
-      "bytes": 2524,
-      "sha256": "0c95121e6f80466b8d4658df021164d05a41e66646df11f261446aff1a93cb4e"
+      "bytes": 2220,
+      "sha256": "c70244d436f4f334a701ffce12b75f2be4cd013f2db830af6609eedadde54893"
     },
     {
       "path": "README.md",
-      "bytes": 1432,
-      "sha256": "30c6361d93592efbc975e29fda43c7632fcc34017a6e510e69e51b2d24c192ff"
+      "bytes": 1633,
+      "sha256": "68f485b220d577b3b7d6fbccf8e6bdf05a3bcf35e416d7bb4a1eebb3317dd936"
     },
     {
       "path": "assets/android-01-9008-ready.png",
@@ -74,6 +74,16 @@
       "path": "assets/android-08-installed.png",
       "bytes": 232506,
       "sha256": "b504b26fc61fd0628ab436766498d1cb51667881738dd11503e10a9235221aff"
+    },
+    {
+      "path": "assets/android-09-9008-usb-permission.png",
+      "bytes": 217148,
+      "sha256": "e50abdd4824d761710839f291f58412edab3009409046286bcab43e7e0624e5d"
+    },
+    {
+      "path": "assets/android-10-9008-usb-open-permission.png",
+      "bytes": 256635,
+      "sha256": "9487ee3196a87a19bacce29a5b2b7335dfd2adcb79daa6266e845d6f0106617c"
     },
     {
       "path": "assets/android-real-extensions.jpg",
@@ -141,14 +151,24 @@
       "sha256": "577b5861a56dfaf5e09a493194b59c0cfb2c481b612e96a80ae25d1f3df06a68"
     },
     {
-      "path": "assets/photo-01-kit.svg",
-      "bytes": 2033,
-      "sha256": "8f8b997a8e260dbe32e4b7b1013a1549b65872aa4543ca7f1b885a6f7a5aa87a"
+      "path": "assets/photo-01-kit-android.jpg",
+      "bytes": 218117,
+      "sha256": "c2e2a0425557f29fc3c45ab03e7a90debd0727511a9e04bf3b51583a980f8c10"
     },
     {
-      "path": "assets/photo-02-deep-flash.svg",
-      "bytes": 2026,
-      "sha256": "3f773ed5e45068cfd12bc49857d07b1ec5d2b7e39de7e5379912706ee158b3f4"
+      "path": "assets/photo-01-kit-mac.jpg",
+      "bytes": 205191,
+      "sha256": "6f059e59eb80b9f03dc11d1b47b0fc439bdb7074b6b4404fd909c319f2cb6d53"
+    },
+    {
+      "path": "assets/photo-02-battery-out.jpg",
+      "bytes": 113781,
+      "sha256": "b62fb57d4ffbe8184faf4397f702211d708f2f05c267ddb2e11932bbc4020453"
+    },
+    {
+      "path": "assets/photo-03-button-hold.jpg",
+      "bytes": 142758,
+      "sha256": "691eb762879724403c0b5540116fdec2fb685bb07bbd95f664ed9ed09aad8884"
     },
     {
       "path": "assets/photo-03-charge-only.jpg",
@@ -167,13 +187,13 @@
     },
     {
       "path": "index.html",
-      "bytes": 47555,
-      "sha256": "9f71edb216b7edcc85a3c34967dfc2d43ff6331d41e33dfddb9e003466c1b902"
+      "bytes": 57919,
+      "sha256": "b7d958a3b4e31c833397b13c584d94fb309b9b79d7d4c0283ded06b01262d98e"
     },
     {
       "path": "style.css",
       "bytes": 30908,
-      "sha256": "9883f4a3f6bbb795f8c14ce3caf5322d4ac61fa9c83b1f13bfdda5133db852a3"
+      "sha256": "315794d267065dfe57d636534fb3850ca7ae0e8e8a9f95ae4f3aeac72bf21270"
     },
     {
       "path": "zoom.js",
@@ -181,6 +201,6 @@
       "sha256": "5d57f87659f7d337857be083f58d3b730d3f0245f8a1d8120ca7592b8bf17b36"
     }
   ],
-  "cloudflare_objects": 36,
+  "cloudflare_objects": 40,
   "cloudflare_alias": "action_enhance/workbench/tutorial/ (same bytes as index.html)"
 }
