@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-label="P1 现场实拍占位：准备器材，来一张平铺">
+<defs><pattern id="g" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#d8cfbd" stroke-width="1"/></pattern></defs>
+<rect width="1200" height="720" fill="#f5f0e4"/>
+<rect width="1200" height="720" fill="url(#g)" opacity=".5"/>
+<rect x="28" y="28" width="1144" height="664" rx="28" fill="#fbf9f2" fill-opacity=".9" stroke="#b9ae99" stroke-width="3" stroke-dasharray="14 12"/>
+<g transform="translate(72 66)" fill="none" stroke="#c15a2f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<rect x="16" y="20" width="104" height="70" rx="14"/><circle cx="68" cy="55" r="18"/><path d="M39 20l8-13h42l8 13"/><path d="M134 42h52c13 0 22 10 22 23v10c0 13-9 23-22 23h-52z"/><path d="M165 42V26h19v16"/>
+</g>
+<text x="72" y="228" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="27" letter-spacing="5" fill="#936c52">现场实拍位 · P1</text>
+<text x="72" y="332" font-family="Songti SC, STSong, serif" font-size="64" font-weight="700" fill="#1d1b17">准备器材，来一张平铺</text>
+<text x="72" y="414" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="28" fill="#5e564b">Action 5 Pro 机身 · 深刷线 · 普通 USB-C 数据线 · Mac 或 Android 手机</text>
+<text x="72" y="462" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="28" fill="#5e564b">建议俯拍，光线均匀；避开序列号、快递单和隐私信息。</text>
+<line x1="72" y1="518" x2="1128" y2="518" stroke="#c9beac" stroke-width="2"/>
+<text x="72" y="572" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="24" fill="#7b7264">待补：把实际照片给作者，建议文件名 photo-01-kit.jpg</text>
+<text x="72" y="626" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="20" fill="#9b9284">截图像素以最终实拍为准 · 本占位仅为版式示意</text>
+</svg>

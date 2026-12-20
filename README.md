@@ -19,6 +19,9 @@
 > [!WARNING]
 > Unofficial project, not affiliated with or endorsed by DJI. Unlocking, writing partitions and installing packages carry risk; read [SECURITY.md](SECURITY.md) first.
 
+> [!TIP]
+> New to Workbench? Read the **[step-by-step illustrated guide](https://download.morningcraft.cc/action_enhance/workbench/tutorial/)** — screens from the actual Workbench UI, both macOS and Android routes, and what to do next at every step.
+
 ## What this repository is
 
 `action5_enhance` is **not a single app**. It is the full collection of work around discovering and extending the Action 5 Pro.

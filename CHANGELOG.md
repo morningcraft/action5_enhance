@@ -1,3 +1,11 @@
+## 2026-12-20 — Workbench 完整图文教程（macOS/Android 模拟截图 + 实拍位）
+
+- 新增 docs/tutorial/：从深刷线进 9008、macOS/Android 双路线解锁、换线启动验证、安装四包到 LUT 入门；18 张实际前端模拟状态截图 + 4 个现场实拍 SVG 占位 P1–P4。
+- 已发布：https://download.morningcraft.cc/action_enhance/workbench/tutorial/ （29 个文件 + 裸目录 index；Cloudflare latest / 0.5.2.1 索引均加入口）。
+- 页面带目录、步骤编号、图注、点击放大（原生 dialog）与移动端适配；README 中英文顶部加 TIP 链接，Cloudflare 最新索引加教程入口。
+- 截图方法：0.5.2.1 / 0.5.2 共享前端 + 本地 fixture；Android 状态通过请求 mock 覆盖准备/EDL 响应；未使用真机、未写相机。
+- 待补实拍清单：docs/tutorial/PHOTO_SHOTS.md。
+
 ## 2026-12-20 — README 增加大疆官方 Action 5 Pro 梅兰竹菊 LUT 下载
 
 - 中英文 README 的“推荐免费 LUT 来源”加入大疆官方 `DJI OSMO Action 5 Pro Rec.709 to Color Grading LUTs.zip` 链接：梅、兰、竹、菊四个 .cube 打包。

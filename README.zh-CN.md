@@ -19,6 +19,9 @@
 > [!WARNING]
 > 非官方项目，与 DJI 没有隶属或授权关系。解锁、写分区和安装能力包都有风险；请先阅读[安全说明](SECURITY.md)。
 
+> [!TIP]
+> 第一次用 Workbench？看 **[完整图文教程：从深刷线到扩展包](https://download.morningcraft.cc/action_enhance/workbench/tutorial/)** —— 有实际界面截图、macOS / Android 两条路线，以及每一步的下一步提示。
+
 ## 这个仓库是什么
 
 `action5_enhance` **不是一个单独的 App**，而是围绕 Action 5 Pro 的能力挖掘与扩展全集。
