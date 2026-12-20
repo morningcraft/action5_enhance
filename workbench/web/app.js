@@ -151,7 +151,7 @@ function renderAppVersion() {
   const node = $("footer-version");
   if (!node) return;
   const raw = String(platform.app_version || "");
-  const match = raw.match(/\d+\.\d+(?:\.\d+)?/);
+  const match = raw.match(/\d+(?:\.\d+)+/);
   node.textContent = match ? "v" + match[0] : (raw || "—");
 }
 
@@ -160,7 +160,10 @@ function applyCapabilities() {
   const extensionsTab = $("mode-extensions");
   if (extensionsTab) extensionsTab.hidden = !cap("packageInstall");
   if (!cap("packageInstall") && activeMode === "extensions") activeMode = "flash";
-  for (const id of ["prepare-unlock", "prepare-verify-boot", "prepare-identify", "prepare-repair", "prepare-reset"]) {
+  // prepare-verify-boot is session-dependent: renderPrepare() owns its hidden
+  // state.  Unhiding it here for EDL capability would re-show a disabled stale
+  // button after the first render until the next USB poll.
+  for (const id of ["prepare-unlock", "prepare-identify", "prepare-repair", "prepare-reset"]) {
     const button = $(id);
     if (button) button.hidden = !cap("edl");
   }
@@ -323,6 +326,19 @@ function rootReady() {
     prepare?.state?.phase === "root_adb");
 }
 
+// The bridge returns the neutral default {"status":"pending"} even before a
+// preparation session exists.  Treat that as "not started" unless there is an
+// actual boot session to verify, and share this interpretation between the
+// preparation panel and the initial mode selector.
+function bootState(data = prepare) {
+  const stateInfo = data?.state || {};
+  const boot = data?.boot_verification || stateInfo.boot_verification || {};
+  const bootStarted = Boolean(data?.boot_session || stateInfo.boot_session ||
+    data?.restore_pending || stateInfo.restore_pending ||
+    ["ok", "repaired", "needs_replug", "failed"].includes(boot.status));
+  return { boot, bootStatus: bootStarted ? boot.status : undefined };
+}
+
 function renderPrepare() {
   const summary = $("prepare-summary"), detail = $("prepare-detail");
   if (!summary) return;
@@ -351,15 +367,7 @@ function renderPrepare() {
   const edlSerial = inventory.edl?.[0]?.serial || "";
   const targetSerial = stateInfo.serial || edlSerial;
   let summaryText, guidanceText;
-  const boot = prepare.boot_verification || stateInfo.boot_verification || {};
-  // The bridge reports the neutral default {"status":"pending"} even before a
-  // preparation session exists.  Treat that as "not started" unless there is
-  // an actual boot session to verify; otherwise the first 9008 connection
-  // shows a bogus pending check and a Re-check button that returns HTTP 400.
-  const bootStarted = Boolean(prepare.boot_session || stateInfo.boot_session ||
-    prepare.restore_pending || stateInfo.restore_pending ||
-    ["ok", "repaired", "needs_replug", "failed"].includes(boot.status));
-  const bootStatus = bootStarted ? boot.status : undefined;
+  const { boot, bootStatus } = bootState();
   const restorePending = !["ok", "repaired"].includes(bootStatus) &&
     (!!prepare.restore_pending || !!stateInfo.restore_pending ||
      /[/\\]restore-/.test(stateInfo.boot_session || prepare.boot_session || ""));
@@ -734,9 +742,15 @@ function chooseInitialMode() {
   if (modeInitialized) return;
   modeInitialized = true;
   if (!cap("packageInstall") || !extensionsReady()) return;
-  const boot = prepare?.boot_verification || prepare?.state?.boot_verification || {};
+  const { bootStatus } = bootState();
   const prepareStatus = prepare?.state?.steps?.prepare?.status;
-  const activeFlight = !!prepare?.state?.boot_session || ["pending", "failed", "in-progress"].includes(prepareStatus) || ["pending", "needs_replug", "failed"].includes(boot.status);
+  // prepare.status() reports every untouched step as "pending"; only count a
+  // pending/failed/in-progress prepare step after the user has actually made
+  // progress (for example identify) so a fresh Root-ADB camera opens extensions.
+  const hasProgress = (prepare?.state?.completed?.length ?? 0) > 0;
+  const activeFlight = !!prepare?.state?.boot_session ||
+    (hasProgress && ["pending", "failed", "in-progress"].includes(prepareStatus)) ||
+    ["pending", "needs_replug", "failed"].includes(bootStatus);
   if (!activeFlight) activeMode = "extensions";
 }
 
@@ -1710,3 +1724,4 @@ chooseInitialMode();
 applyCapabilities();
 renderModes();
 startUsbWatch();
+document.body.dataset.initialized = "true";

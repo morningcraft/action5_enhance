@@ -22,6 +22,16 @@ async function openDetails(page) {
   });
 }
 
+async function enterFlash(page) {
+  // Wait until the initial mode selector/render has finished.  Fixture state
+  // can make extensionsReady() true, so new states land on Extensions; pick
+  // the preparation tab explicitly only when that decision was made.
+  await page.waitForFunction(() => document.body.dataset.initialized === "true");
+  const initialMode = await page.evaluate(() => document.body.dataset.mode);
+  if (initialMode === "extensions") await page.locator("#mode-flash").click();
+  return initialMode;
+}
+
 async function start(scenario) {
   const root = await mkdtemp(join(tmpdir(), "a5-root-browser-"));
   const camera = join(root, "camera"), state = join(root, "prep-state");
@@ -78,7 +88,10 @@ try {
     await page.goto(success.url);
     await openDetails(page);
     await openDetails(page);
+    await enterFlash(page);
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
+    assert.equal(await page.locator("#prepare-verify-boot").isVisible(), false, "initial fresh state must not expose verify-boot after the capability pass");
+    assert.match(await page.locator("#prepare-boot").innerText(), /启动验证：尚未开始/);
     assert.equal(await page.locator("#prepare-route").inputValue(), "legacy-engineering", "legacy route remains the default");
     await page.locator("#prepare-route").selectOption(SELF);
     // The self-built route no longer takes a candidate ABL file: it derives the
@@ -122,6 +135,7 @@ try {
     });
     await page.goto(badCmdline.url);
     await openDetails(page);
+    assert.equal(await enterFlash(page), "extensions", "fresh fixture state without an active boot session should initialize on Extensions");
     await page.locator("#prepare-detail").filter({ hasText: "默认安全路径" }).waitFor();
     await page.locator("#prepare-route").selectOption(SELF);
     await page.locator("#prepare-identify").click();
@@ -144,6 +158,7 @@ try {
     });
     await page.goto(qdl.url);
     await openDetails(page);
+    await enterFlash(page);
     await page.locator("#prepare-usb").filter({ hasText: "900e/QDL" }).waitFor();
     assert.equal(await page.locator("#prepare-unlock").isDisabled(), true);
     // Explicit readonly polling must not mutate the virtual Firehose state.

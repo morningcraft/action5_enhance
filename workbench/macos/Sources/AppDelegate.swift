@@ -489,8 +489,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (Bool) -> Void) {
         if options.smokeMode { completionHandler(true); return }
-        let choice = showAlert(title: "Action 5 Workbench", message: message, buttons: ["继续", "取消"])
-        completionHandler(choice == 0)
+        completionHandler(confirmAlert(message))
     }
 
     /// Returns the index of the pressed button (0 = first).
@@ -506,6 +505,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let response = alert.runModal()
         let index = Int(response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue)
         return max(0, min(index, buttons.count - 1))
+    }
+
+    /// A JS confirm must only be true for the explicit Continue button.  Do not
+    /// reuse showAlert's index clamp here: an aborted modal has a negative raw
+    /// value and would otherwise be treated as the first button (true).
+    private func confirmAlert(_ message: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Action 5 Workbench"
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "继续")
+        let cancel = alert.addButton(withTitle: "取消")
+        cancel.keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     // MARK: - Termination

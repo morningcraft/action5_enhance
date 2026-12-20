@@ -33,7 +33,7 @@ try {
   assert.equal(manifestA, manifestB, "manifest.json must be byte-identical across builds");
   const manifest = JSON.parse(manifestA);
   assert.equal(manifest.web_dist_sha256, aggregate(manifest.files));
-  assert.deepEqual(Object.keys(manifest.files).sort(), ["app.js", "index.html", "style.css"]);
+  assert.deepEqual(Object.keys(manifest.files).sort(), ["app.js", "i18n.js", "index.html", "style.css"]);
 
   for (const name of Object.keys(manifest.files)) {
     const built = await readFile(join(first, name));
@@ -56,7 +56,7 @@ try {
 
   // No stray files in the output.
   const entries = await readdir(first);
-  assert.deepEqual(entries.sort(), ["app.js", "index.html", "manifest.json", "style.css"]);
+  assert.deepEqual(entries.sort(), ["app.js", "i18n.js", "index.html", "manifest.json", "style.css"]);
 } finally {
   await rm(first, { recursive: true, force: true });
   await rm(second, { recursive: true, force: true });

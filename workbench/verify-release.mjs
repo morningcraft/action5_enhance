@@ -78,6 +78,8 @@ const HELP = `Action 5 Workbench · CP6 发布产物校验（只读）
   --json                    只输出 JSON（默认输出人读摘要 + JSON 摘要）
   --strict                  warn 也视为失败（正式发布门禁用）
   --skip-dmg                跳过 DMG（无 macOS/仅校验 APK 时使用）
+  --macos-only              仅校验 macOS DMG（macOS-only 热修：不要求 APK/跨平台一致性）
+  --expect-version <ver>   要求 DMG 的 CFBundleShortVersionString 等于该版本（如 0.5.2.1）
   --no-poc-material-fail    当前本地 PoC 构建夹带 loader/ABL 记为 warn 而非 fail
                             （只用来看结构，不用于公开宣传）
   -h, --help                显示本帮助
@@ -99,7 +101,7 @@ function parseArgs(argv) {
     apks: [], releaseApk: null, dmg: null, webDist: DEFAULTS.webDist,
     contract: DEFAULTS.contract, report: null, emitManifest: null,
     checkManifest: null, json: false, strict: false, skipDmg: false,
-    pocMaterialFail: true,
+    macosOnly: false, expectVersion: null, pocMaterialFail: true,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -120,6 +122,8 @@ function parseArgs(argv) {
       case "--json": options.json = true; break;
       case "--strict": options.strict = true; break;
       case "--skip-dmg": options.skipDmg = true; break;
+      case "--macos-only": options.macosOnly = true; break;
+      case "--expect-version": options.expectVersion = next(); break;
       case "--no-poc-material-fail": options.pocMaterialFail = false; break;
       case "-h": case "--help": process.stdout.write(HELP); process.exit(0); break;
       default: failExit(`未知参数：${arg}\n\n${HELP}`);
@@ -844,10 +848,12 @@ async function main() {
   const buildToolsDir = findAndroidBuildTools();
   const javaHome = findJavaHome();
 
-  const apks = options.apks.length ? options.apks : defaultApkPaths();
+  if (options.macosOnly && options.skipDmg) failExit("--macos-only 不能和 --skip-dmg 一起使用：没有可校验的产物");
+  if (options.macosOnly && (options.apks.length || options.releaseApk)) failExit("--macos-only 不能与 --apk/--release-apk 同时使用");
+  const apks = options.macosOnly ? [] : (options.apks.length ? options.apks : defaultApkPaths());
   if (apks.length === 0 && options.skipDmg) failExit("没有任何 APK 可校验（dist/android 为空且未指定 --apk）");
-  let releaseApkPath = options.releaseApk;
-  if (!releaseApkPath && apks.length) {
+  let releaseApkPath = options.macosOnly ? null : options.releaseApk;
+  if (!options.macosOnly && !releaseApkPath && apks.length) {
     const sorted = [...apks]
       .map((path) => {
         const absolute = resolve(REPO_ROOT, path);
@@ -932,14 +938,25 @@ async function main() {
     dmgArtifact = artifact;
     artifacts.push(artifact);
     allChecks.push(...checks);
+    if (options.expectVersion) {
+      const actualVersion = artifact.version?.versionName ?? null;
+      if (actualVersion === options.expectVersion) {
+        allChecks.push(check("pass", "dmg.expected_version", "DMG 版本号符合预期：" + actualVersion));
+      } else {
+        allChecks.push(check("fail", "dmg.expected_version", "DMG 版本号=" + (actualVersion ?? "未知") + " ≠ 预期 " + options.expectVersion));
+      }
+    }
   }
 
   // 跨平台对照
   const releaseApk = artifacts.find((artifact) => artifact.kind === "android-apk" && artifact.role === "release");
-  if (!releaseApk) {
+  if (!options.macosOnly && !releaseApk) {
     allChecks.push(check("fail", "cross.release_apk", "没有可用的正式 APK 产物"));
   }
-  if (releaseApk && dmgArtifact) {
+  if (options.macosOnly) {
+    allChecks.push(check("info", "cross.macos_only", "macOS-only release：跳过 APK 与双平台一致性检查（Android 0.5.2 未重发）"));
+  }
+  if (!options.macosOnly && releaseApk && dmgArtifact) {
     if (releaseApk.webDist?.webDistSha256 && dmgArtifact.webDist?.webDistSha256) {
       if (releaseApk.webDist.webDistSha256 === dmgArtifact.webDist.webDistSha256) {
         allChecks.push(check("pass", "cross.web_dist", `APK 与 DMG 使用同一 web_dist_sha256：${releaseApk.webDist.webDistSha256}`));
@@ -1073,6 +1090,7 @@ async function main() {
       contract_version: repoContract.contract_version,
       routes: contractRoutes.length,
       web_dist_sha256: expectedWebDist.recomputed ?? null,
+      version: options.expectVersion ?? null,
     },
     artifacts,
     checks: allChecks,

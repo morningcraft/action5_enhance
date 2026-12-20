@@ -30,7 +30,7 @@ const { values } = parseArgs({ options: {
   platform: { type: "string" },
   "capabilities-file": { type: "string" },
   "diagnostics-dir": { type: "string" },
-  label: { type: "string", default: "0.5.2 · 2026-12-09" },
+  label: { type: "string", default: "0.5.2.1 · 2026-12-20" },
   public: { type: "boolean", default: false },
   port: { type: "string", default: "0" },
 }});
