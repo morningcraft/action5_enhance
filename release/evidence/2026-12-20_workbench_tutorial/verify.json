@@ -1,0 +1,63 @@
+{
+  "checked_at": "2026-12-20T14:52:00+08:00",
+  "commit": "03dd5d5",
+  "public_url": "https://download.morningcraft.cc/action_enhance/workbench/tutorial/",
+  "local_browser": {
+    "engine": "Google Chrome headless + playwright-core",
+    "desktop_viewport": "1440x1000",
+    "desktop_scrollWidth": 1440,
+    "mobile_viewport": "390x844 isMobile",
+    "mobile_innerWidth": 390,
+    "mobile_scrollWidth": 390,
+    "title": "Action 5 Workbench 完整图文教程：从深刷线 9008 到扩展安装",
+    "shot_zoom_buttons": 18,
+    "photo_slots": 4,
+    "img_elements": 23,
+    "broken_images_after_scroll": 0,
+    "console_errors": 0,
+    "missing_local_assets": 0,
+    "lightbox_open": true,
+    "lightbox_close_escape": true,
+    "missing_anchor_targets": 0
+  },
+  "public_browser": {
+    "status": 200,
+    "title": "Action 5 Workbench 完整图文教程：从深刷线 9008 到扩展安装",
+    "shot_zoom_buttons": 18,
+    "photo_slots": 4,
+    "broken_images": 0,
+    "console_errors": 0,
+    "lightbox_open": true,
+    "lightbox_close_escape": true,
+    "mobile_innerWidth": 390,
+    "mobile_scrollWidth": 390
+  },
+  "cloudflare_http": {
+    "local_files_checked": 29,
+    "http_200_first_pass": 28,
+    "transient_failure": {
+      "path": "style.css",
+      "code": "000"
+    },
+    "retry": {
+      "path": "style.css",
+      "attempts": 3,
+      "codes": [
+        200,
+        200,
+        200
+      ],
+      "bytes": 19575,
+      "sha256_matches_local": true,
+      "sha256": "fe17d6800b2fde977a29db436501927a839c69ff825c9662ff3c716fdde43f27"
+    },
+    "root_slash_url_status": 200,
+    "root_slash_html": "same as index.html",
+    "latest_landing_links_tutorial": true
+  },
+  "notes": [
+    "18 shot-zoom images = 17 workbench UI states + camera LUT menu (camera-lut-menu.png).",
+    "4 photo slots remain intentionally placeholder SVG pending user's real photos.",
+    "No real camera was connected or written for this task; screenshots are from the actual Workbench front-end in local fixture/mock states."
+  ]
+}
