@@ -1,5 +1,9 @@
 # CURRENT_STATE
 
+## 教程 final + WebP（2026-12-20）
+
+两个系统路线、深刷线取电池→9008→装回电池、Android 两次 QUSB 授权与回原厂入口已根据真机交互修订；全站 34 张图转 WebP q80（6.79→1.77MB），?v=10，Cloudflare 40 文件+index；公网验证通过。见 [docs/tutorial](docs/tutorial/index.html) 与 CHANGELOG 顶部。
+
 ## 0.5.2.1 macOS 热修已发布（2026-12-20）
 
 修复 macOS WKWebView 缺 WKUIDelegate 导致 `window.confirm()` 返回 false、解锁按钮无响应；并修复 fresh 9008 错误显示 verify-boot 400。独立子 Agent 审计无 blocker，审计发现的过期测试/初始按钮重显/初始模式/确认框取消映射已修。macOS DMG `5f872328…`（107,605,048 B，ad-hoc 未公证），web `336ef5e0…`；smoke/root browser PASS，verify-release macos-only pass=12 warn=2 fail=0。仅重发 macOS，Android 0.5.2 保持最新。证据 release/evidence/2026-12-20_workbench_0.5.2.1/，[0.5.2.1 发布说明](release/RELEASE_NOTES_0.5.2.1_2026-12-20.md)。

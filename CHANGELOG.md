@@ -1,3 +1,7 @@
+## 2026-12-22 00:34 — 文档同步：教程定稿状态 + GPU LUT 夜探入口
+
+- CURRENT_STATE 顶部补 2026-12-20 教程定稿与 WebP 结果；主研究仓 action_reverse 新增 GPU 硬件加速 LUT 夜探交接，现行停点仍是 KGSL/DT 缺失（不是性能慢）。本轮无代码/版本变化、无设备操作。
+
 ## 2026-12-20 晚 — 回原厂入口两系统可见 + 全站 WebP 压缩
 
 - 修「想完全回到原厂状态？」只在 macOS 出现：该段原先落在 footer 后面；现移到 troubleshoot 之后/footer 之前，并在 hero 顶部导航和 macOS/Android route-nav 都加「回原厂」链接。DOM 验证两系统 parent=MAIN,next=footer,visible；导航均可见。
